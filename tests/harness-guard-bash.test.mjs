@@ -260,6 +260,10 @@ describe("guard-readonly-agent-bash: a read-only reviewer", () => {
     assert.equal(r.status, 0);
     assert.match(JSON.parse(r.out).hookSpecificOutput.permissionDecisionReason, new RegExp(AGENT));
   });
+  it("judges the Explore agent like the reviewer", () => {
+    assert.equal(verdict(reviewer("git log --oneline -5", root, "Explore")), "allow");
+    assert.equal(verdict(reviewer("rm x", root, "Explore")), "ask");
+  });
   it("leaves every other agent and the main session alone", () => {
     assert.equal(verdict(reviewer("rm x", root, "some-other-agent")), "allow");
     assert.equal(verdict(run("guard-readonly-agent-bash.mjs", { tool_name: "Bash", tool_input: { command: "rm x" } })), "allow");

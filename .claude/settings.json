@@ -4,7 +4,11 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(./secrets/**)"
+      "Read(./secrets/**)",
+      "Read(**/credentials.json)",
+      "Read(**/secrets.yaml)",
+      "Edit(**/.git/**)",
+      "Agent(fork)"
     ],
     "ask": [
       "Bash(bin/apply-repo-baseline.sh * --apply*)",
@@ -31,7 +35,7 @@
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "startup|resume|compact",
+        "matcher": "startup|resume|compact|clear|fork",
         "hooks": [
           {
             "type": "command",
@@ -106,14 +110,12 @@
           },
           {
             "type": "command",
-            "if": "Bash(git *)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-shared-checkout.mjs\"",
             "timeout": 30,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "if": "Bash(gh *)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-public-issues.mjs\"",
             "timeout": 30,
             "onFailure": "block"
@@ -161,9 +163,8 @@
     "padding": 1,
     "refreshInterval": 30
   },
-  "subagentStatusLine": {
-    "type": "command",
-    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-statusline.mjs\""
+  "env": {
+    "GROUNDWORK_STATUSLINE_THEME": "m3l-design"
   },
   "enabledPlugins": {
     "context7@claude-plugins-official": true,

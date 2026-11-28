@@ -3,6 +3,12 @@ _site/
 
 node_modules/
 
+# Local secrets and macOS metadata
+.env
+.env.local
+.env.*.local
+.DS_Store
+
 # Claude Code: compaction handoffs, worktrees, personal overrides
 tmp/
 .claude/worktrees/

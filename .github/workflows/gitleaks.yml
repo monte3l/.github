@@ -43,5 +43,8 @@ jobs:
           # Pinned above the action's own stale built-in default. Dependabot
           # does not read this value: see blueprint/pins.json.
           GITLEAKS_VERSION: "8.30.1"
+          # The repository's own config (blueprint/files/gitleaks.toml): the
+          # default rules plus any allowlist for fake keys in tests.
+          GITLEAKS_CONFIG: .gitleaks.toml
           # Avoids needing pull-requests: write for a PR comment.
           GITLEAKS_ENABLE_COMMENTS: "false"

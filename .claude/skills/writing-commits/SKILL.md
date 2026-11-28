@@ -85,3 +85,7 @@ match the commit's author or committer email or the `DCO sign-off` job rejects
 it. Signing comes from the repo's `commit.gpgsign` setting; if it fails, fix the
 key rather than turning it off. `.claude/hooks/require-signoff.sh` blocks a
 `git commit` without `-s` before it runs.
+
+A merge or revert made locally is a commit too, and the `DCO sign-off` check runs
+on it. `git merge` and `git revert` do not add the trailer on their own, so pass
+`--signoff` (`git merge --signoff`, `git revert --signoff`) to avoid a failed check.
