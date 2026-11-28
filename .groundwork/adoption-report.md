@@ -1,41 +1,40 @@
 # Adoption report
 
-Generated 2026-10-22T20:14:14.951Z by m3l-groundwork 1.1.0 (inventory schema 6).
+Generated 2026-11-28T21:22:24.450Z by m3l-groundwork 1.6.1 (inventory schema 6).
 
 **Mode:** adopt -- --adopt forced
 
 ## Codebase shape
 
-- Not a TypeScript package: no root `package.json`, tsconfig, `src/` or `tests/`. The repo is org community files, workflow templates, blueprint JSON, one bash script (`bin/apply-repo-baseline.sh`) and the monte3l.com docs site. The CLI's "unknown" package manager, toolchain and test fields are correct: there is nothing to detect.
-- Node 24 (`.node-version`) runs ESM `.mjs` tooling that imports only `node:` built-ins: `bin/doc-parity.mjs`, `bin/lib/baseline-items.mjs`, `bin/site/*.mjs`, and the vendored docs kit in `design/source/docs-kit/`. The only npm dependency is `wrangler`, pinned by lockfile in `.github/deploy-tools/` for the docs deploy.
-- No tests exist. The checks are the `verify` job in `.github/workflows/verify.yml`.
-- Interview kind: CLI (closest fit, not a literal match), as confirmed on 2026-10-20.
+- Not a TypeScript package: no root `package.json`, tsconfig or `src/`. The repo is org community files, workflow templates, blueprint JSON, bash scripts (`bin/*.sh`), Node 24 `.mjs` tooling (`bin/*.mjs`, `bin/lib/`, `bin/site/`) and the monte3l.com docs site, built by the vendored docs kit in `design/source/docs-kit/`. The CLI's "unknown" package manager, formatter and test runner are correct: nothing to detect.
+- Node 24 (`.node-version`); the scripts import only `node:` built-ins. The one npm dependency is `wrangler`, pinned by lockfile under `.github/deploy-tools/` and `tools/deploy/` for the docs deploy.
+- **Tests exist now** (new since 2026-10-22): `tests/*.test.mjs` plus `tests/new-repo.test.sh`, run with `node --test "tests/*.test.mjs"` (1,025 tests) inside the required `verify` job.
+- Interview kind: CLI (closest fit, not a literal match), confirmed again on 2026-11-28 with Node, hard test gate and standard CI.
 
 ## Toolchain enforcement in effect
 
-- **Required checks on `main`** (ruleset in `blueprint/rulesets/main-branch.json`): `verify`, `Dependency Review`, `CodeQL`, `Gitleaks`, `DCO sign-off`; signed commits; one code-owner approval of the last push; resolved threads.
-- **`verify`** is one job: `node design/source/docs-kit/build.mjs --check` (links, page coverage, design integrity, parity), `bash -n` + `shellcheck` on `bin/apply-repo-baseline.sh`, `jq empty` on every JSON file in `blueprint/` and `workflow-templates/`, and actionlint. It does not use the lanes-plus-aggregator shape of `workflow-templates/verify.yml`.
-- **Other workflows (14):** `commit-lint`, `dco`, `dependency-review`, `gitleaks`, `reuse`, `scorecard`, `workflow-lint` (actionlint + zizmor), `docs` (build, deploy, smoke test), `docs-live` (daily live-site check), `labeler` (area labels, never blocks), `environments` (env-janitor), and the reusable `release-prepare` and `release-finalize`. The last four are new since 2026-10-20.
-- **Git hooks: none.** The only local enforcement is the Claude Code hooks listed below; `verify-edit.sh` mirrors the `verify` lanes per edited file when the tool is installed.
-
+- **Required checks on `main`** (`blueprint/rulesets/main-branch.json`, strict): `verify`, `Dependency Review`, `CodeQL` (GitHub's default code-scanning setup, no workflow file here), `Gitleaks`, `DCO sign-off`, `Commit lint`; signed commits, one code-owner approval of the last push, resolved threads.
+- **`verify`** is one job: the docs-kit `--check` (links, page coverage, design integrity, parity), `bash -n` and shellcheck on `bin/**/*.sh` and `tests/*.sh`, `node --check` on `bin/**/*.mjs`, `node --test "tests/*.test.mjs"`, `jq empty` on every blueprint and template JSON file, and actionlint. It does not use the lanes-plus-aggregator shape of `workflow-templates/verify.yml`.
+- **Other workflows (22):** `bestpractices-sync`, `commit-lint`, `dco`, `dependency-review`, `design-resync`, `docs`, `docs-freshness`, `docs-live`, `environments`, `freshness`, `gitleaks`, `labeler`, `org-audit`, `project-sync`, `reuse`, `scancode`, `scorecard`, `template-sync`, `workflow-lint` (actionlint and zizmor), and the reusable `release-prepare`, `release-publish`, `release-finalize`.
+- **Git hooks: none.** Local enforcement is the Claude Code hooks listed below; `verify-edit.sh` mirrors the `verify` lanes per edited file, and `verify-on-stop.mjs` runs the docs-kit check and the mapped tests at the end of a turn.
 ## Toolchain grade
 
 No TypeScript toolchain files (tsconfig, ESLint or vitest config, verify steps) found -- nothing to grade.
 
 ## Existing Claude Code harness
 
-Installed by `/customize` on 2026-10-20 and re-checked on 2026-10-22 (see `.groundwork/customization-report.md`). Only the five plugin ids in `.claude/settings.json` changed.
+State after this run (the table in `CLAUDE.md` is the authoritative list; the "Harness grade" below is the CLI's pre-install count and is kept verbatim):
 
-- **Agent:** `template-invariants-reviewer` (read-only, `claude-opus-5-5`, effort medium, `disallowedTools: Write, Edit, NotebookEdit, Agent`, `maxTurns: 40`).
-- **Hooks:** `require-signoff.sh` (blocks `git commit` without `-s`, also behind `git -C`/`-c` and `env` prefixes, and fails closed without `jq`), `verify-edit.sh` (post-edit feedback only), `guard-git-push-signed.mjs`, `guard-double-background.mjs`, `guard-protected-paths.mjs` (the vendored `design/` files and `_site/`), `guard-secret-writes.mjs`. Status line: `statusline.mjs`, `statusline-layout.mjs`, `subagent-statusline.mjs`. The CLI's hook list omits the two `.sh` hooks because it only indexes `.mjs`.
-- **Skills:** `org-drift`, `writing-commits`, `creating-prs`, `finishing-work`, `triaging-ci`, `harness-guidance`, `watching-pr-checks`, `reviewing-dependabot-prs`, `triaging-scan-alerts`, `customize`.
+- **Agents:** `template-invariants-reviewer` (read-only, `claude-opus-5-5`) and `Explore` (read-only search, `claude-haiku-5-5`, overrides the built-in; new this run).
+- **Skills (13):** `creating-projects`, `creating-prs`, `customize` (1.6.1 copy), `finishing-work`, `harness-guidance`, `knowledge`, `org-drift`, `reviewing-dependabot-prs`, `triaging-ci`, `triaging-scan-alerts`, `watching-pr-checks`, `writing-commits`, plus the `subagent-rows` mod (`statusline` pack).
+- **Hooks:** `require-signoff.sh`, `verify-edit.sh`, and `guard-cross-worktree`, `guard-double-background`, `guard-git-push-signed`, `guard-protected-paths`, `guard-public-issues`, `guard-readonly-agent-bash` (now also judges `Explore`), `guard-review-dates`, `guard-secret-writes`, `guard-shared-checkout`, `guard-shell-portability`, `session-orientation`, `verify-on-stop`, `statusline`, `statusline-layout` (`subagent-statusline.mjs` removed). The CLI's hook list omits the two `.sh` hooks because it only indexes `.mjs`.
 - **Rules, commands:** none. `settings.local.json` is personal and gitignored.
 
 ## Harness grade
 
-- **Wiring (structural):** 53 of 53 checks pass.
-- **Quality (rubric):** 100% over 30 checks -- advisory, never a blocker.
-- **Drift from the baseline harness:** 4 identical, 8 divergent, 20 absent. Informational only -- `/customize` rewrites the baseline on purpose, so divergence is not a defect.
+- **Wiring (structural):** 89 of 89 checks pass.
+- **Quality (rubric):** 100% over 44 checks -- advisory, never a blocker.
+- **Drift from the baseline harness:** 2 identical, 10 divergent, 20 absent. Informational only -- `/customize` rewrites the baseline on purpose, so divergence is not a defect.
 
 ### Wiring findings
 
@@ -47,7 +46,9 @@ None.
 
 ### Baseline harness files this project has changed
 
+- .claude/hooks/guard-git-push-signed.mjs
 - .claude/hooks/guard-protected-paths.mjs
+- .claude/hooks/guard-secret-writes.mjs
 - .claude/settings.json
 - .claude/skills/creating-prs/SKILL.md
 - .claude/skills/finishing-work/SKILL.md
@@ -58,13 +59,13 @@ None.
 
 ## Human-facing docs & guidelines
 
-- **`CONTRIBUTING.md`** (an org-wide default, written for other repositories): issue first for non-trivial work; Conventional Commits; every commit carries `Signed-off-by` (`git commit -s`) and is signed; `feat/` or `fix/` branches; fill the PR template; resolve every review thread. Its "usually `pnpm verify`" does not apply here.
-- **`README.md`** adds: keep changes small, keep `blueprint/README.md`'s file table in step with the blueprint, update `design/README.md` in the same commit as `design-system.json`. Its "Working on this repo" section was stale on 2026-10-20 (no build, no tests, no docs `--check` step); not re-checked this run.
-- **`blueprint/README.md` and `blueprint/docs-site.md`:** the repository standard, the `main` ruleset, and the docs-site runbook.
+- **`README.md`:** the org's README-structure standard: what the repo is for, quickstart, how it works (non-inheritance rule, community files, templates, blueprint settings, design system, bootstrapping, keeping copies current, scheduled checks, knowledge base, parity check), repository status, requirements, working on this repo (the same commands `verify` runs) and project docs.
+- **`CONTRIBUTING.md`:** an org-wide default written for other repositories (issue first, Conventional Commits, `git commit -s` and signed, fill the PR template, resolve review threads). Its "usually `pnpm verify`" does not apply here.
+- **`blueprint/README.md` and `blueprint/docs-site.md`:** the repository standard, the `main` ruleset and the docs-site runbook. `knowledge/CLAUDE.md` is the schema of the LLM-maintained wiki.
 
 ## Baseline caps after a merge (approximate)
 
-Nothing was merged from the baseline in this run, so the counts are the project's own: 1 agent, 10 skills, 7 hook scripts (plus 2 shell hooks), 14 workflows. The baseline caps (5, 8, 10, 3) describe a fresh TypeScript bootstrap and do not apply here.
+After this run the project has 2 agents, 13 skills, 14 hook scripts (plus 2 shell hooks) and 23 workflows. The baseline caps (5, 8, 10, 3) describe a fresh TypeScript bootstrap and do not apply to this repository: only `Explore` was added from the baseline's 53 absent files, and only the `github` and `statusline` packs are installed.
 
 ## Available packs
 
@@ -72,7 +73,7 @@ Nothing was merged from the baseline in this run, so the counts are the project'
 
 - Modes: fresh, adopt
 - Budget: 0 agent(s), 0 skill(s), 0 hook(s), 2 workflow(s), 0 script(s)
-- Adopt notes: claude.yml only reacts to @claude mentions from a repository owner, member or collaborator (author_association), so an outside commenter on a public repository cannot start a job that holds contents: write and your auth secret. It also commits through the GitHub API (use_commit_signing) so a signed-commits ruleset accepts its work. claude-pr-review.yml runs on every non-bot, non-fork pull request, so it spends API credits on each push -- delete it and keep claude.yml if you only want on-demand help. Both workflows need one thing this pack cannot verify or install: an ANTHROPIC_API_KEY repository secret (the active default), or a CLAUDE_CODE_OAUTH_TOKEN from a Claude subscription, or a Workload Identity Federation setup in the Anthropic Console -- see the comments in .github/workflows/claude.yml for all three. An adopted project that already has its own .github/workflows/claude.yml or claude-pr-review.yml surfaces as an ordinary file conflict -- keep the existing one if it's already configured for that project's own auth choice, since this pack's version would just overwrite a working setup with its own generic defaults. The two workflows ship without an SPDX header on purpose (a header would carry a project-name token that stays literal in an adopt-mode install); a project that also installs `licensing` gets the headers from that pack's `check-license-headers.mjs --fix` backfill. These workflows used to ship inside the `github` pack; a project that installed that pack before the split keeps its files untouched.
+- Adopt notes: claude.yml only reacts to @claude mentions from a repository owner, member or collaborator (author_association), so an outside commenter on a public repository cannot start a job that holds contents: write and your auth secret. It also commits through the GitHub API (use_commit_signing) so a signed-commits ruleset accepts its work. Since claude-code-action v1.0.268 a mention on a pull request is skipped if the branch was pushed to after the mention, and the tracking comment asks for a new one. claude-pr-review.yml runs on every non-bot, non-fork pull request, so it spends API credits on each push -- delete it and keep claude.yml if you only want on-demand help. Both workflows need one thing this pack cannot verify or install: an ANTHROPIC_API_KEY repository secret (the active default), or a CLAUDE_CODE_OAUTH_TOKEN from a Claude subscription, or a Workload Identity Federation setup in the Anthropic Console -- see the comments in .github/workflows/claude.yml for all three. An adopted project that already has its own .github/workflows/claude.yml or claude-pr-review.yml surfaces as an ordinary file conflict -- keep the existing one if it's already configured for that project's own auth choice, since this pack's version would just overwrite a working setup with its own generic defaults. The two workflows ship without an SPDX header on purpose (a header would carry a project-name token that stays literal in an adopt-mode install); a project that also installs `licensing` gets the headers from that pack's `check-license-headers.mjs --fix` backfill. These workflows used to ship inside the `github` pack; a project that installed that pack before the split keeps its files untouched.
 
 ### frontend
 
@@ -95,11 +96,11 @@ Nothing was merged from the baseline in this run, so the counts are the project'
 ### harness-extras
 
 - Modes: fresh, adopt
-- Budget: 0 agent(s), 0 skill(s), 3 hook(s), 0 workflow(s), 0 script(s)
+- Budget: 0 agent(s), 0 skill(s), 4 hook(s), 0 workflow(s), 0 script(s)
 - .claude/settings.json has no "PreCompact" entry yet
-- .claude/settings.json has no "SessionStart" entry yet
+- .claude/settings.json already has a "SessionStart" entry (1 registration(s))
 - .claude/settings.json already has a "PreToolUse" entry (2 registration(s))
-- Adopt notes: The compaction hooks install anywhere a .claude/ directory exists, but guard-readonly-bash.mjs imports ../../bin/lib/agent-roster.mjs (the baseline's list of writer spokes) -- copy that file alongside it in an adopted project, or skip that one hook. The PreCompact hook writes tmp/compact-handoff-<session_id>.json under the git worktree the session runs in (from the hook payload's cwd, since CLAUDE_PROJECT_DIR does not follow a session into a linked worktree) -- fresh mode's baseline .gitignore already lists tmp/ unconditionally, but an adopted project's own .gitignore was never touched by adopt mode, so add tmp/ there too before this pack's hooks run, or the handoff artifact can end up committed. The size-ratchet gate and the type-design-analyzer agent that used to ship here are now the separate `quality` pack. The status line that used to ship here is now the separate `statusline` pack, so installing this one never touches a project's own `statusLine` setting. guard-readonly-bash.mjs judges a read-only spoke's Bash command against an ALLOWLIST of read verbs (the baseline's own toolchain: pnpm, npm, eslint, prettier, tsc, vitest, knip, publint, attw, plus git subcommands for reading and the usual shell readers), so in an adopted project on yarn, make, jest or biome a read-only spoke is blocked from running those directly: have it call a package.json script (pnpm <script> and npm run <script> still pass) or add the verb to READ_ONLY_VERBS in the copied hook. A script file run through node or a package script is not inspected, so the guard raises the bar and proves nothing.
+- Adopt notes: The compaction hooks install anywhere a .claude/ directory exists, but guard-readonly-bash.mjs imports ../../bin/lib/agent-roster.mjs (the baseline's list of writer spokes) -- copy that file alongside it in an adopted project, or skip that one hook. The PreCompact hook writes tmp/compact-handoff-<session_id>.json under the git worktree the session runs in (from the hook payload's cwd, since CLAUDE_PROJECT_DIR does not follow a session into a linked worktree) -- fresh mode's baseline .gitignore already lists tmp/ unconditionally, but an adopted project's own .gitignore was never touched by adopt mode, so add tmp/ there too before this pack's hooks run, or the handoff artifact can end up committed. The size-ratchet gate and the type-design-analyzer agent that used to ship here are now the separate `quality` pack. The status line that used to ship here is now the separate `statusline` pack, so installing this one never touches a project's own `statusLine` setting. guard-readonly-bash.mjs judges a read-only spoke's Bash command against an ALLOWLIST of read verbs (the baseline's own toolchain: pnpm, npm, eslint, prettier, tsc, vitest, knip, publint, attw, plus git subcommands for reading and the usual shell readers), so in an adopted project on yarn, make, jest or biome a read-only spoke is blocked from running those directly: have it call a package.json script (pnpm <script> and npm run <script> still pass) or add the verb to READ_ONLY_VERBS in the copied hook. A script file run through node or a package script is not inspected, so the guard raises the bar and proves nothing. guard-shell-portability.mjs is the org's verbatim starter (monte3l/.github, blueprint/files/) and needs nothing else. It reads SHELL and the platform, so it only fires under zsh or on macOS, and it carries onFailure block like the baseline's guards: an unreadable payload blocks every Bash call until the entry is removed. In an adopted project, add .claude/hooks/guard-shell-portability.mjs to .prettierignore: it is a verbatim copy, and reformatting it would make it a custom copy that no sync refreshes.
 
 ### licensing
 
@@ -135,10 +136,14 @@ Nothing was merged from the baseline in this run, so the counts are the project'
 ### statusline
 
 - Modes: fresh, adopt
-- Budget: 0 agent(s), 0 skill(s), 3 hook(s), 0 workflow(s), 0 script(s)
+- Budget: 0 agent(s), 1 skill(s), 2 hook(s), 0 workflow(s), 0 script(s)
 - .claude/settings.json already sets a top-level "statusLine" -- installing this pack would collide with it, so replacing it is a decision for the user
-- .claude/settings.json already sets a top-level "subagentStatusLine" -- installing this pack would collide with it, so replacing it is a decision for the user
-- Adopt notes: The statusline scripts read only the stdin payload, .git/HEAD (via node:fs, never a git subprocess) and process.availableMemory()/os.totalmem(), so they install anywhere a .claude/ directory exists -- no dependency on the baseline's file layout. The one real adopt risk is the two top-level settings keys: a project that already defines statusLine or subagentStatusLine collides, and its existing value must be shown and decided on, never overwritten -- if either is already set, skip that key and the script that renders it rather than failing the whole install; if both are set there is nothing left to install, so skip the pack. A statusLine in .claude/settings.local.json (or one passed with --settings) also shadows the project one; the user's own ~/.claude/settings.json ranks lower and does not -- check those before concluding the pack is wired. rate_limits.spend_limit and prompt_cache need Claude Code v2.1.251+, and the per-subagent model/contextWindowSize/effort fields need v2.1.205+/v2.1.214+, and the agentType label a row falls back to when a subagent has no name needs v2.1.293+; each renders only when present, so an older Claude Code degrades to fewer segments rather than breaking. The scripts behave the same on macOS and Linux; the memory segment uses process.availableMemory() (Node 22+), and on macOS with an older Node it is hidden rather than shown from os.freemem(), which undercounts there. Below roughly 40 columns the layout drops segments by priority rather than wrapping. These scripts used to ship inside the `harness-extras` pack; a project that installed that pack before the split keeps its files untouched.
+- Adopt notes: The statusline scripts read only the stdin payload, .git/HEAD (via node:fs, never a git subprocess) and process.availableMemory()/os.totalmem(), so they install anywhere a .claude/ directory exists -- no dependency on the baseline's file layout. The one real adopt risk is the top-level `statusLine` key: a project that already defines it collides, and its existing value must be shown and decided on, never overwritten -- if it is set, skip that key and the two scripts that render it and install only the `subagent-rows` mod. A project that still carries the deprecated `subagentStatusLine` key keeps it untouched (the mod's row text overrides it); tell the owner the key is deprecated and can be removed, and never remove it without asking. A statusLine in .claude/settings.local.json (or one passed with --settings) also shadows the project one; the user's own ~/.claude/settings.json ranks lower and does not -- check those before concluding the pack is wired. rate_limits.spend_limit and prompt_cache need Claude Code v2.1.251+, and the `subagent-rows` mod needs Claude Code v2.1.326+ (the `AgentRow` render site) and a trusted project folder -- it loads as `subagent-rows@skills-dir`, is skipped under `-p` in an untrusted folder, and setting `subagent-rows@skills-dir` to `false` under `enabledPlugins` in `.claude/settings.local.json` turns it off; before v2.1.326 it never fires and rows keep Claude Code's default look. Each statusLine segment renders only when present, so an older Claude Code degrades to fewer segments rather than breaking. The scripts behave the same on macOS and Linux; the memory segment uses process.availableMemory() (Node 22+), and on macOS with an older Node it is hidden rather than shown from os.freemem(), which undercounts there. Below roughly 40 columns the layout drops segments by priority rather than wrapping. Colors are the terminal's ANSI-16 by default; `GROUNDWORK_STATUSLINE_THEME=m3l-design` in the `env` block of .claude/settings.json switches the status line to the m3l-design truecolor palette (light or dark from COLORFGBG), and NO_COLOR turns color off under either. The pack never sets that key: add it only when the owner explicitly asks, add-only, and if `env.GROUNDWORK_STATUSLINE_THEME` already holds another value show it and ask. The `subagent-rows` mod reads the same key through `$.settings.read({ key: "env" })` (it cannot see the shell's environment), so its first row after a start uses the default colors and later rows use the theme (a `/theme` change shows after the next start); it takes light or dark from Claude Code's `theme` setting (read the same way; `auto` and custom themes say nothing), then from COLORFGBG in that env block, then assumes dark. These scripts used to ship inside the `harness-extras` pack; a project that installed that pack before the split keeps its files untouched.
+
+| File | Differing keys |
+| --- | --- |
+| .claude/hooks/statusline-layout.mjs | (whole file) |
+| .claude/hooks/statusline.mjs | (whole file) |
 
 ### supply-chain
 
@@ -155,30 +160,28 @@ Nothing was merged from the baseline in this run, so the counts are the project'
 
 - Modes: fresh, adopt
 - Budget: 0 agent(s), 1 skill(s), 3 hook(s), 0 workflow(s), 0 script(s)
-- .claude/settings.json has no "SessionStart" entry yet
+- .claude/settings.json already has a "SessionStart" entry (1 registration(s))
 - .claude/settings.json already has a "PreToolUse" entry (2 registration(s))
 - .claude/settings.json already has a "PostToolUse" entry (1 registration(s))
 - Adopt notes: ensure-worktree-deps.mjs runs `pnpm install --frozen-lockfile --prefer-offline` automatically the first time a session starts inside a freshly created worktree with no node_modules yet -- this runs every dependency's lifecycle scripts the same way any `pnpm install` does, limited only by whatever `allowBuilds`/`onlyBuiltDependencies` policy the project's own pnpm config already sets (see typescript-guidance's pnpm supply-chain coverage if none is set). If node_modules in the worktree is a symlink (the usual result of `worktree.symlinkDirectories: ["node_modules"]` in .claude/settings.json, which this hook never reads), the hook detects the symlink and skips -- installing there would mutate the main checkout's own node_modules through the symlink. guard-worktree-only.mjs is registered with `"onFailure": "block"` (Claude Code 2.1.295 or later; an older version ignores the key), so a hook that cannot start, times out, exits with a code other than 0 or 2 or prints invalid JSON blocks the write instead of letting it through. A project that installed this pack before it carried that key has the same registration without it: /customize adds the missing key when it installs the pack again, and otherwise add `"onFailure": "block"` to that registration in .claude/settings.json by hand. It blocks every src/tests write outside a linked worktree under .claude/worktrees/, on any branch, for any caller (hub or writer spoke) -- this is stricter than guard-branch-isolation.mjs (which only blocks on main) and guard-hub-src-writes.mjs (which blocks the hub and any non-writer subagent); confirm the team actually wants every change routed through a worktree before installing this pack, since it changes the day-to-day workflow, not just adds a nicety. `.claude/worktrees/` should already be gitignored (the baseline's own .gitignore covers this); if adopting into a project with a hand-rolled .gitignore that doesn't, add it before installing. repair-core-bare.mjs resets `core.bare = true` to `false` in a non-bare repo's shared .git/config at session start and after EnterWorktree/ExitWorktree/Agent calls: Claude Code's worktree tools have been reported to leave it set (anthropics/claude-code#58345, #69802: user bug reports, both since closed as not planned, so whether it still reproduces is unconfirmed), which breaks `git status` in the main checkout. It only acts on a provably non-bare repository (its common git dir is named .git and contains an index), never on a genuine bare repo -- including a bare clone stored in a directory called .git -- and reports a failed repair on stdout rather than silently.
 
 ## What groundwork changed
 
-Re-run of 2026-10-22 (m3l-groundwork 1.1.0). Nothing was added from the baseline, and no pack was installed.
+Re-run of 2026-11-28 (m3l-groundwork 1.6.1).
 
-- **Conflicts:** all 13 kept as they were (`.claude/settings.json`, `CLAUDE.md`, `README.md`, `.github/dependabot.yml`, `.github/workflows/dependency-review.yml`, `.gitignore`, `guard-protected-paths.mjs`, five skills, the tracker).
-- **Changed by Round 2:** the five `enabledPlugins` entries on `@anthropic-plugin-directory` now use `@claude-plugins-official`.
-- **Changed at your request:** `README.md` re-derived against the org's README structure (see `.groundwork/customization-report.md`).
-- **Local `/customize` copy:** replaced with the 1.1.0 one.
-- **Not installed:** the TypeScript/pnpm toolchain, `ci.yml`, `security-audit.yml`, the five baseline agents, rules, the TS hub-and-spoke hooks, and every pack other than `github` and `statusline`, which stay installed. New in 1.1.0 and not fitting: `frontend`, `service`.
+- **Added:** `.claude/agents/Explore.md` (tailored to this repo). The other 52 absent baseline files (the TypeScript and pnpm toolchain, `ci.yml`, `security-audit.yml`, the four other agents, rules, the TypeScript hub-and-spoke hooks) were not installed.
+- **Conflicts (17):** 3 already identical. Kept as they were: the three hooks, five skills, `.github/dependabot.yml`, `.github/dependency-review-config.yml`, `.github/workflows/dependency-review.yml`, `.node-version`, `README.md`. Merged: `.claude/settings.json` (deny rules, `env`, hook and matcher changes, `subagentStatusLine` removed), `.claude/skills/writing-commits/SKILL.md` (merge and revert sign-off note, through `/skill-creator`), `.gitignore` (`.env`, `.env.local`, `.env.*.local`, `.DS_Store`), `CLAUDE.md` (harness table and the `sync-design.sh` location) and the tracker.
+- **Packs:** `github` and `statusline` updated to their 1.6.1 files; every other pack declined again (`frontend` and `service` do not fit; `licensing` and `publishing` are fresh-only).
+- **Also changed:** `.claude/skills/customize/` replaced with the 1.6.1 copy; `guard-readonly-agent-bash.mjs` judges `Explore` (with a test); `gitleaks.yml` sets `GITLEAKS_CONFIG`; reviewer rule 4 names the `DCO sign-off` and `Commit lint` checks.
+- **Round 2:** see `.groundwork/customization-report.md` and `docs/research/harness-refresh.md`.
 
 ## Could not be determined
 
-Nothing outstanding. Items found in the deep read of 2026-10-20 and left as report items (re-checked this run, none changed):
+Nothing outstanding. Left as they are, with the reason:
 
-- `gitleaks.yml` does not set `GITLEAKS_CONFIG: .gitleaks.toml`, which its template does.
-- A comment in `docs.yml` cites a `release.yml` and `tools/release` that this repo does not have.
-- `template-invariants-reviewer` rule 4 omits the required `CodeQL` and `DCO sign-off` checks; its rules do not cover `profile/`, `docs.config.mjs` or the doc-parity invariants.
-- `CLAUDE.md` names `bin/sync-design.sh` without saying it lives in the `m3l-design` checkout.
+- `docs.yml` cites a `release.yml` and `tools/release` this repo does not have: the same comment is in `workflow-templates/docs.yml`, where it is correct for repositories that have them.
+- `template-invariants-reviewer` still does not cover `profile/`, `docs.config.mjs` or the doc-parity invariants.
 
 ## Next step
 
-The customization is done. Read `.groundwork/customization-report.md` for what changed, what needs a human read, and the follow-up commands. The staged copies under `.groundwork/baseline/` and `.groundwork/packs/` are disposable and ignored by git (see `.gitignore`); re-run `npx @monte3l/groundwork .` to regenerate them.
+The customization is done. Read `.groundwork/customization-report.md` for what changed, what needs a human read and the follow-up commands. The staged copies under `.groundwork/baseline/`, `.groundwork/packs/` and `.groundwork/customize/` are disposable and ignored by git (see `.gitignore`); re-run `npx @monte3l/groundwork .` to regenerate them.

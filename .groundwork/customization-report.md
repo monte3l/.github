@@ -1,64 +1,74 @@
 # Customization report
 
-Run by `/customize` on 2026-10-22, adopt mode, against m3l-groundwork 1.1.0 (inventory schema 6). This is the second run: the first was on 2026-10-20 against 1.0.5. The earlier report is in git history.
+Run by `/customize` on 2026-11-28, adopt mode, against m3l-groundwork 1.6.1 (inventory schema 6). This is the third run: the earlier ones were on 2026-10-20 (1.0.5) and 2026-10-22 (1.1.0). Earlier reports are in git history.
 
 ## Summary
 
 | Item | Result |
 | --- | --- |
-| Interview | cli, Node, verify stays a hard gate, standard CI, no baseline agents kept. Every answer matches the first run |
-| What the deep read found | Still not a TypeScript project, so the staged toolchain stays out. The harness from 2026-10-20 is intact. Groundwork 1.1.0 only adds the `frontend` and `service` packs, an npm Dependabot block and plugin-map changes, none of which fit |
-| Round 1 | No installs: no additions, no conflict changes, no packs. No plugin enabled |
-| Round 2 | `harness-guidance` sweep: 1 finding applied, the earlier deferrals stand. `typescript-guidance` skipped (not installed, no TS domain) |
-| Grade | Staged `check-harness.mjs`: 53 wiring checks pass, rubric 100% over 30 checks, `claude plugin validate` clean |
-| Tracker | `docs/research/harness-refresh.md`: `last-verified=2026-10-22`, `claude-code-version=2.1.308` |
+| Interview | cli, Node, tests stay a hard gate inside `verify`, standard CI, agents kept: `Explore` (new). All confirmed; none dismissed |
+| What the deep read found | Still not a TypeScript project, so the 52 toolchain files stay out. The repo now has tests (1,025) and 23 workflows. Its three hooks and `settings.json` are a superset of the upstream copies. The open items of the 2026-10-22 report were still true |
+| Round 1 | `Explore` agent added and put under the read-only Bash guard; `github` and `statusline` packs updated; `/customize` replaced with 1.6.1; small merges and fixes (below). No plugin newly enabled |
+| Round 2 | `harness-guidance` sweep: three hook-behaviour findings applied on your say-so, wording fixed in `Explore.md` and `CLAUDE.md`, tracker refreshed. `typescript-guidance` skipped (not installed, no TypeScript domain) |
+| Grade | Staged `check-harness.mjs`: 88 wiring checks pass, rubric 100% over 49 checks, `claude plugin validate` clean. `node --test "tests/*.test.mjs"`: 1,025 pass. Docs-kit `--check` passes |
+| Tracker | `docs/research/harness-refresh.md`: `last-verified=2026-11-28`, `claude-code-version=2.1.332` |
 
 ## Conflicts resolved
 
-All 13 kept as they were, repeating the 2026-10-20 resolutions: `.claude/settings.json`, `CLAUDE.md`, `README.md`, `.github/dependabot.yml`, `.github/workflows/dependency-review.yml`, `.gitignore`, `.claude/hooks/guard-protected-paths.mjs`, the skills `creating-prs`, `finishing-work`, `harness-guidance`, `triaging-ci` and `writing-commits`, and the tracker. The CLI stages only absent files, so there was no newer upstream copy to merge for these.
+17 conflicts, 3 already identical.
+
+| Resolution | Files |
+| --- | --- |
+| Kept as they were | `guard-git-push-signed.mjs`, `guard-protected-paths.mjs`, `guard-secret-writes.mjs` (this repo's copies do more than upstream: Bash mode, notebook paths, worktree-safe path lookup), the skills `creating-prs`, `finishing-work`, `harness-guidance` and `triaging-ci`, `.github/dependabot.yml` (has a cooldown and the template and deploy-tool entries), `.github/dependency-review-config.yml`, `.github/workflows/dependency-review.yml`, `.node-version` (24), `README.md` |
+| Merged | `.claude/settings.json`, `.claude/skills/writing-commits/SKILL.md`, `.gitignore`, `CLAUDE.md`, the tracker |
+
+## Round 1 changes
+
+- **`Explore` agent** (`.claude/agents/Explore.md`, tailored): `claude-haiku-5-5`, read-only tools, no `Agent`. Its Bash goes through `guard-readonly-agent-bash.mjs` (`READONLY_AGENTS` now lists it), with a case in `tests/harness-guard-bash.test.mjs`.
+- **`settings.json`:** `permissions.deny` gains `Read(**/credentials.json)`, `Read(**/secrets.yaml)`, `Edit(**/.git/**)`. `env.GROUNDWORK_STATUSLINE_THEME` is `m3l-design`. The `subagentStatusLine` key and `subagent-statusline.mjs` are gone.
+- **`statusline` pack:** `statusline.mjs` and `statusline-layout.mjs` replaced with the 1.6.1 files (palette themes); `.claude/skills/subagent-rows/` added (a skills-directory mod that formats subagent rows).
+- **`github` pack:** `reviewing-dependabot-prs`, `triaging-scan-alerts` and `watching-pr-checks` now declare `disallowed-tools: Write, Edit, NotebookEdit` (and `allowed-tools` on two).
+- **`.claude/skills/customize/`:** the 1.6.1 copy (adds `update` and `add-pack`).
+- **`writing-commits`:** a note to use `git merge --signoff` and `git revert --signoff`, made through `/skill-creator`.
+- **Other:** `.gitignore` gains `.env`, `.env.local`, `.env.*.local`, `.DS_Store`; `gitleaks.yml` sets `GITLEAKS_CONFIG: .gitleaks.toml` as its template does; `template-invariants-reviewer` rule 4 names `DCO sign-off` and `Commit lint` (`CodeQL` comes from GitHub's default setup); `CLAUDE.md` says `sync-design.sh` lives in the `m3l-design` checkout and its harness table lists `Explore`, `subagent-rows` and the theme setting.
+
+## Round 2 findings
+
+Applied (each hook-behaviour finding was asked first):
+
+- The `"if": "Bash(git *)"` and `"if": "Bash(gh *)"` pre-filters on `guard-shared-checkout.mjs` and `guard-public-issues.mjs` are removed. The permissions page says `env` is not a stripped wrapper, so `env git ...`, `/usr/bin/git ...` and `bash -c 'git ...'` skipped both guards, which read those forms themselves. This settles the 2026-11-20 "not verified" notes.
+- The SessionStart matcher gains `clear|fork`.
+- `Agent(fork)` is denied. Forks skip tool filters and the docs do not say what `agent_type` their hooks carry, so the read-only guard cannot be assumed to cover them. This turns forks off in this repository.
+- `Explore.md` no longer says it skips `CLAUDE.md` and git status (only the built-in is documented to, not an override), and no longer attributes the 8,000-character band to Anthropic. `CLAUDE.md` no longer calls `subagentStatusLine` deprecated.
+
+Where the findings disagreed with what Rounds 0 and 1 shipped:
+
+- The 1.6.1 `statusline` pack and my own first wording called `subagentStatusLine` deprecated. The settings reference and `/statusline` now simply do not mention it, so "deprecated" was an inference.
+- The tracker's open "NotebookEdit `notebook_path` unverified" note is resolved: the permissions page names it, and all five Write/Edit guards already read it. The deferred row was stale.
+- The deferred `onFailure: "block"` row was stale: the six Bash guards and three of the Write/Edit guards already have it.
+- Last run's hook count (33) is now 34 (`PreSkillShellCommand`). `claude-opus-4-5-20251101` is deprecated and retires 2027-01-22; `claude-sonnet-4-5-20250929` retires 2026-11-30. No repo file pins either.
+
+Deferred (recorded in the tracker): `omitClaudeMd: true` on `Explore`, `Edit` counterparts of the `Read` denies (they would only add NotebookEdit coverage), `"engines"` in the `subagent-rows` manifest (a verbatim pack file, syntax unverified), a `PreSkillShellCommand` hook, the sandbox, and the items already deferred before.
+
+Coverage gaps: the changelog was read for 2.1.319 to 2.1.332 only; 2.1.309 to 2.1.318 were not readable. The middle of the hooks page came back truncated (exit-127 wording unseen). Description lengths and `/doctor prompt-audit` were not run.
 
 ## Packs
 
 | Pack | Result |
 | --- | --- |
-| `github`, `statusline` | Already installed, unchanged |
-| `harness-extras`, `claude-github`, `supply-chain`, `quality`, `worktrees` | Declined again. `supply-chain`'s workflows already exist here |
-| `frontend`, `service` | New in 1.1.0. Not offered as a fit: this repo builds no UI and serves no API |
+| `github` | Updated to the 1.6.1 skill files |
+| `statusline` | Updated; `subagent-rows` mod added; theme set to `m3l-design` |
+| `harness-extras`, `claude-github`, `supply-chain`, `quality`, `worktrees` | Declined again. `guard-shell-portability.mjs` from `harness-extras` is already installed and identical; `supply-chain`'s workflows already exist here |
+| `frontend`, `service` | Not offered as a fit: this repo builds no UI and serves no API |
 | `licensing`, `publishing` | Fresh-only; not installed |
-
-## Round 2 findings
-
-Applied:
-
-- `.claude/settings.json`: the five `enabledPlugins` entries on `@anthropic-plugin-directory` (context7, skill-creator, github, claude-md-management, security-guidance) now use `@claude-plugins-official`. On this machine the org's `strictKnownMarketplaces` blocks the built-in Anthropic Directory, so those five failed to load. That is very likely the "1 load error" the first report left uninvestigated. `claude-plugins-official` is the docs' own name, and each plugin exists there.
-
-Where the findings disagreed with what Rounds 0 and 1 shipped:
-
-- The first tracker called `@anthropic-plugin-directory` built in and usable. On this machine it is built in but blocked by organization policy.
-- A `Read` deny already blocks Edit and Write on the same path (v2.1.228+), so the `Edit(./.env*)` deny rule deferred last time would only add NotebookEdit coverage.
-- The reviewer's "read-only commands only" limit on Bash is prose. `disallowedTools` cannot limit single commands, and forks skip tool filters, so the guarantee holds only when it is invoked by name.
-
-Deferred (recorded in the tracker): `onFailure: "block"` on the three Bash guards, `disable-model-invocation` on four side-effect skills, NotebookEdit in the Write/Edit guards (its `tool_input` shape is unverified), the `if` pre-filter, the sandbox and `Edit` deny rules, a path-scoped rules file, a Bash hook for the reviewer, and Sonnet 5.5 for the reviewer.
-
-## README re-derived (requested during the run)
-
-`README.md` was compared with the org's "README structure" standard in `blueprint/README.md`, its skeleton `blueprint/files/README.md`, and the other five repositories' READMEs. Changes:
-
-- Added **How it works**, from the old "Scope and principle" and placed before the reference sections. It now also names the three delivery routes and the docs site.
-- Added **Requirements** (`gh`, `jq`, Node 24, shellcheck and Docker) and linked it from Quickstart.
-- Linked monte3l.com in the opening paragraph.
-- **Working on this repo** now lists the `docs-kit --check` step that CI runs, with a comment per command, and points to `CONTRIBUTING.md`.
-- **Project docs** now names `SECURITY.md` and `blueprint/docs-site.md`. License is one line, as in the skeleton.
-- Workflow templates "Offered" list and the Parity table now cover `commit-lint`, `dco`, `docs`, `docs-live`, `environments`, `labeler`, `release` and `verify`, plus a row for this repository's own docs site, labeler and environments files.
-- No Versioning policy section: `blueprint/release.json` exempts this repository from releases.
-
-`node design/source/docs-kit/build.mjs --check` passes. Not done: the **Repository status** table is a dated snapshot (2026-10-19, five repositories, no `m3l-plugins`). Refreshing it needs a read-only `bin/apply-repo-baseline.sh` run against each repository.
 
 ## Needs a human read
 
-- `.claude/skills/finishing-work/SKILL.md` and `.claude/skills/harness-guidance/SKILL.md`: unchanged from the first run (mechanically retargeted and verbatim). The latter still says "the 5 agents" and "the 10 hooks".
-- `.claude/skills/customize/`: replaced from the 1.1.0 copy in `.groundwork/customize/`. Four files changed (`SKILL.md`, `step-3-round-1.md`, `pack-map.ts`, `plugin-map.ts`); the other three were identical. Check it before committing.
-- The gate retargeted last time was not re-run this time because nothing was retargeted. Still not exercised: the block path of `guard-git-push-signed.mjs` and the statusline scripts beyond an empty payload.
+- `.claude/agents/Explore.md`: tailored by hand from the baseline. Check the description and the wording about what it does not see.
+- `.claude/skills/subagent-rows/`, `statusline.mjs`, `statusline-layout.mjs`, the three `github` pack skills and `.claude/skills/customize/`: verbatim pack or skill copies, not edited. `statusline.mjs` was not read for Sonnet 5.5 cache-read pricing.
+- **The `Explore` guard and the `if` removal only act after this merges.** Hook commands start from `$CLAUDE_PROJECT_DIR`, the main checkout, so a session in the main checkout runs the old scripts until then. Tests exercise the new ones.
+- Mechanically retargeted files: none. Retargeted gates not exercised: none.
+- `subagent-rows` needs Claude Code 2.1.326 or later (you have 2.1.332) and a trusted folder. An org's managed `allowManagedModsOnly` would stop it loading and the rows would fall back to the default look. The mod's own code can read and write files without going through permission rules.
 
 ## Assumed, not answered
 
@@ -66,17 +76,16 @@ None. Every interview question was answered.
 
 ## Skipped
 
-`guard-readonly-bash` was never in scope: `harness-extras` was declined and no baseline agents are installed. `typescript-guidance` is not installed and this repo has no TypeScript domain, so its sweep did not run.
+`typescript-guidance` is not installed and this repo has no TypeScript domain, so its sweep did not run. `harness-extras`'s `guard-readonly-bash` was never in scope: that pack was declined (this repo's own `guard-readonly-agent-bash.mjs` does the job).
 
 ## Plugins
 
 | Plugin | State |
 | --- | --- |
-| `context7`, `skill-creator`, `github`, `claude-md-management`, `security-guidance` | Renamed from `@anthropic-plugin-directory` to `@claude-plugins-official` (Round 2) |
-| `claude-security@claude-plugins-official` | Already enabled, unchanged |
-| `typescript-lsp`, `agent-sdk-dev`, `mcp-server-dev`, `claude-code-setup` | Offered again and declined |
+| `context7`, `skill-creator`, `github`, `claude-md-management`, `security-guidance`, `claude-security` (all `@claude-plugins-official`) | Already enabled, unchanged |
+| `typescript-lsp`, `agent-sdk-dev`, `mcp-server-dev`, `claude-code-setup` | Offered and declined |
 
-Follow-ups, once per machine (and for each collaborator):
+No new plugin was enabled, so there is no new install command. Collaborators still run, once each:
 
 ```bash
 for p in context7 skill-creator github claude-md-management security-guidance claude-security; do
@@ -84,10 +93,18 @@ for p in context7 skill-creator github claude-md-management security-guidance cl
 done
 ```
 
-`claude-security` needs Python 3.9+ on `PATH`. `claude plugin list` still shows stale `@anthropic-plugin-directory` installs from earlier sessions; they no longer match anything in `.claude/settings.json` and can be uninstalled.
+`claude-security` needs Python 3.9+ on `PATH`.
+
+## Follow-ups
+
+- **Dependabot:** the `npm` grouping block is an option for CI depth thorough only, and this repo has no root `package.json`. Nothing added.
+- **Status line theme:** `env.GROUNDWORK_STATUSLINE_THEME` waits for workspace trust, and the script should show default colors without it.
+- **Notifications:** Claude Code sends a desktop notification by itself only in Ghostty, Kitty and iTerm2. In another terminal, set `"preferredNotifChannel": "terminal_bell"` in `~/.claude/settings.json`, or add a `Notification` hook.
+- **Fewer permission prompts:** after a few sessions, run `/fewer-permission-prompts`.
+- **Optional checks:** `/doctor prompt-audit` and `/skill-doctor` were not run.
 
 ## Before you commit
 
-- Changed files: `.claude/settings.json`, `.claude/skills/customize/` (four files), `README.md`, `docs/research/harness-refresh.md`, `.groundwork/adoption-report.md` and this file. Nothing is staged or committed.
+- Branch `worktree-customize-groundwork-1.6.1`, nothing staged or committed. Two uncommitted changes in the main checkout are not part of this run and were left alone: `.claude/settings.json` (two `@monte3l` plugins enabled, keys reordered) and the CLI's rewrite of `.groundwork/adoption-report.md`. Merge your `settings.json` edit with this one by hand: this branch also changes `permissions.deny`, `env`, the hook entries and `subagentStatusLine`.
 - `.gitignore` already tracks only the two reports and ignores the rest of `.groundwork/`, so no change was needed there. A teammate's clone holds the two reports but no inventory.
-- Commits need `git commit -s` and a signature (`require-signoff.sh` enforces the first). Suggested split: `fix(claude)` for the plugin ids and the `/customize` copy, `docs` for the README.
+- Commits need `git commit -s` and a signature. Suggested split: `chore(claude)` for the harness and packs, `fix` for `gitleaks.yml`, `docs` for `CLAUDE.md` and the tracker.
