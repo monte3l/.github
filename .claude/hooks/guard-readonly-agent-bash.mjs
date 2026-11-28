@@ -27,7 +27,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 /** Agent names (`agent_type`) that must stay read-only. Add a reviewer's name here. */
-export const READONLY_AGENTS = ["template-invariants-reviewer"];
+export const READONLY_AGENTS = ["template-invariants-reviewer", "Explore"];
 
 function isEntryPoint() {
   try {

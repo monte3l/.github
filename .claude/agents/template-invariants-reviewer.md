@@ -15,7 +15,7 @@ Check each rule below against the current tree. Start from `git diff main...HEAD
 1. Every `workflow-templates/<name>.yml` has a matching `<name>.properties.json`, and the reverse.
 2. Every `uses:` in `workflow-templates/*.yml` and `.github/workflows/*.yml` is pinned to a full 40-character commit SHA with a `# vX` comment. Every `actions/checkout` sets `persist-credentials: false`.
 3. Each workflow has top-level `permissions` (`{}`, `read-all` or `contents: read`), plus `concurrency` and `timeout-minutes`.
-4. The job `name:` values in `gitleaks.yml` and `dependency-review.yml` match the required check names in `blueprint/rulesets/main-branch.json` (`Gitleaks`, `Dependency Review`). The `verify` job in `.github/workflows/verify.yml` matches `verify`.
+4. The job `name:` values in `gitleaks.yml`, `dependency-review.yml`, `dco.yml` and `commit-lint.yml` match the required check names in `blueprint/rulesets/main-branch.json` (`Gitleaks`, `Dependency Review`, `DCO sign-off`, `Commit lint`). The `verify` job in `.github/workflows/verify.yml` matches `verify`. `CodeQL` comes from GitHub's default code-scanning setup, so there is no job name to match.
 5. `claude.yml` still gates every trigger on `author_association` being OWNER, MEMBER or COLLABORATOR, and still sets `use_commit_signing: true`.
 6. Templates still use `$default-branch`, never a hardcoded `main`.
 7. `blueprint/README.md`'s file table lists every file in `blueprint/`, and `design/README.md` records the same version as `blueprint/design-system.json`.
