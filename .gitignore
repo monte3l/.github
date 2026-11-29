@@ -18,3 +18,5 @@ tmp/
 .groundwork/*
 !.groundwork/adoption-report.md
 !.groundwork/customization-report.md
+!.groundwork/groundwork.lock.json
+!.groundwork/base/

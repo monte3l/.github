@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "kind": "m3l-groundwork/lock",
+  "baseVersion": "1.6.1",
+  "origin": "adopt",
+  "tokens": {
+    "PROJECT_NAME": ".github",
+    "YEAR": "2026"
+  },
+  "via": "update",
+  "updatedAt": "2026-11-29T12:34:43.385Z",
+  "skip": [],
+  "files": [
+    {
+      "path": ".claude/agents/Explore.md",
+      "source": "core",
+      "baseSha256": "cc09edd676ee3cae0526c38ce41d6232f86677900ef4f9ac4bf83170994afba4",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/hooks/guard-double-background.mjs",
+      "source": "core",
+      "baseSha256": "ee832f221e6b285c6f3e8dc5ba500144568fadbdc019d75434ccc97a751c6a39",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/hooks/guard-git-push-signed.mjs",
+      "source": "core",
+      "baseSha256": "c1c5b0fc78b5c3f29cc7858160765591b207796fd6534521b61e9e80021bc109",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/hooks/guard-protected-paths.mjs",
+      "source": "core",
+      "baseSha256": "9751a18dce72f5f65e199bc13e449c29376b9f81961aa706b710c5979bc1ef69",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/hooks/guard-secret-writes.mjs",
+      "source": "core",
+      "baseSha256": "8137b9cc41044165e568573dbc6e2fc66f1c535a32434e1c554cba7e78dee91a",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/settings.json",
+      "source": "core",
+      "baseSha256": "8b5d132dc9e0ea1a30a37d6f0b80f5de5ecadef2c32d74144285e3f460cd309b",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/skills/creating-prs/SKILL.md",
+      "source": "core",
+      "baseSha256": "1046eb214c9954e325a21eb7bce4422596018505124acddcef2f2592046c22f1",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/skills/customize/add-pack.md",
+      "source": "skill",
+      "baseSha256": "1595df6c1f4a5617e78da0c713c322cc1998b55e4359a702d0e34ce94dc7a287",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/domain-map.ts",
+      "source": "skill",
+      "baseSha256": "ba76945b1245cbc5648ea759a63a816fc64f8dd48eca11e0e6fd7535411b48e0",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/kind-facet-map.ts",
+      "source": "skill",
+      "baseSha256": "020892989c4f7c5f772458b4b000741f4a41c84b90d7e27c8c391fbeeb6b76fb",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/pack-install.md",
+      "source": "skill",
+      "baseSha256": "c4f3f79c9953cb8d2753d5fa56a71dd6ff9a4ea7bc84350c8b4636aa1daf8418",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/pack-map.ts",
+      "source": "skill",
+      "baseSha256": "e9fa45d46356e6583e222fdc0a6a25e5a9642ff4e2e166a8ad91517962826e4e",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/plugin-map.ts",
+      "source": "skill",
+      "baseSha256": "e7bd31b86e13571c7c60f96ac9e298c7b3fe273c4fc7fb44e96aa37719cbfd6a",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/SKILL.md",
+      "source": "skill",
+      "baseSha256": "4b9a1ed0670bf2ada6c7220f2fb045d77d0a609a1833e741e61adc1675f5a994",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/step-0-reconcile.md",
+      "source": "skill",
+      "baseSha256": "f5e99bbcebfec91d1bebe1528462c5b2a3181eb8a29f22e283c95b33794f26ce",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/step-3-round-1.md",
+      "source": "skill",
+      "baseSha256": "f6ad8280f0baef8aecd196d879a446d8dd10a4fcc632967ba5719a6930627d47",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/customize/update.md",
+      "source": "skill",
+      "baseSha256": "f5e65cfc3db15a78ff63d5d90dfa1d0ae1e6a1958dabfd62abb624638316b696",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/finishing-work/SKILL.md",
+      "source": "core",
+      "baseSha256": "cd38b10cd51e90f710e94a631146349a7ea406ee5ec6a91a47b4de9ff31651a1",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/skills/harness-guidance/references/official-sources.md",
+      "source": "core",
+      "baseSha256": "072692397aadada92a462cbce4ac633082af92e58b81419a0c4f4e3b675d7f81",
+      "status": "installed"
+    },
+    {
+      "path": ".claude/skills/harness-guidance/SKILL.md",
+      "source": "core",
+      "baseSha256": "6f6c4116409ed5cb9daa46eb4d4b403d163fedff91ed54c25ec8d0bf5943c4d8",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/skills/triaging-ci/SKILL.md",
+      "source": "core",
+      "baseSha256": "cb39e32c8fd386a78f69b5b5bb9df0f3b8b4c0daaa80f40382b9565dcb1733de",
+      "status": "kept"
+    },
+    {
+      "path": ".claude/skills/writing-commits/SKILL.md",
+      "source": "core",
+      "baseSha256": "7b3c68748eab6d3937abf2c1fa09214847f40651a15c8dc21c99d9c1385cfaba",
+      "status": "kept"
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "source": "core",
+      "baseSha256": "d863fbaab18bdbaa83d84134ac645465acd2d7d4fd8ea0e4a7d565064861abbc",
+      "status": "kept"
+    },
+    {
+      "path": ".github/dependency-review-config.yml",
+      "source": "core",
+      "baseSha256": "cc1921101a2d030900bdc543e35b6e76de97d2a5e416ca693b45e56738620cfe",
+      "status": "kept"
+    },
+    {
+      "path": ".github/workflows/dependency-review.yml",
+      "source": "core",
+      "baseSha256": "7d5db4b6f7056ed45f9cb2e93c058dc9fdd9ecbedb5a11e2eb831f43c3765766",
+      "status": "kept"
+    },
+    {
+      "path": ".gitignore",
+      "source": "core",
+      "baseSha256": "54f4e895245bbfb55e66f948a0741dbd6def043c0aa033ac59198860114dcedc",
+      "status": "kept"
+    },
+    {
+      "path": ".node-version",
+      "source": "core",
+      "baseSha256": "20d2add851bf39edcc6b5e830930f962db7e19dffa2cab8610eed551eda6c302",
+      "status": "kept"
+    },
+    {
+      "path": "bin/lib/signed-range.mjs",
+      "source": "core",
+      "baseSha256": "9a2ebb49c674b998f2609b0e5ef0db231de8c274c2078e02437662c1e613cc36",
+      "status": "installed"
+    },
+    {
+      "path": "CLAUDE.md",
+      "source": "core",
+      "baseSha256": "6e671ae738dab5769fa87d2438de6d7963477ef744c1b0cbfbd398f55c7ed073",
+      "status": "kept"
+    },
+    {
+      "path": "docs/research/harness-refresh.md",
+      "source": "core",
+      "baseSha256": "35151b4eec6708d56290b96eeef589f3b9ee5b0e14e83480a7c280b9426f67f3",
+      "status": "kept"
+    },
+    {
+      "path": "README.md",
+      "source": "core",
+      "baseSha256": "5de2d5bfd6044092149d318b32e0a347046707c2df3f135f5cc6e7c8e1fb40fd",
+      "status": "kept"
+    }
+  ]
+}
