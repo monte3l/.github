@@ -19,6 +19,10 @@ export default {
   exclude: [
     { glob: "CHANGELOG.md", reason: "release notes live on the GitHub releases page" },
     { glob: ".claude/**", reason: "instructions for coding agents, not reader-facing" },
+    { glob: "ROADMAP.md", reason: "the maintainers' plan, tracked in the repository, not a page of the site" },
+    { glob: "docs/decisions/**", reason: "decision records for maintainers, not reader-facing" },
+    { glob: "docs/design.md", reason: "the project brief for maintainers and the groundwork bootstrap, not a page yet" },
+    { glob: "knowledge/**", reason: "the maintainers' knowledge base: pages go in \"pages\" once the wiki is wired into the docs kit" },
   ],
   // For agents (off by default): a .md copy of every page, llms.txt (llmstxt.org) and a sitemap.
   // A page may carry a one-line `summary`, which llms.txt prints after its link.

@@ -7,6 +7,13 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
+// The entries the settings starter (what a new repository gets as .claude/settings.json) has for a hook script.
+// Wiring used to be a todo for a person; it ships wired now, so this is where it is held to the live settings.
+const starterWiring = (script) =>
+  JSON.parse(read("blueprint/files/claude-settings.json")).hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => ({ matcher: g.matcher, ...h }))).filter((h) => h.command.includes(script));
+const liveWiring = (script) =>
+  JSON.parse(read(".claude/settings.json")).hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => ({ matcher: g.matcher, ...h }))).filter((h) => h.command.includes(script));
+
 describe("worktree guard starter", () => {
   it("is byte-identical to the hook that runs in this repository", () => {
     // The template sync compares a repository's copy with the starter, so a starter that
@@ -18,7 +25,11 @@ describe("worktree guard starter", () => {
     const bootstrap = JSON.parse(read("blueprint/bootstrap.json"));
     const entry = bootstrap.starters.find((s) => s.from === "blueprint/files/guard-shared-checkout.mjs");
     assert.equal(entry?.to, ".claude/hooks/guard-shared-checkout.mjs");
-    assert.match(entry.todo, /settings\.json/, "a new repository is told to wire it");
+    assert.equal(entry.todo, undefined, "no todo: the settings starter wires it");
+    const shipped = starterWiring("guard-shared-checkout.mjs");
+    assert.deepEqual(shipped.map((h) => h.matcher).sort(), ["Bash", "Write|Edit|NotebookEdit"], "a new repository gets both entries");
+    assert.ok(shipped.every((h) => h.onFailure === "block"));
+    assert.deepEqual(shipped.map((h) => h.command), liveWiring("guard-shared-checkout.mjs").map((h) => h.command), "with the command that runs here");
 
     const sync = JSON.parse(read("blueprint/sync.json"));
     const starter = sync.starters["guard-shared-checkout.mjs"];
@@ -48,7 +59,11 @@ describe("sign-off guard starter", () => {
     const bootstrap = JSON.parse(read("blueprint/bootstrap.json"));
     const entry = bootstrap.starters.find((s) => s.from === "blueprint/files/require-signoff.sh");
     assert.equal(entry?.to, ".claude/hooks/require-signoff.sh");
-    assert.match(entry.todo, /settings\.json/, "a new repository is told to wire it");
+    assert.equal(entry.todo, undefined, "no todo: the settings starter wires it");
+    const shipped = starterWiring("require-signoff.sh");
+    assert.deepEqual(shipped.map((h) => h.matcher), ["Bash"]);
+    assert.equal(shipped[0].onFailure, "block");
+    assert.deepEqual(shipped.map((h) => h.command), liveWiring("require-signoff.sh").map((h) => h.command), "with the command that runs here");
 
     const sync = JSON.parse(read("blueprint/sync.json"));
     const starter = sync.starters["require-signoff.sh"];
@@ -104,7 +119,13 @@ describe("guard starters", () => {
       const starter = JSON.parse(read("blueprint/sync.json")).starters[name];
       assert.equal(starter?.mode, "managed");
       assert.equal(starter.paths[0], live, "the first sync path is where bootstrap writes it");
-      if (matcher !== null) assert.match(entry.todo, /settings\.json/, "a new repository is told to wire it");
+      if (matcher !== null) {
+        assert.equal(entry.todo, undefined, "no todo: the settings starter wires it");
+        const shipped = starterWiring(name);
+        assert.ok(shipped.some((h) => h.matcher === matcher), `a new repository gets it under ${matcher}`);
+        assert.ok(shipped.every((h) => h.onFailure === "block"));
+        assert.deepEqual(shipped.map((h) => h.command), liveWiring(name).map((h) => h.command), "with the command that runs here");
+      }
     });
 
     if (matcher === null) continue;

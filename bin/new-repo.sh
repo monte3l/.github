@@ -2,10 +2,24 @@
 # Creates a new monte3l repository that starts out following the blueprint.
 #
 #   new-repo.sh NAME [--kind library|plugin|simple] [--claude] [--private]
-#                    [--docs] [--scaffold] [--dry-run | --apply [--yes]]
+#                    [--docs] [--dry-run | --prepare | --apply [--yes]]
+#
+# Scaffolding runs in three steps, and the groundwork bootstrap comes after all of them:
+#   1. --prepare  creates the project folder on this machine ($M3L_ROOT/NAME, else next to
+#                 the main checkout of this repository) and renders every starter into it.
+#                 No git yet, so the folder can be edited in place.
+#   2. a person writes the documents the starters leave open (README, ROADMAP, docs/design.md,
+#      .claude/CLAUDE.md). The plan and --apply read the folder as it is now.
+#   3. --apply    refuses while one of those documents still holds a placeholder, then makes
+#                 the folder a repository, creates it on GitHub and applies the baseline.
+# The documents ride the first push on purpose: it is the only one that skips the main ruleset,
+# and the ruleset requires `verify`, which fails by design until the groundwork bootstrap.
 #
 #   (default)   read-only: checks the inputs, renders every file into a temporary
-#               directory and prints what --apply would do. Creates nothing.
+#               directory, reads the folder if it exists, and prints what --apply
+#               would do. Creates nothing.
+#   --prepare   creates the folder and renders into it. Local only: no repository, no
+#               organization setting. Refuses a folder that exists and is not empty.
 #   --kind K    adds the release configuration of that kind. Without it the
 #               release items report drift, unless blueprint/release.json
 #               exempts the repository.
@@ -16,21 +30,19 @@
 #               public repository
 #   --docs      adds a docs site (monte3l.com standard): the docs kit config, the
 #               deploy tools and workflows, the environment cleanup, and the
-#               design vendored from the pinned m3l-design release. The docs
-#               gate runs on the result before anything is created. Not with
-#               --scaffold yet
-#   --scaffold  runs the pinned, published @monte3l/groundwork CLI first, in
-#               fresh mode, for a TypeScript project. Whatever it writes wins:
-#               this script only adds the files that are missing
-#   --apply     does it, after one confirmation (--yes skips the question)
+#               design vendored from the pinned m3l-design release (at --prepare).
+#               The docs gate runs on the folder before anything is created
+#   --apply     does it, after one confirmation (--yes skips the question). The
+#               folder must exist, hold no .git and no placeholder in a gated
+#               document, and match the flags it was prepared with
 #
 # The repository must be in blueprint/projects.json already (and its row in
 # profile/README.md), because the description, topics and site come from there.
 # It must not exist: this script never changes an existing repository, which is
 # what apply-repo-baseline.sh is for. What goes in is blueprint/bootstrap.json.
 #
-# With --apply, in this order: ask once, run the scaffold if asked, render the
-# files, make one signed-off commit, create the repository, add it to the
+# With --apply, in this order: check the folder, ask once, make the folder a
+# repository with one signed-off commit, create the repository, add it to the
 # organization's Apps (installed on selected repositories only), share the
 # organization secrets with it (the baseline reports a missing one but does not
 # share it) and turn on immutable releases when it has a release kind, then
@@ -50,7 +62,9 @@
 # an input that is refused, 3 a call failed (after the repository was created,
 # the message says how to finish).
 #
-# Environment, for tests only: NEW_REPO_POLL_SECONDS (seconds between polls; default 5),
+# Environment: M3L_ROOT (the folder that holds every project; default: next to the main checkout
+# of this repository). For tests only: NEW_REPO_ROOT (the same, and wins),
+# NEW_REPO_POLL_SECONDS (seconds between polls; default 5),
 # NEW_REPO_BASELINE (the baseline script to run),
 # NEW_REPO_REMOTE_BASE (where `origin` points; default https://github.com) and
 # NEW_REPO_DESIGN_SYNC (a command run as `CMD TAG DIR` instead of cloning
@@ -62,22 +76,21 @@ owner=monte3l
 baseline="${NEW_REPO_BASELINE:-$here/apply-repo-baseline.sh}"
 remote_base="${NEW_REPO_REMOTE_BASE:-https://github.com}"
 apps=(monte3l-release monte3l-env-janitor monte3l-audit monte3l-sync)
-# Hand-pinned like gitleaks: blueprint/pins.json tracks it, and bin/pin-parity.mjs keeps this line in step.
-scaffold_package='@monte3l/groundwork@1.2.1'
 
 name=""
 kind=""
 claude=0
 private=0
 docs=0
-scaffold=0
 mode="plan"
 yes=0
 
 stage=0 # 1 the repository exists, 2 main is pushed, 3 the topics are set, 4 the settings are applied
 work=""
-keep_work=0
 repo_dir=""
+inited=0 # 1 once this run made the folder a git repository: undone if the run stops before the repository exists
+folder_made=0 # 1 once --prepare made the folder: removed again if it stops before it is done
+prepared=0
 
 usage() {
   awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
@@ -93,10 +106,9 @@ recovery() {
   ((stage >= 1)) || return 0
   printf '\n%s/%s was created before that. To finish by hand:\n' "$owner" "$name" >&2
   if ((stage < 2)); then
-    keep_work=1
     printf "  git -C %s -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main\n" "$repo_dir" >&2
-    printf '  (the rendered files stay there until you are done)\n' >&2
-    printf '  (or start over: delete the repository, gh repo delete %s/%s, which needs the delete_repo scope)\n' "$owner" "$name" >&2
+    printf '  (the folder %s keeps every file and the commit)\n' "$repo_dir" >&2
+    printf '  (or start over: delete the repository, gh repo delete %s/%s, which needs the delete_repo scope, and remove %s/.git)\n' "$owner" "$name" "$repo_dir" >&2
   fi
   if ((stage < 3)); then
     printf '  gh repo edit %s/%s --add-topic TOPIC     # for each topic in blueprint/projects.json\n' "$owner" "$name" >&2
@@ -119,9 +131,12 @@ on_error() {
   exit 3
 }
 cleanup() {
-  if [[ -n "$work" ]]; then
-    if ((keep_work)); then printf 'kept: %s\n' "$work" >&2; else rm -rf "$work"; fi
-  fi
+  # A run that stopped before the repository existed leaves the folder as --prepare made it, so
+  # --apply can be run again: the .git it made goes. Only the one this run made, never an older one.
+  if ((inited && stage == 0)) && [[ -n "$repo_dir" ]]; then rm -rf "${repo_dir:?}/.git"; fi
+  # A --prepare that stopped half way leaves nothing, so the next one is not refused for a non-empty folder.
+  if ((folder_made && !prepared)) && [[ -n "$repo_dir" ]]; then rm -rf "${repo_dir:?}"; fi
+  if [[ -n "$work" ]]; then rm -rf "$work"; fi
 }
 trap 'on_error $LINENO' ERR
 trap cleanup EXIT
@@ -136,9 +151,15 @@ while (($#)); do
     --claude) claude=1 ;;
     --private) private=1 ;;
     --docs) docs=1 ;;
-    --scaffold) scaffold=1 ;;
     --dry-run) mode="plan" ;;
-    --apply) mode="apply" ;;
+    --prepare)
+      [[ "$mode" != apply ]] || die "--prepare and --apply are separate steps: prepare, write the documents, then apply"
+      mode="prepare"
+      ;;
+    --apply)
+      [[ "$mode" != prepare ]] || die "--prepare and --apply are separate steps: prepare, write the documents, then apply"
+      mode="apply"
+      ;;
     --yes) yes=1 ;;
     -h | --help) usage 0 ;;
     -*) die "cannot use \"$1\"" ;;
@@ -152,7 +173,6 @@ done
 [[ -n "$name" ]] || usage 2
 [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "\"$name\" is not a repository name"
 [[ "$yes" == 0 || "$mode" == apply ]] || die "--yes only goes with --apply"
-((docs == 0 || scaffold == 0)) || die "--docs and --scaffold cannot be combined yet: the scaffold has its own docs setup"
 
 for tool in gh git jq node; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
@@ -165,9 +185,10 @@ if [[ -n "$kind" ]]; then
   jq -e --arg kind "$kind" '.kinds | index($kind) != null' "$here/../blueprint/bootstrap.json" >/dev/null ||
     die "\"$kind\" is not a kind (use $(jq -r '.kinds | join(", ")' "$here/../blueprint/bootstrap.json"))"
 fi
-if [[ "$mode" == apply ]] && ((docs)); then
-  # --docs runs bin/sync-design.sh, which verifies the release with `gh release verify` (gh 2.81 or later),
-  # and checks the deploy lockfile with npm ci. Say so now, not after the confirmation.
+if [[ "$mode" != plan ]] && ((docs)); then
+  # --docs runs bin/sync-design.sh (at --prepare), which verifies the release with `gh release verify` (gh 2.81
+  # or later), and the deploy lockfile is checked with npm ci (at --apply). Both are asked at either step, so a
+  # missing tool is found before the folder is made, not after the confirmation.
   command -v npm >/dev/null 2>&1 || die "npm is required for --docs (it checks the deploy lockfile)"
   gh release verify --help >/dev/null 2>&1 || die "gh is too old for --docs: bin/sync-design.sh needs gh release verify (gh 2.81 or later)"
 fi
@@ -183,7 +204,18 @@ if [[ "$mode" == apply ]]; then
 fi
 
 work="$(mktemp -d)"
-repo_dir="$work/repo"
+
+# The project folder: where every monte3l project lives, so it is the working tree that gets pushed.
+if [[ -n "${NEW_REPO_ROOT:-}" ]]; then
+  projects_root="$NEW_REPO_ROOT"
+elif [[ -n "${M3L_ROOT:-}" ]]; then
+  projects_root="$M3L_ROOT"
+else
+  # The main checkout of this repository, even when run from one of its worktrees.
+  common="$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)"
+  projects_root="$(dirname "$(dirname "$common")")"
+fi
+repo_dir="$projects_root/$name"
 
 # The repository must not exist. A missing one answers 404, and nothing else is "free".
 if existing="$(gh api "repos/$owner/$name" --jq .full_name 2>&1)"; then
@@ -198,14 +230,39 @@ render_args=("$name")
 ((claude)) && render_args+=(--claude)
 ((private)) && render_args+=(--private)
 ((docs)) && render_args+=(--docs)
-((scaffold)) && render_args+=(--scaffold)
 
-# render OUT [--keep-existing]: writes the files into OUT and the report into $work/result.json
+# render OUT: writes the files into OUT and the report into $work/result.json
 render() {
   local out="$1" rc=0
-  shift
-  node "$here/bootstrap-render.mjs" "${render_args[@]}" --out "$out" "$@" >"$work/result.json" || rc=$?
+  node "$here/bootstrap-render.mjs" "${render_args[@]}" --out "$out" >"$work/result.json" || rc=$?
   ((rc == 0)) || exit "$rc"
+}
+# scan DIR: reads DIR as it is now and writes the report into $work/scan.json
+scan() {
+  local rc=0
+  node "$here/bootstrap-render.mjs" "${render_args[@]}" --scan "$1" >"$work/scan.json" || rc=$?
+  ((rc == 0)) || exit "$rc"
+}
+
+# The design is copied from the pinned release, with its attestation checked by sync-design.sh itself.
+# It is a local step: it only writes into the folder.
+vendor_design() {
+  local design_tag
+  design_tag="$(jq -r .version "$here/../blueprint/design-system.json")"
+  [[ "$design_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "blueprint/design-system.json has \"$design_tag\" as the version, which is not a release tag like v1.4.0"
+  printf '# vendoring m3l-design %s\n' "$design_tag"
+  if [[ -n "${NEW_REPO_DESIGN_SYNC:-}" ]]; then
+    printf 'warning: NEW_REPO_DESIGN_SYNC is set, so %s runs instead of the verified sync-design.sh\n' "$NEW_REPO_DESIGN_SYNC" >&2
+    "$NEW_REPO_DESIGN_SYNC" "$design_tag" "$repo_dir"
+  else
+    # Fetch the tag by its full ref. `git clone --branch TAG` takes a branch of the same name first, and
+    # this script then runs the cloned sync-design.sh with your credentials.
+    mkdir "$work/m3l-design"
+    git -C "$work/m3l-design" init -q
+    git -C "$work/m3l-design" fetch -q --depth 1 "$remote_base/$owner/m3l-design.git" "refs/tags/$design_tag"
+    git -C "$work/m3l-design" checkout -q --detach FETCH_HEAD
+    bash "$work/m3l-design/bin/sync-design.sh" "$design_tag" "$repo_dir"
+  fi
 }
 
 # 1. what would be written, shown before anything runs
@@ -224,17 +281,43 @@ description="$(jq -er .description <<<"$project")"
 site="$(jq -er .site <<<"$project")"
 visibility="public"
 ((private)) && visibility="private"
+# The command line to show a person, with the options this run has, so what it tells them to run matches.
+shown_args="$name"
+[[ -z "$kind" ]] || shown_args+=" --kind $kind"
+((claude)) && shown_args+=" --claude"
+((private)) && shown_args+=" --private"
+((docs)) && shown_args+=" --docs"
 
-printf 'new-repo: %s/%s (%s, kind: %s, claude: %s, docs: %s, scaffold: %s)\n\n' "$owner" "$name" "$visibility" "${kind:-none}" "$((claude))" "$((docs))" "$((scaffold))"
+# The folder as it is now, if there is one: --apply and the plan judge what a person has written, not what the
+# starters say. The preview render only knows what the starters hold when they are rendered.
+folder_state="absent"
+issues="$work/result.json"
+if [[ -d "$repo_dir" && "$mode" != prepare ]]; then
+  folder_state="present"
+  [[ ! -e "$repo_dir/.git" ]] || folder_state="present, already a git repository"
+  scan "$repo_dir"
+  issues="$work/scan.json"
+fi
+
+printf 'new-repo: %s/%s (%s, kind: %s, claude: %s, docs: %s)\n' "$owner" "$name" "$visibility" "${kind:-none}" "$((claude))" "$((docs))"
+printf 'folder: %s (%s)\n\n' "$repo_dir" "$folder_state"
 printf 'Files (%s):\n' "$(jq '.written | length' "$work/result.json")"
 jq -r '.written[] | "  + " + .' "$work/result.json"
 jq -r '.left[] | "  - " + .' "$work/result.json"
-if ((scaffold)); then
-  printf '  (a file the scaffold writes first is kept, so some of these may not be written)\n'
+if [[ "$(jq '.blocking | length' "$issues")" != 0 ]]; then
+  printf '\nA person writes these before --apply (it refuses while a placeholder is left):\n'
+  jq -r '.blocking[] | "  " + .to + ": " + (.found | join(", "))' "$issues"
 fi
-if [[ "$(jq '.unfilled | length' "$work/result.json")" != 0 ]]; then
-  printf '\nA person fills these in (placeholders still in the files):\n'
-  jq -r '.unfilled[] | "  " + .to + ": " + (.found | join(", "))' "$work/result.json"
+# What is wrong with the render itself, whatever the folder holds (a library's release manifest keys)
+if [[ "$(jq '.problems | length' "$work/result.json")" != 0 ]]; then
+  printf '\nA person fixes these in the files (they are not placeholders, so --apply does not check them):\n'
+  jq -r '.problems[] | "  " + .to + ": " + (.found | join(", "))' "$work/result.json"
+fi
+# What is left in a file --apply does not check: a person fills it in later, in a pull request
+later_unfilled="$(jq -c --argjson gated "$(jq -c .gated "$issues")" '[.unfilled[] | select(.to as $t | $gated | index($t) | not)]' "$issues")"
+if [[ "$(jq 'length' <<<"$later_unfilled")" != 0 ]]; then
+  printf '\nA person fills these in later (placeholders still in the files, not checked by --apply):\n'
+  jq -r '.[] | "  " + .to + ": " + (.found | join(", "))' <<<"$later_unfilled"
 fi
 if [[ "$(jq '.todo | length' "$work/result.json")" != 0 ]]; then
   printf '\nAfterwards, for a person:\n'
@@ -256,12 +339,32 @@ if [[ "$(git config --get commit.gpgsign || true)" != true ]]; then
   printf '\nWarning: commit.gpgsign is not on, so the first commit will not be signed. Later commits must be: the ruleset requires it.\n'
 fi
 
+if [[ "$mode" == prepare ]]; then
+  if [[ -e "$repo_dir" ]] && { [[ ! -d "$repo_dir" ]] || [[ -n "$(ls -A "$repo_dir")" ]]; }; then
+    die "$repo_dir exists and is not an empty folder: --prepare only starts a new one"
+  fi
+  mkdir -p "$repo_dir"
+  folder_made=1
+  render "$repo_dir"
+  # The design is vendored here, not at --apply: it is a local copy, and the folder must hold it
+  # before the docs gate can run on it.
+  if ((docs)); then vendor_design; fi
+  prepared=1
+  printf '\nprepared: %s (no git yet: edit it in place)\n' "$repo_dir"
+  if [[ "$(jq '.blocking | length' "$work/result.json")" != 0 ]]; then
+    printf '\nWrite these next, in the owner'"'"'s words (--apply refuses while a placeholder is left):\n'
+    jq -r '.blocking[] | "  " + .to + ": " + (.found | join(", "))' "$work/result.json"
+  fi
+  printf '\nThen read the folder again (read-only): bin/new-repo.sh %s\n' "$shown_args"
+  exit 0
+fi
+
 if [[ "$mode" == plan ]]; then
   printf '\nWith --apply this would, in order:\n'
-  ((scaffold)) && printf '  - run npx %s in fresh mode (code from npm, run with your credentials in the environment), then add the files above\n' "$scaffold_package"
+  printf '  - check the folder %s: it exists, is not a git repository yet, matches these options and has no placeholder in a gated document\n' "$repo_dir"
+  printf '  - git init the folder (undone if anything fails before the repository exists)\n'
   if ((docs)); then
-    printf '  - vendor the design: bin/sync-design.sh of m3l-design %s, then check the deploy lockfile starter with npm ci --dry-run\n' "$(jq -r .version "$here/../blueprint/design-system.json")"
-    printf '  - run the docs gate (build.mjs --check) on the result: nothing is created if it fails\n'
+    printf '  - check the deploy lockfile starter with npm ci --dry-run, and run the docs gate (build.mjs --check) on the folder: nothing is created if either fails\n'
   fi
   printf '  - make one signed-off commit and create %s/%s (%s: "%s")\n' "$owner" "$name" "$visibility" "$description"
   ((docs)) && printf '  - create the %s environments, each limited to main\n' "${docs_envs[*]}"
@@ -274,46 +377,49 @@ if [[ "$mode" == plan ]]; then
   printf '  - run apply-repo-baseline.sh --apply (settings, ruleset, labels)\n'
   ((docs)) && printf '  - dispatch environments.yml once, a dry run, and wait: the baseline wants one green run of the cleanup\n'
   printf '  - run the baseline check and print what is left\n'
-  printf '\nNothing was created. Run again with --apply.\n'
+  if [[ "$folder_state" == absent ]]; then
+    printf '\nNothing was created. Run with --prepare to create the folder, write the documents, then run with --apply.\n'
+  elif [[ "$folder_state" == *"already a git repository"* ]]; then
+    printf '\nNothing was created. --apply will refuse: the folder is already a git repository.\n'
+  elif [[ "$(jq '.missing | length' "$issues")" != 0 ]]; then
+    printf '\nNothing was created. --apply will refuse: the folder lacks files these options render (%s). Use the options --prepare had, or restore the files.\n' "$(jq -r '.missing | join(", ")' "$issues")"
+  elif [[ "$(jq '.blocking | length' "$issues")" != 0 ]]; then
+    printf '\nNothing was created. --apply will refuse until the documents above are written.\n'
+  else
+    printf '\nNothing was created. Run again with --apply.\n'
+  fi
   exit 0
 fi
 
-# 2. one confirmation, before the scaffold or anything else runs
+# 2. the folder must be what --prepare made and a person finished. Everything here is refused before the
+# confirmation, because after it the repository exists and cannot be taken back.
+[[ -d "$repo_dir" ]] || die "$repo_dir does not exist: run bin/new-repo.sh $shown_args --prepare first"
+[[ ! -e "$repo_dir/.git" ]] || die "$repo_dir is already a git repository: --apply starts from the folder --prepare made, with no history"
+if [[ "$(jq '.missing | length' "$work/scan.json")" != 0 ]]; then
+  printf 'error: %s lacks files these options render: %s\n' "$repo_dir" "$(jq -r '.missing | join(", ")' "$work/scan.json")" >&2
+  die "was it prepared with other options (--kind, --claude, --private, --docs), or was a starter file deleted? Run --apply with the options --prepare had, and restore any file you removed (a starter you do not want is deleted after the first push, in a pull request)"
+fi
+if [[ "$(jq '.blocking | length' "$work/scan.json")" != 0 ]]; then
+  printf 'error: these documents still hold a placeholder, and they ride the first push, the only one that skips the main ruleset:\n' >&2
+  jq -r '.blocking[] | "  " + .to + ": " + (.found | join(", "))' "$work/scan.json" >&2
+  die "write them, then run --apply again: nothing was created"
+fi
+if ((docs)); then
+  [[ -f "$repo_dir/design/SHA256SUMS" ]] || die "the design is not vendored in $repo_dir: run --prepare with --docs, which does it"
+fi
+
+# 3. one confirmation, before anything is created
 if ((yes == 0)); then
   [[ -t 0 ]] || die "--apply needs a terminal to ask on: add --yes to confirm without one"
   question="Create $owner/$name ($visibility), and change organization settings as listed?"
-  ((scaffold)) && question="Run npx $scaffold_package, then create $owner/$name ($visibility), and change organization settings as listed?"
   read -r -p "$question [y/N] " reply || reply=""
   [[ "$reply" == y || "$reply" == Y ]] || die "not confirmed: nothing was created"
 fi
 
-# 3. the files
-mkdir -p "$repo_dir"
-if ((scaffold)); then
-  printf '# scaffold: npx %s\n' "$scaffold_package"
-  (cd "$work" && npx --yes "$scaffold_package" "$repo_dir" --fresh --skip-install --name "$name" </dev/null)
-  render "$repo_dir" --keep-existing
-else
-  render "$repo_dir"
-fi
-[[ -d "$repo_dir/.git" ]] || git -C "$repo_dir" init -q -b main
+# 4. the folder becomes the repository
+git -C "$repo_dir" init -q -b main
+inited=1
 if ((docs)); then
-  # The design is copied from the pinned release, with its attestation checked by sync-design.sh itself.
-  design_tag="$(jq -r .version "$here/../blueprint/design-system.json")"
-  [[ "$design_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "blueprint/design-system.json has \"$design_tag\" as the version, which is not a release tag like v1.4.0"
-  printf '# vendoring m3l-design %s\n' "$design_tag"
-  if [[ -n "${NEW_REPO_DESIGN_SYNC:-}" ]]; then
-    printf 'warning: NEW_REPO_DESIGN_SYNC is set, so %s runs instead of the verified sync-design.sh\n' "$NEW_REPO_DESIGN_SYNC" >&2
-    "$NEW_REPO_DESIGN_SYNC" "$design_tag" "$repo_dir"
-  else
-    # Fetch the tag by its full ref. `git clone --branch TAG` takes a branch of the same name first, and
-    # this script then runs the cloned sync-design.sh with your credentials.
-    mkdir "$work/m3l-design"
-    git -C "$work/m3l-design" init -q
-    git -C "$work/m3l-design" fetch -q --depth 1 "$remote_base/$owner/m3l-design.git" "refs/tags/$design_tag"
-    git -C "$work/m3l-design" checkout -q --detach FETCH_HEAD
-    bash "$work/m3l-design/bin/sync-design.sh" "$design_tag" "$repo_dir"
-  fi
   # The deploy workflow installs with npm ci, so the lockfile is committed. It is a starter
   # (blueprint/files/deploy-tools/), reviewed here and kept current by Dependabot, with an integrity hash for
   # every package: nothing is resolved from the network at bootstrap. npm ci --dry-run only proves it still
@@ -332,12 +438,10 @@ if ((docs)); then
   fi
 fi
 git -C "$repo_dir" commit -q -s -m "chore: start from the org blueprint" \
-  -m "Files from monte3l/.github blueprint/bootstrap.json, rendered by bin/new-repo.sh."
-# A scaffold that ran git init may have chosen another branch name.
-git -C "$repo_dir" branch -M main
+  -m "Files from monte3l/.github blueprint/bootstrap.json, rendered by bin/new-repo.sh and finished by the owner."
 printf 'committed: %s\n' "$(git -C "$repo_dir" log -1 --format='%h %G?')"
 
-# 4. the repository, its Apps and secrets, then the push
+# 5. the repository, its Apps and secrets, then the push
 visibility_flag=--public
 ((private)) && visibility_flag=--private
 gh repo create "$owner/$name" "$visibility_flag" --description="$description" --homepage="$site" >/dev/null
@@ -479,18 +583,16 @@ if ((rc != 0 && rc != 1)); then
 fi
 
 printf '\n== What is left for a person ==\n'
-if [[ "$(jq '.unfilled | length' "$work/result.json")" != 0 ]]; then
-  jq -r '.unfilled[] | "  - fill in " + .to' "$work/result.json"
+# The folder is the repository now, so read it again: what a person wrote is what counts.
+scan "$repo_dir"
+if [[ "$(jq '.unfilled | length' "$work/scan.json")" != 0 ]]; then
+  jq -r '.unfilled[] | "  - fill in " + .to' "$work/scan.json"
 fi
 jq -r '.todo[]? | "  - " + .' "$work/result.json"
-jq -r '.kept[]? | select(startswith(".github/workflows/") or . == "design/README.md") | "  - review " + . + ": the scaffold wrote it, so it may not match the org template or the required check names"' "$work/result.json"
-if [[ "$(jq '.kept | length' "$work/result.json")" != 0 ]]; then
-  printf '  - the scaffold wrote these, so they were kept as they are: %s. Compare them with the org starters\n' "$(jq -r '.kept | join(", ")' "$work/result.json")"
-fi
 printf '  - add to blueprint/sync.json "repos": %s\n' "$(jq -r .syncEntry "$work/result.json")"
 printf '  - register the repository at https://api.reuse.software/register, and on bestpractices.dev\n'
 ((private)) || printf '  - Scorecard opens alerts on its first run (Maintained, Fuzzing and others a new repository cannot satisfy yet): fix them, or dismiss them citing the accepted findings in SECURITY.md\n'
-((scaffold)) && printf "  - m3l-groundwork's dependency-review.yml does not read .github/dependency-review-config.yml yet\n"
+printf '  - scaffolding is done. Next is the groundwork bootstrap, which sees this as an existing project (adopt mode): verify stays red until it replaces the placeholder step\n'
 for item in "${manual[@]+"${manual[@]}"}"; do
   [[ -n "$item" ]] || continue
   printf '  - %s\n' "$item"
