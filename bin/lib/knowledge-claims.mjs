@@ -272,6 +272,38 @@ export function workflowInput({ today, claims, cardTexts, superseded }) {
 }
 
 /**
+ * Turn the opening angle bracket of the tags that frame a claim, its context and a
+ * card into an entity, so a card or claim that contains `</card>` cannot close its
+ * own block early and put what follows outside the data.
+ *
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function defang(text) {
+  return String(text).replace(/<(?=\/?(?:card|claim|context)\b)/gi, "&lt;");
+}
+
+/**
+ * What a verifier reads for one claim: its context, the claim and the cards it cites, each in its
+ * own tag and defanged. The workflow is handed only the path of this text, never the text itself,
+ * so a model never copies a claim or a card on the way to the verifier.
+ *
+ * @param {{ text: string, context?: string, cards: string[] }} claim
+ * @param {Map<string, string>} cardTexts
+ * @returns {string}
+ */
+export function claimFrame(claim, cardTexts) {
+  const parts = [];
+  if (claim.context) parts.push(`<context>\n${defang(claim.context)}\n</context>`);
+  parts.push(`<claim>\n${defang(claim.text)}\n</claim>`);
+  for (const card of claim.cards) {
+    if (!cardTexts.has(card)) throw new Error(`${card} does not exist`);
+    parts.push(`<card path="${defang(card)}">\n${defang(cardTexts.get(card))}\n</card>`);
+  }
+  return `${parts.join("\n\n")}\n`;
+}
+
+/**
  * A short fingerprint of a claim's text. An id is the page and the line, and a line
  * can hold a different claim after an edit, so a verdict is only counted for the
  * claim it was given for when the workflow sends this back unchanged.

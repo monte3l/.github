@@ -6,7 +6,12 @@
  * The deterministic half of the claim check on the `knowledge/` wiki.
  *
  *   node bin/knowledge-claims.mjs [--today YYYY-MM-DD]
+ *   node bin/knowledge-claims.mjs --frames DIR [--today YYYY-MM-DD]
  *   node bin/knowledge-claims.mjs --record RESULTS.json [--today YYYY-MM-DD]
+ *
+ * `--frames DIR` is what the workflow is run with: it writes one text file per claim
+ * (the claim, its context and the cards it cites) into DIR and prints a short JSON
+ * list of ids and hashes, so nothing long is copied into the workflow's arguments.
  *
  * With no mode it prints the input of `.claude/workflows/knowledge-claims.js`
  * as JSON: every claim (a sentence, or a table row, of a wiki page that
@@ -24,13 +29,13 @@
  * match the wiki.
  */
 import { existsSync } from "node:fs";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 
 const usage = (message) => {
   console.error(`knowledge-claims: ${message}`);
-  console.error("usage: node bin/knowledge-claims.mjs [--record RESULTS.json] [--today YYYY-MM-DD]");
+  console.error("usage: node bin/knowledge-claims.mjs [--frames DIR | --record RESULTS.json] [--today YYYY-MM-DD]");
   process.exit(2);
 };
 
@@ -40,14 +45,16 @@ const markdownIn = async (dir) => (existsSync(dir) ? (await readdir(dir)).filter
 try {
   // Loaded here, not at the top: a module that fails to load must exit 3, never 2.
   const { isDate } = await import("./lib/knowledge.mjs");
-  const { cardIdentity, extractClaimsWithStats, supersededCards, tally, workflowInput } = await import("./lib/knowledge-claims.mjs");
+  const { cardIdentity, claimFrame, extractClaimsWithStats, supersededCards, tally, workflowInput } = await import("./lib/knowledge-claims.mjs");
   const args = process.argv.slice(2);
   let today = new Date().toISOString().slice(0, 10);
   let record = null;
+  let frames = null;
   for (let i = 0; i < args.length; i += 2) {
     const value = args[i + 1];
     if (args[i] === "--today" && isDate(value)) today = value;
     else if (args[i] === "--record" && value) record = value;
+    else if (args[i] === "--frames" && value) frames = value;
     else usage(`cannot use "${args.slice(i, i + 2).join(" ")}"`);
   }
 
@@ -70,7 +77,16 @@ try {
   }
   const input = workflowInput({ today, claims, cardTexts, superseded: supersededCards(identities) });
 
-  if (record === null) {
+  if (frames !== null) {
+    // One file of text per claim, outside the repository, and a small list for the workflow:
+    // the workflow is given paths and hashes, so nothing long is ever copied by hand or by a model.
+    const dir = path.resolve(frames);
+    await mkdir(dir, { recursive: true });
+    for (const claim of input.claims) await writeFile(path.join(dir, `${claim.id}.txt`), claimFrame(claim, cardTexts));
+    const list = input.claims.map((claim) => ({ id: claim.id, hash: claim.hash, stale: claim.stale, hasContext: Boolean(claim.context) }));
+    process.stdout.write(`${JSON.stringify({ today: input.today, dir, claims: list })}\n`);
+    console.error(`knowledge-claims: ${input.claims.length} claims written to ${dir}; ${uncited} sentences beside a cited one cite no card and are not checked`);
+  } else if (record === null) {
     process.stdout.write(`${JSON.stringify(input, null, 2)}\n`);
     // On stderr, so the JSON on stdout stays whole: what the check does not look at.
     console.error(`knowledge-claims: ${input.claims.length} claims; ${uncited} sentences beside a cited one cite no card and are not checked`);
