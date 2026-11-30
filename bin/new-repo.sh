@@ -9,7 +9,7 @@
 #                 the main checkout of this repository) and renders every starter into it.
 #                 No git yet, so the folder can be edited in place.
 #   2. a person writes the documents the starters leave open (README, ROADMAP, docs/design.md,
-#      .claude/CLAUDE.md). The plan and --apply read the folder as it is now.
+#      .claude/CLAUDE.md, SECURITY.md). The plan and --apply read the folder as it is now.
 #   3. --apply    refuses while one of those documents still holds a placeholder, then makes
 #                 the folder a repository, creates it on GitHub and applies the baseline.
 # The documents ride the first push on purpose: it is the only one that skips the main ruleset,

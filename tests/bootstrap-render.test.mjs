@@ -113,8 +113,8 @@ assert.ok(text(dated, "docs/decisions/README.md") !== undefined && text(dated, "
 assert.ok(dated.unfilled.some((u) => u.to === "ROADMAP.md"), "the five sections are placeholders until the owner writes them");
 assert.ok(!dated.unfilled.some((u) => u.to.startsWith("docs/decisions/")), "the decision records are optional, so they carry no placeholder");
 // the gated documents: written by the owner before the repository exists, because they ride the first push
-assert.deepEqual(dated.gated.sort(), [".claude/CLAUDE.md", "README.md", "ROADMAP.md", "docs/design.md"], "four documents are gated");
-assert.deepEqual(dated.blocking.map((entry) => entry.to).sort(), dated.gated.sort(), "all four hold a placeholder when rendered");
+assert.deepEqual(dated.gated.sort(), [".claude/CLAUDE.md", "README.md", "ROADMAP.md", "SECURITY.md", "docs/design.md"], "five documents are gated: SECURITY.md joined after the first real run reported its prompts as drift");
+assert.deepEqual(dated.blocking.map((entry) => entry.to).sort(), dated.gated.sort(), "all five hold a placeholder when rendered");
 for (const to of ["docs/design.md", ".claude/CLAUDE.md", ".claude/settings.json", "knowledge/CLAUDE.md", "knowledge/README.md", "knowledge/log.md", "knowledge/raw/.gitkeep", "knowledge/wiki/.gitkeep"]) {
   assert.ok(text(dated, to) !== undefined, `${to} is written`);
   assert.ok(text(docs, to) !== undefined, `${to} is written with --docs too`);
