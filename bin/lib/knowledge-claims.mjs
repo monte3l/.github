@@ -77,6 +77,18 @@ function leansOnPrevious(sentence) {
   return OPENING_REF_RE.test(opening) || ORDINAL_REF_RE.test(sentence);
 }
 
+// A sentence about this organization's own work that cites a card only for provenance: "X was not tried",
+// "Y was not evaluated", or the count of our own first clean run. No card can hold it, and a run showed a
+// verifier reading the card's account of something else as a contradiction. Narrow on purpose: a
+// dated observation ("On 2026-11-19, the API answered 403") is a fact a card records, so it stays a claim.
+const OWN_STATEMENT_RES = [
+  /\b(?:was|were|is|are|has been|have been) not (?:tried|evaluated|adopted)\b/i,
+  /\b(?:first|last|latest) clean run\b/i,
+];
+
+/** @param {string} sentence @returns {boolean} whether the sentence is the organization speaking about what it did or measured itself */
+export const isOwnStatement = (sentence) => OWN_STATEMENT_RES.some((re) => re.test(sentence.replace(/\[[^\]]*\]\([^)]*\)/g, "")));
+
 /** @param {string} sentence @returns {boolean} a sentence that is only a bold label, such as `**Why a report.**` */
 const isBoldLead = (sentence) => /^\*\*[^*]+\*\*$/.test(sentence.replace(LIST_ITEM_RE, "").trim());
 
@@ -93,8 +105,9 @@ const isBoldLead = (sentence) => /^\*\*[^*]+\*\*$/.test(sentence.replace(LIST_IT
  *
  * @param {string} rel the page's path, such as `knowledge/wiki/a.md`
  * @param {string} text the page
- * @returns {{ claims: Array<{ id: string, page: string, line: number, text: string, context: string, cards: string[] }>, uncited: number }}
- *   `context` is the sentence before the claim when the claim leans on it, else an empty string
+ * @returns {{ claims: Array<{ id: string, page: string, line: number, text: string, context: string, cards: string[] }>, uncited: number, own: number }}
+ *   `context` is the sentence before the claim when the claim leans on it, else an empty string; `own` counts
+ *   the cited sentences left out because they are the organization's own statement, see {@link isOwnStatement}
  */
 export function extractClaimsWithStats(rel, text) {
   const slug = rel.replace(/^.*\//, "").replace(/\.md$/, "");
@@ -114,6 +127,7 @@ export function extractClaimsWithStats(rel, text) {
   flush();
   const claims = [];
   let uncited = 0;
+  let own = 0;
   for (const block of blocks) {
     const joined = block.parts.join(" ");
     if (citedCards(joined).length === 0) continue;
@@ -125,7 +139,11 @@ export function extractClaimsWithStats(rel, text) {
     const sentences = splitSentences(joined);
     let lead = null;
     sentences.forEach((sentence, position) => {
-      if (citedCards(sentence).length > 0) {
+      if (citedCards(sentence).length > 0 && isOwnStatement(sentence)) {
+        // counted apart from the uncited ones: it does cite a card, but only for provenance
+        lead = null;
+        own += 1;
+      } else if (citedCards(sentence).length > 0) {
         // The sentence before it, for a verifier to read and not to judge, when this one cannot be understood without it.
         const previous = position > 0 ? sentences[position - 1] : "";
         const context = previous !== "" && previous !== lead && leansOnPrevious(sentence) ? previous : "";
@@ -140,7 +158,7 @@ export function extractClaimsWithStats(rel, text) {
       }
     });
   }
-  return { claims, uncited };
+  return { claims, uncited, own };
 }
 
 /**

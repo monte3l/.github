@@ -69,11 +69,14 @@ try {
   }
   const claims = [];
   let uncited = 0;
+  let own = 0;
+  const skipped = () => `${uncited} sentences beside a cited one cite no card, and ${own} cited ones are the organization's own statement (not tried, not evaluated, its own first clean run); none of them is checked`;
   for (const name of await markdownIn(path.join(root, "knowledge/wiki"))) {
     const rel = `knowledge/wiki/${name}`;
     const found = extractClaimsWithStats(rel, await readFile(path.join(root, rel), "utf8"));
     claims.push(...found.claims);
     uncited += found.uncited;
+    own += found.own;
   }
   const input = workflowInput({ today, claims, cardTexts, superseded: supersededCards(identities) });
 
@@ -85,11 +88,11 @@ try {
     for (const claim of input.claims) await writeFile(path.join(dir, `${claim.id}.txt`), claimFrame(claim, cardTexts));
     const list = input.claims.map((claim) => ({ id: claim.id, hash: claim.hash, stale: claim.stale, hasContext: Boolean(claim.context) }));
     process.stdout.write(`${JSON.stringify({ today: input.today, dir, claims: list })}\n`);
-    console.error(`knowledge-claims: ${input.claims.length} claims written to ${dir}; ${uncited} sentences beside a cited one cite no card and are not checked`);
+    console.error(`knowledge-claims: ${input.claims.length} claims written to ${dir}; ${skipped()}`);
   } else if (record === null) {
     process.stdout.write(`${JSON.stringify(input, null, 2)}\n`);
     // On stderr, so the JSON on stdout stays whole: what the check does not look at.
-    console.error(`knowledge-claims: ${input.claims.length} claims; ${uncited} sentences beside a cited one cite no card and are not checked`);
+    console.error(`knowledge-claims: ${input.claims.length} claims; ${skipped()}`);
   } else {
     const parsed = JSON.parse(await readFile(path.resolve(record), "utf8"));
     const results = Array.isArray(parsed) ? parsed : parsed?.results;

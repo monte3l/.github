@@ -91,6 +91,31 @@ describe("extractClaims", () => {
     assert.equal(extractClaimsWithStats(REL, page("A ([a](../raw/a.md)). B ([b](../raw/b.md)).\n")).uncited, 0);
   });
 
+  it("leaves out the organization's own statement that cites a card only for provenance, and counts it", () => {
+    const text = page(
+      [
+        "- **DeepWiki** ([docs](../raw/a.md)) was not tried.",
+        "- **[Copier](../raw/b.md)** was not evaluated against the scaffolder.",
+        "- On the first clean run it was 32 items ([a](../raw/a.md)).",
+        "- On 2026-11-19, the API answered 403 ([a](../raw/a.md)).",
+        "- The card says it was not tried by anyone else, so the claim stays no.",
+        "",
+      ].join("\n"),
+    );
+    const { claims, own, uncited } = extractClaimsWithStats(REL, text);
+    assert.equal(own, 3);
+    assert.equal(uncited, 0);
+    // a dated observation is a fact a card records, so it stays a claim
+    assert.deepEqual(claims.map((claim) => claim.text), ["- On 2026-11-19, the API answered 403 ([a](../raw/a.md))."]);
+  });
+
+  it("does not read a link's path or a statement about a source as the organization's own", () => {
+    const { isOwnStatement } = lib;
+    assert.equal(isOwnStatement("The page does not say that any provider reads it ([a](../raw/a.md))."), false);
+    assert.equal(isOwnStatement("A fact ([it was not tried](../raw/it-was-not-tried.md))."), false);
+    assert.equal(isOwnStatement("Copier was not evaluated ([a](../raw/a.md))."), true);
+  });
+
   it("gives each list item and each table row its own claim", () => {
     const claims = extractClaims(
       REL,
