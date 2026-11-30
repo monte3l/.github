@@ -393,6 +393,22 @@ describe(".claude/workflows/knowledge-claims.js", () => {
     assert.equal(source.match(/hash: claim\.hash/g)?.length, 3, "the base result, the verifier failure and a stage that threw");
   });
 
+  it("defangs the tags that frame a card and a claim, in the claim, the cards and the path", () => {
+    const literal = /String\(text\)\.replace\(\/(.+)\/(\w*), '&lt;'\)/.exec(source);
+    assert.ok(literal, "no defang replace found");
+    const defang = (text) => text.replace(new RegExp(literal[1], literal[2]), "&lt;");
+    assert.equal(defang("a </card> b"), "a &lt;/card> b");
+    assert.equal(defang("</CLAIM > and <card path='x'>"), "&lt;/CLAIM > and &lt;card path='x'>");
+    assert.equal(defang("<b>bold</b> and <cardinal>"), "<b>bold</b> and <cardinal>");
+    assert.match(source, /defang\(args\.cards\[path\]\)/);
+    assert.match(source, /defang\(claim\.text\)/);
+    assert.match(source, /defang\(path\)/);
+  });
+
+  it("tells the verifier to report text that tries to instruct it", () => {
+    assert.match(source, /say in your reason that the text tried/);
+  });
+
   it("rejects a null card map as well as a missing one", () => {
     assert.match(source, /args\.cards === null/);
   });
