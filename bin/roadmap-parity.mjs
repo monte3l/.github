@@ -37,7 +37,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { detailedSummary, parityFindings, publicSummary } from "./lib/roadmap-parity.mjs";
+import { roadmapPaths } from "./lib/roadmap.mjs";
+import { STALE_DAYS, detailedSummary, parityFindings, publicSummary } from "./lib/roadmap-parity.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const NAME_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
@@ -53,7 +54,7 @@ let only = null;
 let check = false;
 let publicOutput = false;
 let findingsFile = null;
-let staleDays = 90;
+let staleDays = STALE_DAYS;
 let today = new Date().toISOString().slice(0, 10);
 const args = process.argv.slice(2);
 const value = (i) => {
@@ -97,8 +98,7 @@ const missing = (error) => /HTTP 404/.test(String(error.stderr ?? error.message)
 
 /** A ROADMAP at the path the repository is registered with, or at either place the baseline looks. Null when it has none. */
 function fetchRoadmap(project) {
-  const candidates = [...new Set([project.roadmap ?? "ROADMAP.md", "ROADMAP.md", "docs/ROADMAP.md"])];
-  for (const candidate of candidates) {
+  for (const candidate of roadmapPaths(project)) {
     try {
       return Buffer.from(run(["api", `repos/${owner}/${project.repo}/contents/${candidate}`, "--jq", ".content"]).trim(), "base64").toString("utf8");
     } catch (error) {

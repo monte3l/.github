@@ -38,6 +38,16 @@ function isEntryPoint() {
  */
 export const SECTIONS = ["Now", "Next 12 months", "Known limits", "Unverified", "What this project will not do"];
 
+/**
+ * Where a repository may keep its ROADMAP, in the order to try: the path it is
+ * registered with in `blueprint/projects.json` (`roadmap`), then the two places
+ * the baseline looks. The parity check and the Project sync read through this, so
+ * they cannot disagree about which file is the roadmap.
+ * @param {{ roadmap?: string }} project an entry of blueprint/projects.json
+ * @returns {string[]}
+ */
+export const roadmapPaths = (project) => [...new Set([project.roadmap ?? "ROADMAP.md", "ROADMAP.md", "docs/ROADMAP.md"])];
+
 /** @param {string} heading the text after `## ` @param {string} section @returns {boolean} */
 const matches = (heading, section) => heading === section || heading.startsWith(`${section}:`) || heading.startsWith(`${section} `);
 

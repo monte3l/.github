@@ -11,6 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { composeReadme, mergeOptions, parseArgs, plan } from "../bin/project-config.mjs";
+import { SECTIONS } from "../bin/lib/roadmap.mjs";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const CONFIG_FILE = path.join(ROOT, "blueprint", "project.json");
@@ -29,8 +30,8 @@ function cleanLive() {
     fields: {
       nodes: [
         { id: "F_status", name: "Status", options: config.status.map((n, i) => option(`S${i}`, n)) },
-        { id: "F_kind", name: "Kind", options: config.fields[0].options.map((n, i) => option(`K${i}`, n)) },
-        { id: "F_source", name: "Source" },
+        // Every custom field the config declares: a single select with its options, anything else bare.
+        ...config.fields.map((f, i) => ({ id: `F_${f.name.toLowerCase()}`, name: f.name, ...(f.options ? { options: f.options.map((n, j) => option(`O${i}_${j}`, n)) } : {}) })),
         ...config.issueFields.map((n, i) => ({ id: `I${i}`, name: n })),
       ],
     },
@@ -106,6 +107,28 @@ test("an issue field the organization does not have is drift with no fix", () =>
 test("the README lists every registered project", () => {
   const readme = composeReadme(config, projects);
   for (const p of projects) assert.ok(readme.includes(`github.com/monte3l/${p.repo}/releases`), p.repo);
+});
+
+test("the Section options are the ROADMAP's sections, so the sync can name one for any entry", () => {
+  const section = config.fields.find((f) => f.name === "Section");
+  assert.deepEqual(section.options, SECTIONS);
+});
+
+test("the sync's Kind options, and its Due date field, are declared", () => {
+  const kind = config.fields.find((f) => f.name === "Kind");
+  for (const name of ["Idea discussion", "Release", "Roadmap"]) assert.ok(kind.options.includes(name), name);
+  assert.equal(config.fields.find((f) => f.name === "Due")?.type, "DATE");
+});
+
+test("every view filter uses only a form the docs show, and a roadmap entry is kept out of the views about work", () => {
+  // `qualifier:value`, a quoted value with no comma list, `is:`/`no:`/`has:`, each possibly negated with a hyphen.
+  const FORM = /^-?(?:is|no|has):\w+$|^-?\w+:[^\s"]+$|^-?\w+:"[^"]+"$/;
+  for (const view of config.views) {
+    for (const token of view.filter.match(/(?:[^\s"]|"[^"]*")+/g) ?? []) assert.match(token, FORM, `${view.name}: ${token}`);
+  }
+  const filter = (name) => config.views.find((v) => v.name === name).filter;
+  for (const name of ["All open", "Ideas", "Recently changed", "Roadmap"]) assert.match(filter(name), /-kind:Roadmap/, name);
+  for (const name of ["Roadmaps", "Due for re-check"]) assert.match(filter(name), /\bkind:Roadmap\b/, name);
 });
 
 test("the README links each ROADMAP where the repository keeps it", () => {

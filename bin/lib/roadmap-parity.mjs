@@ -24,6 +24,9 @@ export const RULES = {
   "revisit-passed": "an entry whose revisit date has passed",
 };
 
+/** How many days an Unverified claim may go without a check before `claim-aged` reports it. */
+export const STALE_DAYS = 90;
+
 /** The issue types that mean committed work, which the roadmap must show. */
 const COMMITTED = new Set(["Feature", "Task"]);
 /** Sections whose links are read for closed issues. A non-goal never links work. */

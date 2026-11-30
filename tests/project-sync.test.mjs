@@ -23,7 +23,15 @@ const fail = process.env.STUB_FAIL;
 const joined = args.join(" ");
 const die = () => { console.error("HTTP 404 (https://api.github.com/repos/monte3l/alpha/issues?state=open)"); process.exit(1); };
 if (fail && joined.includes(fail)) die();
+if (process.env.STUB_FAIL_502 && joined.includes(process.env.STUB_FAIL_502)) { console.error("gh: Bad Gateway (HTTP 502) repos/monte3l/alpha/contents/docs/ROADMAP.md"); process.exit(1); }
 if (args[0] === "repo") { console.log(JSON.stringify(fx.repos.map((name) => ({ name })))); process.exit(0); }
+if (args[0] === "api" && /\\/contents\\//.test(args[1])) {
+  const m = /repos\\/monte3l\\/([^/]+)\\/contents\\/(.+)$/.exec(args[1]);
+  const text = (fx.roadmaps ?? {})[m[1] + "/" + m[2]];
+  if (text === undefined) { console.error("gh: Not Found (HTTP 404)"); process.exit(1); }
+  console.log(Buffer.from(text).toString("base64"));
+  process.exit(0);
+}
 if (args[0] === "api" && args[1] === "--paginate") {
   const m = /repos\\/monte3l\\/([^/]+)\\/(issues|releases)/.exec(args[2]);
   for (const row of (fx[m[2]][m[1]] ?? [])) console.log(JSON.stringify(row));
@@ -89,11 +97,13 @@ function run(args = [], env = {}, fixture = FIXTURE) {
   chmodSync(path.join(dir, "gh"), 0o755);
   const log = path.join(dir, "log");
   const fx = path.join(dir, "fixture.json");
+  const registry = path.join(dir, "projects.json");
   writeFileSync(log, "");
   writeFileSync(fx, JSON.stringify(fixture));
+  writeFileSync(registry, JSON.stringify(fixture.registry ?? []));
   const result = spawnSync("node", [SCRIPT, ...args], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, OWNER: "monte3l", PROJECT: "5", NOW, STUB_LOG: log, STUB_FIXTURE: fx, ...env },
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, OWNER: "monte3l", PROJECT: "5", NOW, STUB_LOG: log, STUB_FIXTURE: fx, PROJECTS_FILE: registry, ...env },
   });
   const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   return { ...result, calls, ops: (op) => calls.filter((c) => c.op === op).map((c) => c.input) };
@@ -141,7 +151,7 @@ test("only a recent stable release is mirrored, as Done, and never twice", () =>
 
 test("the output is counts only: no repository, title or URL", () => {
   const r = run();
-  assert.equal(r.stdout.trim(), "3 open issues, 1 open pull requests, 1 open ideas, 2 recent releases in 2 repositories: 4 added, 3 updated");
+  assert.equal(r.stdout.trim(), "3 open issues, 1 open pull requests, 1 open ideas, 2 recent releases, roadmap entries skipped (run project-config.mjs) in 2 repositories: 4 added, 3 updated");
   assert.ok(!/alpha|beta|example\.test|Idea one/.test(r.stdout + r.stderr));
 });
 
@@ -195,4 +205,163 @@ test("usage errors are exit 2, and never 3", () => {
   assert.equal(run([], { PROJECT: "five" }).status, 2);
   assert.equal(run([], { PROJECT: "" }).status, 2);
   assert.equal(run([], { OWNER: "" }).status, 2);
+});
+
+// ---- the roadmap mirror --------------------------------------------------------------------------------------
+
+const ROADMAP = `---
+reviewed: 2026-11-01
+---
+
+# Roadmap
+
+## Now
+
+- **Linked plan.** Tracked in #5.
+- **Standing duty.** ongoing: true
+
+## Next 12 months
+
+- **Direction.** No issue yet.
+
+## Known limits
+
+- **A limit.** Accepted. revisit: 2027-02-01
+
+## Unverified
+
+- **A claim.** checked: 2026-10-01
+
+## What this project will not do
+
+- **A non-goal.** Because.
+`;
+const SRC = "https://github.com/monte3l/alpha/blob/main/docs/ROADMAP.md";
+const sectionOption = (name) => ({ id: `SEC_${name.split(" ")[0].toLowerCase()}`, name });
+// The Project after project-config.mjs --apply: the Roadmap Kind option, and the Section and Due fields.
+const MIRRORED_FIELDS = [
+  FIXTURE.fields[0],
+  { id: "F_kind", name: "Kind", options: [...FIXTURE.fields[1].options, { id: "K_road", name: "Roadmap" }] },
+  FIXTURE.fields[2],
+  { id: "F_section", name: "Section", options: ["Now", "Next 12 months", "Known limits", "Unverified", "What this project will not do"].map(sectionOption) },
+  { id: "F_due", name: "Due" },
+];
+const WITH_MIRROR = {
+  ...FIXTURE,
+  fields: MIRRORED_FIELDS,
+  registry: [{ repo: "alpha", roadmap: "docs/ROADMAP.md" }, { repo: "beta" }, { repo: "gamma" }],
+  roadmaps: { "alpha/docs/ROADMAP.md": ROADMAP },
+};
+const entryItem = (title, over = {}) => ({ id: `ITEM_${title}`, content: {}, source: { text: `${SRC}#${title}` }, kind: { name: "Roadmap" }, status: { name: "Backlog" }, ...over });
+const sets = (r) => r.ops("updateProjectV2ItemFieldValue");
+const drafts = (r) => r.ops("addProjectV2DraftIssue").map((i) => i.title).filter((t) => t.startsWith("alpha: "));
+
+test("each ROADMAP entry that links no issue becomes one draft, with its Kind, Section, Source, Status and Due", () => {
+  const r = run([], {}, WITH_MIRROR);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(drafts(r).sort(), ["alpha: A claim", "alpha: A limit", "alpha: A non-goal", "alpha: Direction", "alpha: Standing duty"]);
+  // The entry that links an issue is not mirrored: the issue is already on the Project.
+  assert.ok(!drafts(r).includes("alpha: Linked plan"));
+  const claim = sets(r).filter((i) => i.fieldId === "F_source" && i.value.text === `${SRC}#unverified/a-claim`);
+  assert.equal(claim.length, 1, "the Source is the file's URL with the entry's id");
+  assert.ok(sets(r).some((i) => i.fieldId === "F_kind" && i.value.singleSelectOptionId === "K_road"));
+  assert.ok(sets(r).some((i) => i.fieldId === "F_section" && i.value.singleSelectOptionId === "SEC_unverified"));
+  assert.ok(sets(r).some((i) => i.fieldId === "F_status" && i.value.singleSelectOptionId === "S_backlog"));
+});
+
+test("Due is the revisit date, or the day an unverified claim goes 90 days without a check, and absent otherwise", () => {
+  const dues = sets(run([], {}, WITH_MIRROR)).filter((i) => i.fieldId === "F_due").map((i) => i.value.date).sort();
+  assert.deepEqual(dues, ["2026-12-30", "2027-02-01"], "the claim (2026-10-01 + 90 days) and the limit's revisit date, and no other entry");
+});
+
+test("an entry already on the Project is not added again", () => {
+  const items = [...FIXTURE.items, entryItem("now/standing-duty"), entryItem("next-12-months/direction")];
+  const r = run([], {}, { ...WITH_MIRROR, items });
+  assert.ok(!drafts(r).includes("alpha: Standing duty") && !drafts(r).includes("alpha: Direction"));
+  assert.equal(drafts(r).length, 3);
+});
+
+test("an entry that is gone, or that now links an issue, is set to Done, and never deleted", () => {
+  const items = [...FIXTURE.items, entryItem("now/removed-entry"), entryItem("now/linked-plan")];
+  const r = run([], {}, { ...WITH_MIRROR, items });
+  const done = sets(r).filter((i) => i.fieldId === "F_status" && i.value.singleSelectOptionId === "S_done").map((i) => i.itemId);
+  assert.ok(done.includes("ITEM_now/removed-entry"), "gone from the file");
+  assert.ok(done.includes("ITEM_now/linked-plan"), "the issue is the item now");
+  assert.deepEqual(r.calls.filter((c) => /delete|archive/i.test(c.op)), []);
+});
+
+test("an entry that comes back is Backlog again, and an item already Done stays Done while it is gone", () => {
+  const items = [...FIXTURE.items, entryItem("now/standing-duty", { status: { name: "Done" } }), entryItem("now/removed-entry", { status: { name: "Done" } })];
+  const r = run([], {}, { ...WITH_MIRROR, items });
+  const status = sets(r).filter((i) => i.fieldId === "F_status");
+  assert.ok(status.some((i) => i.itemId === "ITEM_now/standing-duty" && i.value.singleSelectOptionId === "S_backlog"));
+  assert.ok(!status.some((i) => i.itemId === "ITEM_now/removed-entry"), "no write for what is already Done");
+});
+
+test("Due follows the file: changed, set, and cleared", () => {
+  const items = [
+    ...FIXTURE.items,
+    entryItem("known-limits/a-limit", { due: { date: "2026-01-01" } }), // moved to 2027-02-01
+    entryItem("unverified/a-claim", { due: { date: "2026-12-30" } }), // unchanged
+    entryItem("now/standing-duty", { due: { date: "2026-05-05" } }), // the file has no date now
+  ];
+  const r = run([], {}, { ...WITH_MIRROR, items });
+  const due = sets(r).filter((i) => i.fieldId === "F_due" && i.itemId.startsWith("ITEM_"));
+  assert.deepEqual(due.map((i) => [i.itemId, i.value.date]), [["ITEM_known-limits/a-limit", "2027-02-01"]]);
+  const cleared = r.ops("clearProjectV2ItemFieldValue");
+  assert.deepEqual(cleared.map((i) => [i.itemId, i.fieldId]), [["ITEM_now/standing-duty", "F_due"]]);
+});
+
+test("only a registered repository's ROADMAP is read, from the path it is registered with", () => {
+  const r = run([], {}, { ...WITH_MIRROR, roadmaps: { ...WITH_MIRROR.roadmaps, "beta/ROADMAP.md": ROADMAP.replace("Standing duty", "Beta duty"), "unregistered/ROADMAP.md": ROADMAP } });
+  const titles = r.ops("addProjectV2DraftIssue").map((i) => i.title);
+  assert.ok(titles.includes("beta: Beta duty"), "beta is registered with no path: ROADMAP.md");
+  assert.ok(!titles.some((t) => t.startsWith("unregistered")));
+});
+
+test("a registered repository with no ROADMAP has no entries, which sets its mirrored ones to Done", () => {
+  const items = [...FIXTURE.items, { ...entryItem("now/x"), source: { text: "https://github.com/monte3l/gamma/blob/main/ROADMAP.md#now/x" } }];
+  const r = run([], {}, { ...WITH_MIRROR, items });
+  assert.ok(sets(r).some((i) => i.itemId === "ITEM_now/x" && i.fieldId === "F_status" && i.value.singleSelectOptionId === "S_done"));
+});
+
+test("a ROADMAP that cannot be read is exit 3 before anything is written, never a mass Done", () => {
+  const items = [...FIXTURE.items, entryItem("now/standing-duty")];
+  const r = run([], { STUB_FAIL_502: "contents" }, { ...WITH_MIRROR, items });
+  assert.equal(r.status, 3);
+  assert.deepEqual(r.calls, [], "the issues are not added either: every read comes first");
+  assert.ok(!/alpha|502|ROADMAP|Bad Gateway/.test(r.stdout + r.stderr), r.stderr);
+});
+
+test("a ROADMAP that comes back empty (the API sends no content for a file over 1 MB) is exit 3, not an empty roadmap", () => {
+  const items = [...FIXTURE.items, entryItem("now/standing-duty")];
+  const r = run([], {}, { ...WITH_MIRROR, items, roadmaps: { "alpha/docs/ROADMAP.md": "" } });
+  assert.equal(r.status, 3);
+  assert.deepEqual(r.calls, [], "no entry is set to Done");
+});
+
+test("without the Roadmap option and the Section and Due fields the mirror is skipped and says so, and nothing fails", () => {
+  const noRoadmapOption = [MIRRORED_FIELDS[0], FIXTURE.fields[1], FIXTURE.fields[2], MIRRORED_FIELDS[3], MIRRORED_FIELDS[4]];
+  for (const fields of [FIXTURE.fields, MIRRORED_FIELDS.filter((f) => f.name !== "Due"), MIRRORED_FIELDS.filter((f) => f.name !== "Section"), noRoadmapOption]) {
+    const r = run([], {}, { ...WITH_MIRROR, fields });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /roadmap entries skipped \(run project-config\.mjs\)/);
+    assert.deepEqual(drafts(r), []);
+  }
+});
+
+test("the roadmap output is counts only, and --dry-run writes nothing", () => {
+  const r = run([], {}, WITH_MIRROR);
+  assert.match(r.stdout, /, 5 roadmap entries in 2 repositories:/);
+  assert.ok(!/alpha|beta|github\.com|Standing duty|ROADMAP/.test(r.stdout + r.stderr), r.stdout);
+  const dry = run(["--dry-run"], {}, WITH_MIRROR);
+  assert.deepEqual(dry.calls, []);
+  assert.match(dry.stdout, /5 roadmap entries/);
+});
+
+test("two entries with one title are one item", () => {
+  const twice = ROADMAP.replace("- **Direction.** No issue yet.", "- **Direction.** No issue yet.\n- **Direction.** Again.");
+  const r = run([], {}, { ...WITH_MIRROR, roadmaps: { "alpha/docs/ROADMAP.md": twice } });
+  assert.equal(drafts(r).filter((t) => t === "alpha: Direction").length, 1);
+  assert.match(r.stdout, /, 5 roadmap entries/);
 });
