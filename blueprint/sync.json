@@ -116,6 +116,9 @@
     "m3l-themes": {
       "flags": []
     },
+    "m3l-dev": {
+      "flags": []
+    },
     "m3l-groundwork": {
       "flags": [
         "manifest"

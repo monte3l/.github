@@ -9,6 +9,7 @@
     "m3l-output-governor",
     "m3l-plugins",
     "m3l-prompt-optimizer",
-    "m3l-themes"
+    "m3l-themes",
+    "m3l-dev"
   ]
 }
