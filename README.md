@@ -369,18 +369,18 @@ One row per file or group of files. **Delivery** is one of:
 
 | Item | Source path | Delivery | What a repository does itself | How it is verified |
 | --- | --- | --- | --- | --- |
-| Code of conduct | `CODE_OF_CONDUCT.md` | **Inherited** | Nothing, or its own copy | Not verified. `gh api repos/monte3l/<repo>/community/profile` shows whether one is found |
-| Contributing guide | `CONTRIBUTING.md` | **Inherited** | Nothing, or its own copy. Wording is written for other repositories | Not verified |
+| Code of conduct | `CODE_OF_CONDUCT.md` | **Inherited** | Nothing, or its own copy | Not checked by a script. `gh api repos/monte3l/<repo>/community/profile` shows whether one is found |
+| Contributing guide | `CONTRIBUTING.md` | **Inherited** | Nothing, or its own copy. Wording is written for other repositories | Not checked by a script |
 | Security policy | `SECURITY.md` | **Inherited**, but every repository needs its own copy to score above 4 on Scorecard. Private vulnerability reporting must be on | Its own copy with an absolute advisory URL and an accepted-findings table | Script: `security policy`, `security: private vulnerability reporting` |
-| Support | `SUPPORT.md` | **Inherited** | Nothing, or its own copy | Not verified |
+| Support | `SUPPORT.md` | **Inherited** | Nothing, or its own copy | Not checked by a script |
 | Bug report form | `.github/ISSUE_TEMPLATE/bug_report.yml` | **Inherited** (all or nothing, see above) | Nothing, or its own `ISSUE_TEMPLATE/` folder | Script: `issue forms: org defaults` reports a local `ISSUE_TEMPLATE/` that hides them. The form text is not verified |
 | Feature request form | `.github/ISSUE_TEMPLATE/feature_request.yml` | **Inherited** (same) | Same | Script: `issue forms: org defaults` reports a local `ISSUE_TEMPLATE/` that hides them. The form text is not verified |
 | Docs problem form | `.github/ISSUE_TEMPLATE/docs_problem.yml` | **Inherited** (same) | Same | Script: `issue forms: org defaults` reports a local `ISSUE_TEMPLATE/` that hides them. The form text is not verified |
 | Issue chooser, blank issues off | `.github/ISSUE_TEMPLATE/config.yml` | **Inherited** (same) | Same | Script: `issue forms: org defaults` reports a local `ISSUE_TEMPLATE/` that hides them. The form text is not verified |
-| Pull request template | `.github/pull_request_template.md` | **Inherited** | Nothing, or its own copy | Not verified |
-| Pull request template variants | `.github/PULL_REQUEST_TEMPLATE/` (`docs.md`, `design-sync.md`, `dependencies-release.md`) | **Inherited**. Chosen with `?template=` | Nothing, or its own folder | Not verified |
-| Organization profile | `profile/README.md` | **Inherited** (shown on the organization page only) | Nothing | Not verified |
-| Claude workflow | `workflow-templates/claude.yml` | **Template** | Copy it, add the `ANTHROPIC_API_KEY` secret | Not verified. Never relax its `author_association` gate |
+| Pull request template | `.github/pull_request_template.md` | **Inherited** | Nothing, or its own copy | Not checked by a script |
+| Pull request template variants | `.github/PULL_REQUEST_TEMPLATE/` (`docs.md`, `design-sync.md`, `dependencies-release.md`) | **Inherited**. Chosen with `?template=` | Nothing, or its own folder | Not checked by a script |
+| Organization profile | `profile/README.md` | **Inherited** (shown on the organization page only) | Nothing | Not checked by a script |
+| Claude workflow | `workflow-templates/claude.yml` | **Template** | Copy it, add the `ANTHROPIC_API_KEY` secret | Not checked by a script. Never relax its `author_association` gate |
 | Claude template card | `workflow-templates/claude.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Dependency Review workflow | `workflow-templates/dependency-review.yml` | **Template** | Copy it, with `.github/dependency-review-config.yml` from `blueprint/files/`: the workflow fails without it. Its job name `Dependency Review` is a required check | Job name matched by hand (see [Parity check](#parity-check)). Script: `dependency review config` |
 | Dependency Review card | `workflow-templates/dependency-review.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
@@ -427,12 +427,12 @@ One row per file or group of files. **Delivery** is one of:
 | Design version pin | `blueprint/design-system.json` | **Checked** | Merge the re-sync pull request that `design-resync.yml` opens, or record the tag in `design/README.md` and run `sync-design.sh` by hand | Script: `design system` |
 | Design re-sync | `.github/workflows/design-resync.yml`, `bin/design-resync-pr.sh` | **Not delivered**. Runs here on `m3l-design`'s `release-published` dispatch and opens a pull request in each repository listed under `consumers` | Review and merge each pull request | shellcheck and actionlint in `verify.yml`, zizmor in `workflow-lint.yml` |
 | Descriptions and topics | `blueprint/projects.json` | **Checked** | Set them with `gh repo edit`; the script prints the command | Script: `repository description`, `repository topics` |
-| Organization details | `blueprint/org.json` | **Not delivered**. An Owner sets them in the organization settings | Nothing | Not verified. `gh api orgs/monte3l` shows the live values |
+| Organization details | `blueprint/org.json` | **Not delivered**. An Owner sets them in the organization settings | Nothing | Not checked by a script. `gh api orgs/monte3l` shows the live values |
 | Repository standard files | `blueprint/files/` (`gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository | Commit its own copy of each | Script: `Gitleaks config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
 | Docs site starters | `blueprint/files/docs.config.mjs`, `deploy-tools/` (with its lockfile), `environments.json`, `dependency-review-config-docs.yml` | **Not delivered**. Starting points. `bin/new-repo.sh --docs` copies them | Copy them for a docs site, see `blueprint/docs-site.md` | Script: the `docs site:` and `env-janitor:` items |
 | `CODEOWNERS` | `.github/CODEOWNERS` | **Checked** | Keep its own (never inherited) | Script: `CODEOWNERS` |
-| README skeleton | `blueprint/files/README.md` | **Not delivered**. A starting point, copied by `bin/new-repo.sh` or by hand | Copy it and fill it in | Not verified |
-| Environment example | `blueprint/environments.example.json` | **Not delivered**. Needs real reviewer ids | Create its own environments | Not verified |
+| README skeleton | `blueprint/files/README.md` | **Not delivered**. A starting point, copied by `bin/new-repo.sh` or by hand | Copy it and fill it in | Not checked by a script |
+| Environment example | `blueprint/environments.example.json` | **Not delivered**. Needs real reviewer ids | Create its own environments | Not checked by a script |
 | New repository | `bin/new-repo.sh`, `bin/bootstrap-render.mjs`, `bin/lib/bootstrap.mjs`, `blueprint/bootstrap.json` | **Not delivered**. A tool and the data it reads | Nothing | `shellcheck` and `node --check` in `verify.yml`; `bin/bootstrap-parity.mjs` in the docs check; `tests/` |
 | Template sync | `blueprint/sync.json`, `bin/template-sync.mjs`, `bin/lib/template-sync.mjs`, `bin/template-sync-pr.sh`, `.github/workflows/template-sync.yml` | **Not delivered**. Opens pull requests in repositories that hold a stale managed copy | Review and merge them | `shellcheck` and `node --check` in `verify.yml`; `bin/sync-parity.mjs` in the docs check; `tests/` |
 | Best Practices answer sync | `bin/bestpractices-sync.mjs`, `bin/lib/bestpractices.mjs`, `bin/bestpractices-sync-pr.sh`, `bin/bestpractices-settle.mjs`, `.github/workflows/bestpractices-sync.yml` | **Not delivered**. Keeps `.bestpractices.json` and bestpractices.dev in step, both ways | Review and merge the pull requests, click Save on a proposal link | `shellcheck` and `node --check` in `verify.yml`; `tests/` |
@@ -441,12 +441,12 @@ One row per file or group of files. **Delivery** is one of:
 | Knowledge base | `knowledge/`, `bin/knowledge-parity.mjs`, `bin/knowledge-report.mjs`, `bin/lib/knowledge.mjs` | **Not delivered**. Decisions and research | Nothing | `bin/knowledge-parity.mjs` in the docs check; staleness reported weekly; `tests/` |
 | Docs generators and parity | `bin/site/`, `bin/doc-parity.mjs`, `docs.config.mjs` | **Not delivered**. Build the catalog pages and keep the docs and the code in step | Nothing | `build.mjs --check` in `verify.yml` |
 | OpenSSF level | `blueprint/openssf.json` | **Checked** | Register the project at bestpractices.dev, or be exempted with a reason | Script: `OpenSSF Best Practices` |
-| Claude Code managed settings | `blueprint/claude/managed-settings.json` | **Not delivered**. An Owner pastes it into the Claude admin console | Nothing | Not verified |
+| Claude Code managed settings | `blueprint/claude/managed-settings.json` | **Not delivered**. An Owner pastes it into the Claude admin console | Nothing | Not checked by a script |
 | Tests | `tests/` | **Not delivered**. The tests for the scripts and parity gates, run by `verify.yml` | Nothing | `node --test` in `verify.yml` |
-| Blueprint guide | `blueprint/README.md` | **Not delivered** | Nothing | Not verified |
+| Blueprint guide | `blueprint/README.md` | **Not delivered** | Nothing | Not checked by a script |
 | The script | `bin/apply-repo-baseline.sh` | **Not delivered**. It is the tool | Nothing | `bash -n` and `shellcheck` in `verify.yml` |
 | This repository's design copy | `design/README.md`, `design/source/`, `design/tokens.css`, `design/SHA256SUMS` | **Not delivered**. Vendored tier: a verbatim copy of an m3l-design release, replaced only by `sync-design.sh` and never edited by hand | Nothing | Script, run against `monte3l/.github`. `build.mjs --check` verifies the copy against `SHA256SUMS` |
-| This repository's Dependabot | `.github/dependabot.yml` | **Not delivered** | Nothing | Not verified |
+| This repository's Dependabot | `.github/dependabot.yml` | **Not delivered** | Nothing | Not checked by a script |
 | This repository's verify workflow | `.github/workflows/verify.yml` | **Not delivered**. Produces the `verify` check here | Nothing | Runs on every pull request |
 | This repository's dependency review | `.github/workflows/dependency-review.yml`, `.github/dependency-review-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
 | This repository's Gitleaks | `.github/workflows/gitleaks.yml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand |
@@ -455,10 +455,10 @@ One row per file or group of files. **Delivery** is one of:
 | This repository's ScanCode | `.github/workflows/scancode.yml`, `policies.yml`, `scancode-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
 | This repository's docs site, labeler and environments | `docs.config.mjs`, `tools/deploy/`, `.github/workflows/docs.yml`, `docs-live.yml`, `labeler.yml`, `environments.yml`, `.github/labeler.yml`, `.github/environments.json` | **Not delivered**. `docs.config.mjs` also builds the org site from `profile/README.md` | Nothing | `build.mjs --check` in `verify.yml`. The script, run against `monte3l/.github` |
 | This repository's repository-standard files | `.gitleaks.toml`, `.gitattributes`, `.editorconfig`, `REUSE.toml`, `LICENSES/MIT.txt` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
-| Agent tooling | `.claude/` (settings, hooks, the `template-invariants-reviewer` agent, and skills such as `org-drift` and `knowledge`) | **Not delivered**. For this repository only | Nothing | Not verified. `/org-drift` runs the script across the organization |
-| Agent guidance | `CLAUDE.md` | **Not delivered** | Nothing | Not verified |
-| License | `LICENSE` | **Not delivered**. Never inherited | Nothing | Not verified |
-| This file | `README.md` | **Not delivered** | Nothing | Not verified |
+| Agent tooling | `.claude/` (settings, hooks, the `template-invariants-reviewer` agent, and skills such as `org-drift` and `knowledge`) | **Not delivered**. For this repository only | Nothing | Not checked by a script. `/org-drift` runs the script across the organization |
+| Agent guidance | `CLAUDE.md` | **Not delivered** | Nothing | Not checked by a script |
+| License | `LICENSE` | **Not delivered**. Never inherited | Nothing | Not checked by a script |
+| This file | `README.md` | **Not delivered** | Nothing | Not checked by a script |
 
 ## Repository status
 

@@ -7,6 +7,7 @@ sources:
   - raw/github-actions-sha-pinning-policy.md
   - raw/github-reusable-workflow-check-names.md
   - raw/dependency-review-config-file.md
+  - raw/dependency-review-config-file-observation.md
   - raw/gitleaks-config-precedence.md
   - raw/github-app-permissions.md
 ---
@@ -53,7 +54,7 @@ Built: the allow-list config file (the template reads `.github/dependency-review
 ## What is unverified
 
 - **`bin/new-repo.sh --apply` ran for real once, on a throwaway private repository, on 2026-11-19.** The Apps' `PUT user/installations/ID/repositories/REPO` call was accepted for the gh OAuth token, and after the fixes it found the repository passed the baseline with 0 drift. A second run, for a public repository with kind `plugin`, found that the push starts Gitleaks and Release at once, so the Apps, secrets and immutable releases now come before it; it ended with only the Scorecard alerts of a first run and the two registrations left. `--scaffold` has only run against stubs, and `--docs` ran for real once on 2026-11-19, on a throwaway public repository without the two Cloudflare secrets, so the deploy itself is still unverified (it would create a Worker and a Custom Domain on the production zone that nothing here can remove). Everything before the deploy was checked against GitHub: the environment calls, the baseline's docs and cleanup items, and the first-push runs.
-- **The config-file behaviour** (a missing or keyless file fails, an empty list is accepted) was read from the action's source at `a1d282b`, not run. The first consumer migration settles it.
+- **The config-file behaviour for a missing file, a keyless file and an empty list** (the first two fail, the last is accepted) was read from the action's source at `a1d282b`, not run. The [first real runs](../raw/dependency-review-config-file-observation.md) settle the working case only: on 2026-11-30 all seven repositories read a non-empty hyphenated list through `config-file`, and their latest five runs each succeeded. No repository holds a missing file or an empty list, so those two stay unrun.
 - **Settled by the first real runs on 2026-11-19:** `createCommitOnBranch` committed a workflow file with the Workflows permission, GitHub signed the commit, and a later run closed the older bot pull request. The documented table lists only the REST endpoints, so this was not knowable from it.
 - **That a same-repository pull request's workflows run with the repository's secrets** is general GitHub behaviour that was not re-read for this page. It is the reason the permission is treated as significant.
 - **[Copier](../raw/copier-updating.md)** was not evaluated against the TypeScript scaffolder. The sync above does not need it.
