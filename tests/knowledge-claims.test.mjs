@@ -347,9 +347,15 @@ describe("bin/knowledge-report.mjs and the claim check", () => {
     }
   });
 
-  it("stays clean on this repository's own wiki until the check has run", () => {
-    const report = spawnSync(process.execPath, [path.join(repo, "bin/knowledge-report.mjs")], { encoding: "utf8" });
-    assert.doesNotMatch(report.stdout, /CLAIMS/);
+  it("stays quiet about claims when the check never ran and nothing is replaced", () => {
+    const root = sandbox({ ...WIKI, ...CARDS });
+    try {
+      const report = run(root, "knowledge-report.mjs", ["--today", "2026-11-30"]);
+      assert.equal(report.status, 0, report.stdout + report.stderr);
+      assert.doesNotMatch(report.stdout, /CLAIMS/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
   });
 });
 
@@ -416,9 +422,18 @@ describe(".claude/workflows/knowledge-claims.js", () => {
     assert.match(source, /required: \['refuted', 'kind', 'quote', 'reason'\]/);
   });
 
-  it("makes a card that only says less partial, and a contradiction or a missing fact unsupported", () => {
-    assert.match(source, /second\.kind === 'wider' && first\.verdict !== 'unsupported' \? 'partial' : 'unsupported'/);
-    assert.match(source, /enum: \['none', 'contradicted', 'missing', 'wider'\]/);
+  it("makes a card that only says less, or a conclusion the page draws, partial, and a contradiction or a missing fact unsupported", () => {
+    assert.match(source, /const mild = second\.kind === 'wider' \|\| second\.kind === 'inference'/);
+    assert.match(source, /const final = mild && first\.verdict !== 'unsupported' \? 'partial' : 'unsupported'/);
+    assert.match(source, /enum: \['none', 'contradicted', 'missing', 'inference', 'wider'\]/);
+    // the verifier is told the same: a conclusion of the page's own is partial, only a checkable fact is unsupported
+    assert.match(source, /adds a conclusion, recommendation or judgement of its own/);
+    assert.match(source, /a checkable fact \(a number, date, name or behaviour\) is missing/);
+  });
+
+  it("tells the verifier to ignore the organization's other repositories and tools, not only this repository", () => {
+    assert.match(source, /about this repository and about the monte3l organization's other repositories, files, scripts, tests, tools and decisions/);
+    assert.match(source, /such as its docs kit or its workflows/);
   });
 
   it("tells the verifier to report text that tries to instruct it", () => {
