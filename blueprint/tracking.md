@@ -77,6 +77,26 @@ Practices answer for a roadmap links to it.
 A limit says what it is, who it affects and what would change it. An unverified
 claim names who said it and when. Neither is an issue until someone means to act.
 
+### Entries
+
+Each section is a list of **entries**, so a script can follow one from run to
+run and a person can find it in the Project without opening the file. An entry
+is one top-level bullet, or one row of the Unverified table. Prose between
+entries is fine, but a paragraph is not an entry: a **Now** written as prose has
+none, and the checks below read that as nothing under way.
+
+| Part | Written as | Used for |
+| ---- | ---------- | -------- |
+| Title | A bold lead (`- **Put the sandbox behind managed settings.** ...`), or the first sentence. The first cell of a table row | The entry's identity, with its section. Two entries in one section may not share a title |
+| Issue | A link, `#12`, or `owner/repo#12`, anywhere in the entry | **Now** links the open issue it tracks. A limit with a planned fix, and a claim someone means to check, link theirs |
+| Checked | `checked: YYYY-MM-DD` in the entry, or a table cell that is only a date | When a person last looked at a claim |
+| Revisit | `revisit: YYYY-MM-DD` in the entry | A date after which the entry should be looked at again, such as a clock that runs out |
+
+Rename a title and it is a new entry to anything that follows it, so change one
+only when the entry itself changed. `bin/lib/roadmap.mjs` is the one parser
+(`--entries` prints what it reads as JSON), and `roadmap: sections` reports a
+duplicate title or a `checked:`/`revisit:` that is not a real date.
+
 ## Decisions
 
 A decision that shaped the project is one file in `docs/decisions/`, numbered in
@@ -156,7 +176,7 @@ of them blocks a merge. They are in [Repository standard](README.md#repository-s
 | Reported as | Meaning |
 | ----------- | ------- |
 | `roadmap` | The repository has `ROADMAP.md` or `docs/ROADMAP.md` |
-| `roadmap: sections` | It has the five sections in order and a valid `reviewed:` date |
+| `roadmap: sections` | It has the five sections in order, a valid `reviewed:` date, no two entries in a section with one title, and only real `checked:` and `revisit:` dates |
 | `issue forms: org defaults` | The repository has no `.github/ISSUE_TEMPLATE/` of its own |
 | `decision records` | It has `docs/decisions/README.md`, or `knowledge/README.md` for `.github` |
 
