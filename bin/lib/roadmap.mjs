@@ -110,6 +110,7 @@ export function roadmapProblems(text, { today } = {}) {
  * @property {IssueRef[]} issues every issue or pull request the entry links, once each
  * @property {string | null} checked `checked: YYYY-MM-DD` (or a table cell that is only a date): when it was last looked at
  * @property {string | null} revisit `revisit: YYYY-MM-DD`: when to look again
+ * @property {boolean} ongoing `ongoing: true`: a standing duty that is never finished, so it links no issue
  * @property {number} line 1-based line of the entry in the file
  */
 
@@ -156,16 +157,22 @@ function issueRefs(text) {
 // digit is not read. Code spans are cut first, so the syntax can be quoted.
 const DATE_KEY = /\b(checked|revisit):\s*(\d[^\s,;)]*)/g;
 
+// A standing duty, which is never finished and so has no issue: `ongoing: true`.
+// The word alone is ordinary prose ("ongoing maintenance"), so only the key counts.
+const ONGOING = /\bongoing:\s*true\b/;
+
 /** @param {string} title @param {string} text @param {number} line @param {string} section @returns {RoadmapEntry & { badDates: string[] }} */
 function makeEntry(section, title, text, line) {
   const dates = { checked: null, revisit: null };
   const badDates = [];
-  for (const found of text.replace(/`[^`]*`/g, " ").matchAll(DATE_KEY)) {
+  const bare = text.replace(/`[^`]*`/g, " ");
+  for (const found of bare.matchAll(DATE_KEY)) {
     const value = found[2].replace(/[.:!?]+$/, ""); // a sentence may end on the date
     if (isDate(value)) dates[found[1]] ??= value;
     else badDates.push(`${found[1]}: ${value}`);
   }
-  return { section, title, id: `${slug(section)}/${slug(title)}`, issues: issueRefs(text), checked: dates.checked, revisit: dates.revisit, line, badDates };
+  const ongoing = ONGOING.test(bare);
+  return { section, title, id: `${slug(section)}/${slug(title)}`, issues: issueRefs(text), checked: dates.checked, revisit: dates.revisit, ongoing, line, badDates };
 }
 
 /** The title of a bullet: its bold lead, else the first sentence, cut at 80 characters. */

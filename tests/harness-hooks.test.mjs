@@ -155,6 +155,13 @@ describe("verify-on-stop planning", () => {
       assert.ok(plan([f]).names.includes("freshness-public"), f);
       assert.ok(plan([f]).names.includes("sync-log-public"), f);
     }
+    // The roadmap parser and parity check, the policy they read and the job that runs the check run their own tests.
+    for (const f of ["bin/lib/roadmap.mjs", "bin/lib/roadmap-parity.mjs", "bin/roadmap-parity.mjs", "blueprint/tracking.md", ".github/workflows/freshness.yml"]) {
+      assert.ok(plan([f]).names.includes("roadmap"), f);
+    }
+    assert.ok(!plan(["bin/template-sync.mjs"]).names.includes("roadmap"), "a template-sync edit does not run the roadmap tests");
+    const roadmapTests = testFiles(path.resolve(hooks, "../.."), ["roadmap"]).map((f) => path.basename(f));
+    assert.ok(roadmapTests.includes("roadmap.test.mjs") && roadmapTests.includes("roadmap-parity.test.mjs"), roadmapTests.join(" "));
     // The push guard's helper and the guard starters are what the harness tests run.
     assert.ok(plan(["bin/lib/signed-range.mjs"]).names.includes("harness-"));
     const starter = plan(["blueprint/files/guard-secret-writes.mjs"]).names;

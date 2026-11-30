@@ -91,11 +91,37 @@ none, and the checks below read that as nothing under way.
 | Issue | A link, `#12`, or `owner/repo#12`, anywhere in the entry | **Now** links the open issue it tracks. A limit with a planned fix, and a claim someone means to check, link theirs |
 | Checked | `checked: YYYY-MM-DD` in the entry, or a table cell that is only a date | When a person last looked at a claim |
 | Revisit | `revisit: YYYY-MM-DD` in the entry | A date after which the entry should be looked at again, such as a clock that runs out |
+| Ongoing | `ongoing: true` in the entry | A standing duty that is never finished, such as keeping the gates green. It is not an issue, so it is the one kind of **Now** entry that needs no link |
 
 Rename a title and it is a new entry to anything that follows it, so change one
 only when the entry itself changed. `bin/lib/roadmap.mjs` is the one parser
 (`--entries` prints what it reads as JSON), and `roadmap: sections` reports a
 duplicate title or a `checked:`/`revisit:` that is not a real date.
+
+### Keeping the roadmap and the issues in step
+
+A roadmap and its issues are two records of the same work, so they drift. The
+weekly `roadmaps` job in `freshness.yml` (`bin/roadmap-parity.mjs`) reads the
+ROADMAP of each repository in `blueprint/projects.json` and its issues, and
+reports where they disagree. It reports and never edits, and a finding never
+blocks a merge. It does not say which record is wrong: a closed issue under
+**Now** means the entry is stale, or the issue was closed too early.
+
+| Rule | A finding when |
+| ---- | -------------- |
+| `missing` | The repository has no ROADMAP at its registered path, `ROADMAP.md` or `docs/ROADMAP.md` |
+| `now-unlinked` | A **Now** entry links no issue and is not marked `ongoing: true` |
+| `link-closed` | Every issue an entry links is closed. An entry that also links an open one is still tracked |
+| `work-unlisted` | An open **Feature** or **Task** issue that no **Now** or **Next 12 months** entry links |
+| `claim-undated` | An **Unverified** entry has no `checked:` date |
+| `claim-aged` | An **Unverified** entry was last checked more than 90 days ago and links no open issue |
+| `revisit-passed` | An entry's `revisit:` date has passed |
+
+A link to a pull request, to an issue of another owner, or to an issue this run
+did not read is never a finding, because nothing says what state it is in. This
+repository is public, so the issue and the job summary hold **counts only**. The
+entries and repositories come from a local run: `node bin/roadmap-parity.mjs`.
+Never change a date to clear a finding: look at the claim, then date it.
 
 ## Decisions
 
