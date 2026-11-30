@@ -15,7 +15,7 @@ import { describe, it } from "node:test";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const lib = await import(new URL("../bin/lib/knowledge-claims.mjs", import.meta.url).href);
-const { claimFindings, claimHash, countStaleClaims, countsProblems, extractClaims, supersededCards, tally, workflowInput } = lib;
+const { claimFindings, claimHash, countStaleClaims, countsProblems, extractClaims, extractClaimsWithStats, supersededCards, tally, workflowInput } = lib;
 
 const page = (body) => `---\nreviewed: 2026-11-19\nsources:\n  - raw/a.md\n  - raw/b.md\n---\n\n# Title\n\n**Status:** Decision · **Reviewed:** 2026-11-19\n\n${body}`;
 const REL = "knowledge/wiki/demo.md";
@@ -25,7 +25,47 @@ describe("extractClaims", () => {
     const claims = extractClaims(REL, page("A fact ([card](../raw/a.md)).\n\nNo card here.\n"));
     assert.equal(claims.length, 1);
     assert.deepEqual(claims[0].cards, ["raw/a.md"]);
-    assert.equal(claims[0].id, "demo#12");
+    assert.equal(claims[0].id, "demo#12.1");
+  });
+
+  it("makes a claim of the sentence that links a card, and leaves the sentences beside it", () => {
+    const { claims, uncited } = extractClaimsWithStats(
+      REL,
+      page("The script writes a folder first. A fact ([a](../raw/a.md)). The baseline therefore skips it. Another ([b](../raw/b.md)).\n"),
+    );
+    assert.deepEqual(claims.map((claim) => claim.text), ["A fact ([a](../raw/a.md)).", "Another ([b](../raw/b.md))."]);
+    assert.deepEqual(claims.map((claim) => claim.cards), [["raw/a.md"], ["raw/b.md"]]);
+    assert.equal(uncited, 2);
+    assert.equal(new Set(claims.map((claim) => claim.id)).size, 2, "two claims in one paragraph need two ids");
+  });
+
+  it("does not split inside a code span, a link path, an abbreviation or a version number", () => {
+    const [claim, ...rest] = extractClaims(REL, page("Version 3.0.0 of `llms.txt` ships, e.g. as `bin/pin.mjs` ([a](../raw/a.md)). Next one.\n"));
+    assert.equal(rest.length, 0);
+    assert.equal(claim.text, "Version 3.0.0 of `llms.txt` ships, e.g. as `bin/pin.mjs` ([a](../raw/a.md)).");
+  });
+
+  it("splits after a closing bracket, a quote and a bold label, and starts a sentence with a bracket", () => {
+    const claims = extractClaims(REL, page("He said \"no\". A ([a](../raw/a.md)). **Label.** B ([b](../raw/b.md)). (C) ([a](../raw/a.md)).\n"));
+    // a bold label in the middle of a paragraph is not its headline, so it is not carried along
+    assert.deepEqual(claims.map((claim) => claim.text), ["A ([a](../raw/a.md)).", "B ([b](../raw/b.md)).", "(C) ([a](../raw/a.md))."]);
+  });
+
+  it("keeps a bold headline with the sentence right after it, and drops one with something between", () => {
+    const withLead = extractClaims(REL, page("- **Why a report.** It is cheap ([a](../raw/a.md)). More ([b](../raw/b.md)).\n"));
+    assert.deepEqual(withLead.map((claim) => claim.text), ["- **Why a report.** It is cheap ([a](../raw/a.md)).", "More ([b](../raw/b.md))."]);
+    const separated = extractClaims(REL, page("**Why a report.** A sentence with no card. It is cheap ([a](../raw/a.md)).\n"));
+    assert.deepEqual(separated.map((claim) => claim.text), ["It is cheap ([a](../raw/a.md))."]);
+  });
+
+  it("keeps a table row whole, because its cells are not sentences", () => {
+    const claims = extractClaims(REL, page("| [a](../raw/a.md) | One cell. Another sentence in it. | More |\n"));
+    assert.equal(claims.length, 1);
+    assert.match(claims[0].text, /One cell\. Another sentence in it\./);
+  });
+
+  it("counts nothing as left out when every sentence of a cited paragraph cites a card", () => {
+    assert.equal(extractClaimsWithStats(REL, page("A ([a](../raw/a.md)). B ([b](../raw/b.md)).\n")).uncited, 0);
   });
 
   it("gives each list item and each table row its own claim", () => {
@@ -303,7 +343,7 @@ describe("bin/knowledge-claims.mjs", () => {
       const results = path.join(root, "results.json");
       const verdicts = verdictsFor(root, ["supported", "supported"]);
       writeFileSync(results, JSON.stringify([...verdicts, verdicts[0]]));
-      assert.match(run(root, "knowledge-claims.mjs", ["--record", results]).stderr, /hold claim demo#12 twice/);
+      assert.match(run(root, "knowledge-claims.mjs", ["--record", results]).stderr, /hold claim demo#12\.1 twice/);
       writeFileSync(results, JSON.stringify([...verdicts, { id: "gone#1", hash: "000000000000", final: "supported" }]));
       assert.match(run(root, "knowledge-claims.mjs", ["--record", results]).stderr, /not on the wiki any more/);
     } finally {

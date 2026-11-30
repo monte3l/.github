@@ -6,10 +6,11 @@
  * functions, no I/O: `bin/knowledge-claims.mjs` reads the files and passes the
  * text in, and `.claude/workflows/knowledge-claims.js` does the judging.
  *
- * A claim is one paragraph, list item or table row of a wiki page that links a
- * source card. The workflow asks one verifier per claim whether the cited cards
- * say it, so what counts as "one claim" is decided here, in code, and not by a
- * model. The result is counted, never per page: `knowledge/claims-check.json`
+ * A claim is the sentence of a wiki page that links a source card, or a whole
+ * table row that does. The workflow asks one verifier per claim whether the
+ * cited cards say it, so what counts as "one claim" is decided here, in code, and
+ * not by a model. A sentence that links no card is not a claim: it is often the
+ * page describing this repository's own script, which no card can hold. The result is counted, never per page: `knowledge/claims-check.json`
  * holds numbers only, because this repository is public and the weekly report
  * goes into a public issue.
  */
@@ -36,16 +37,49 @@ function proseOnly(text) {
   return withoutFences(blanked);
 }
 
+// Spans whose full stops are not sentence ends: code (`llms.txt`), a link's path (../raw/a.md), an abbreviation.
+const PROTECTED_RES = [/`[^`\n]*`/g, /\]\([^)\n]*\)/g, /\b(?:e\.g|i\.e|vs|etc|approx)\./gi];
+const SENTENCE_END_RE = /(?<=[.!?]["'”)\]*_]*)\s+(?=["'“(\[*_`\u0000]*[A-Z0-9])/;
+const MARK = "\u0000";
+
 /**
- * Every claim on one wiki page: a block of text (a paragraph, a list item or a
- * table row) that links at least one source card. A block that links none is not
- * a claim here, since there is nothing for a verifier to read.
+ * @param {string} text one paragraph or list item, on a single line
+ * @returns {string[]} its sentences, with code spans and link paths left whole
+ */
+export function splitSentences(text) {
+  const kept = [];
+  let masked = text;
+  for (const re of PROTECTED_RES) {
+    masked = masked.replace(re, (span) => {
+      kept.push(span);
+      return `${MARK}${kept.length - 1}${MARK}`;
+    });
+  }
+  return masked
+    .split(SENTENCE_END_RE)
+    .map((part) => part.replace(new RegExp(`${MARK}(\\d+)${MARK}`, "g"), (_, index) => kept[Number(index)]).trim())
+    .filter((part) => part !== "");
+}
+
+/** @param {string} sentence @returns {boolean} a sentence that is only a bold label, such as `**Why a report.**` */
+const isBoldLead = (sentence) => /^\*\*[^*]+\*\*$/.test(sentence.replace(LIST_ITEM_RE, "").trim());
+
+/**
+ * Every claim on one wiki page, and how many sentences were left out.
+ *
+ * A claim is the sentence that links a source card, because that sentence is
+ * what the card is cited for. A sentence beside it that links no card is not
+ * checked: it is often the page describing this repository's own script, which no
+ * card can hold, and a verifier judges it against a card that cannot. Two
+ * exceptions keep the headline of a paragraph: a bold label sentence directly
+ * before the first linked sentence goes with it, and a table row is one claim,
+ * because its cells are not sentences.
  *
  * @param {string} rel the page's path, such as `knowledge/wiki/a.md`
  * @param {string} text the page
- * @returns {Array<{ id: string, page: string, line: number, text: string, cards: string[] }>}
+ * @returns {{ claims: Array<{ id: string, page: string, line: number, text: string, cards: string[] }>, uncited: number }}
  */
-export function extractClaims(rel, text) {
+export function extractClaimsWithStats(rel, text) {
   const slug = rel.replace(/^.*\//, "").replace(/\.md$/, "");
   const blocks = [];
   let current = null;
@@ -61,10 +95,41 @@ export function extractClaims(rel, text) {
     current.parts.push(line.trim());
   });
   flush();
-  return blocks
-    .map((block) => ({ block, joined: block.parts.join(" ") }))
-    .filter(({ joined }) => citedCards(joined).length > 0)
-    .map(({ block, joined }) => ({ id: `${slug}#${block.line}`, page: rel, line: block.line, text: joined, cards: citedCards(joined) }));
+  const claims = [];
+  let uncited = 0;
+  for (const block of blocks) {
+    const joined = block.parts.join(" ");
+    if (citedCards(joined).length === 0) continue;
+    const make = (index, claimText) => ({ id: `${slug}#${block.line}.${index}`, page: rel, line: block.line, text: claimText, cards: citedCards(claimText) });
+    if (block.row) {
+      claims.push(make(1, joined));
+      continue;
+    }
+    const sentences = splitSentences(joined);
+    let lead = null;
+    sentences.forEach((sentence, position) => {
+      if (citedCards(sentence).length > 0) {
+        claims.push(make(position + 1, lead === null ? sentence : `${lead} ${sentence}`));
+        lead = null;
+      } else if (isBoldLead(sentence) && lead === null && !claims.some((claim) => claim.line === block.line)) {
+        lead = sentence;
+      } else {
+        // an unlinked sentence between a label and the linked one means the label is not its headline
+        lead = null;
+        uncited += 1;
+      }
+    });
+  }
+  return { claims, uncited };
+}
+
+/**
+ * @param {string} rel the page's path
+ * @param {string} text the page
+ * @returns {Array<{ id: string, page: string, line: number, text: string, cards: string[] }>} the claims, see {@link extractClaimsWithStats}
+ */
+export function extractClaims(rel, text) {
+  return extractClaimsWithStats(rel, text).claims;
 }
 
 /**

@@ -9,7 +9,7 @@
  *   node bin/knowledge-claims.mjs --record RESULTS.json [--today YYYY-MM-DD]
  *
  * With no mode it prints the input of `.claude/workflows/knowledge-claims.js`
- * as JSON: every claim (a paragraph, list item or table row of a wiki page that
+ * as JSON: every claim (a sentence, or a table row, of a wiki page that
  * links a source card), the text of the cards they cite, and the claims that cite
  * a card a later card replaces. It reads the repository and changes nothing.
  *
@@ -40,7 +40,7 @@ const markdownIn = async (dir) => (existsSync(dir) ? (await readdir(dir)).filter
 try {
   // Loaded here, not at the top: a module that fails to load must exit 3, never 2.
   const { isDate } = await import("./lib/knowledge.mjs");
-  const { cardIdentity, extractClaims, supersededCards, tally, workflowInput } = await import("./lib/knowledge-claims.mjs");
+  const { cardIdentity, extractClaimsWithStats, supersededCards, tally, workflowInput } = await import("./lib/knowledge-claims.mjs");
   const args = process.argv.slice(2);
   let today = new Date().toISOString().slice(0, 10);
   let record = null;
@@ -61,14 +61,19 @@ try {
     if (identity !== null) identities.push({ rel, ...identity });
   }
   const claims = [];
+  let uncited = 0;
   for (const name of await markdownIn(path.join(root, "knowledge/wiki"))) {
     const rel = `knowledge/wiki/${name}`;
-    claims.push(...extractClaims(rel, await readFile(path.join(root, rel), "utf8")));
+    const found = extractClaimsWithStats(rel, await readFile(path.join(root, rel), "utf8"));
+    claims.push(...found.claims);
+    uncited += found.uncited;
   }
   const input = workflowInput({ today, claims, cardTexts, superseded: supersededCards(identities) });
 
   if (record === null) {
     process.stdout.write(`${JSON.stringify(input, null, 2)}\n`);
+    // On stderr, so the JSON on stdout stays whole: what the check does not look at.
+    console.error(`knowledge-claims: ${input.claims.length} claims; ${uncited} sentences beside a cited one cite no card and are not checked`);
   } else {
     const parsed = JSON.parse(await readFile(path.resolve(record), "utf8"));
     const results = Array.isArray(parsed) ? parsed : parsed?.results;
