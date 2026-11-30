@@ -109,3 +109,7 @@ A card for one run against GitHub on a throwaway private repository. The flow wo
 ## [2026-11-30] decision | The security policy is a gated document too
 
 The scaffolding page now lists five gated documents instead of four: the earlier entry above says four, and is left as written. The page's claim that the script was never run against GitHub is replaced by what the one run showed and did not show.
+
+## [2026-11-30] ingest | The dependency-review config file in real runs
+
+A card of what the seven repositories run: a non-empty hyphenated list read through `config-file`, with the latest five runs each green. The page on copied workflows now says the failure cases (a missing file, no key, an empty list) are still unrun.
