@@ -49,7 +49,7 @@ jobs:
           # Pinned: `latest` lets a new zizmor release change what fails, so
           # a repository that passed yesterday can fail with no code change.
           # Dependabot does not read this value: see blueprint/pins.json.
-          version: "1.32.0"
+          version: "1.33.1"
           # Offline audits only, so the job needs no token.
           online-audits: false
           advanced-security: false
