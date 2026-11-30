@@ -93,6 +93,12 @@
       "paths": [
         ".claude/hooks/require-signoff.sh"
       ]
+    },
+    "vitest-summary.mjs": {
+      "mode": "managed",
+      "paths": [
+        "tools/ci/vitest-summary.mjs"
+      ]
     }
   },
   "repos": {
@@ -129,6 +135,9 @@
         ],
         "signed-range.mjs": [
           "templates/core/bin/lib/signed-range.mjs"
+        ],
+        "vitest-summary.mjs": [
+          "templates/core/tools/ci/vitest-summary.mjs"
         ]
       }
     },
