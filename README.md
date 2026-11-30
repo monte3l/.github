@@ -38,7 +38,7 @@ profile table first (the description, topics and site come from there), then:
 ```sh
 bin/new-repo.sh m3l-example --kind simple            # read-only: shows every file and step
 bin/new-repo.sh m3l-example --kind simple --prepare  # creates the project folder, locally only
-# write the README, ROADMAP, docs/design.md and .claude/CLAUDE.md in the folder
+# write the README, ROADMAP, SECURITY.md, docs/design.md and .claude/CLAUDE.md in the folder
 bin/new-repo.sh m3l-example --kind simple --apply    # creates the repository, after one confirmation
 ```
 

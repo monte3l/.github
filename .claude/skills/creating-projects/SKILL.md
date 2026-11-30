@@ -103,7 +103,7 @@ from the checkout, so the registration lands on `main` before the folder is prep
 ## Phase 2: Prepare the folder (local only)
 
 From a worktree on fresh `origin/main`, run `bin/new-repo.sh NAME [flags]` with **no
-mode**. Show the user the whole output: the files, the four documents to write, any
+mode**. Show the user the whole output: the files, the five documents to write, any
 warning (signing, an existing DNS record for `--docs`, no kind, private). Then ask, and on
 a yes run `bin/new-repo.sh NAME [flags] --prepare`.
 
@@ -114,19 +114,20 @@ half way removes the folder it made; read the message and run it again.
 
 ## Phase 3: The documents (the owner's words)
 
-The four gated documents hold `{…}` placeholders, and `--apply` refuses until none is
+The five gated documents hold `{…}` placeholders, and `--apply` refuses until none is
 left. Interview the owner one document at a time and write only what they say:
 
 | File | Ask for |
 | --- | --- |
 | `README.md` | What it is, who it is for, how to start, how to work on it |
 | `ROADMAP.md` | The five sections; `blueprint/tracking.md` says what each holds |
+| `SECURITY.md` | What the project covers and where its main risk is, which versions are supported, who maintains it, and what it does and does not guarantee. The advisory link is already filled. It is gated because the baseline reports a leftover prompt as drift, and on a public repository a later pull request to fix it is blocked by the red `verify` |
 | `docs/design.md` | Context, goals, non-goals, users, approach, open questions |
 | `.claude/CLAUDE.md` | One sentence on what it is, and what Claude cannot find by reading the code. Keep it short (Anthropic advises under 200 lines). Leave `## Commands` as the comment: the bootstrap fills it |
 
 Each write is its own yes. Code in a fenced block or between backticks is never a
 placeholder, so the owner's examples are safe. Optional and not checked: a first record
-in `docs/decisions/` and the other placeholders the plan lists (such as `SECURITY.md`).
+in `docs/decisions/` and any other placeholder the plan lists under "fills these in later".
 For `--kind plugin`, copy `blueprint/files/check-plugin-metadata.mjs` to `tools/ci/` in
 the folder by hand, never to the plugin root's `bin/`.
 

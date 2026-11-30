@@ -101,8 +101,8 @@ repository private.
 
 ### The documents a person writes first
 
-Four starters are marked `gate: true` in `bootstrap.json`: `README.md`,
-`ROADMAP.md`, `docs/design.md` and `.claude/CLAUDE.md`. `--apply` refuses while
+Five starters are marked `gate: true` in `bootstrap.json`: `README.md`,
+`ROADMAP.md`, `SECURITY.md`, `docs/design.md` and `.claude/CLAUDE.md`. `--apply` refuses while
 any of them still holds a placeholder (a `{…}` outside code, in Markdown), and
 lists which. This is what makes the order work:
 
@@ -121,6 +121,7 @@ lists which. This is what makes the order work:
 | `.claude/CLAUDE.md` | A short file for Claude Code: what the project is, `@docs/design.md`, and the conventions it cannot discover. It is under `.claude/` because a plugin repository must not have a `CLAUDE.md` at its root. Official guidance is to keep it under 200 lines and to leave out what Claude can read from the code ([Anthropic: memory](https://code.claude.com/docs/en/memory), [best practices](https://code.claude.com/docs/en/best-practices)) |
 | `.claude/settings.json` | Wires the six guard hooks from the start, so they work from the first push and no pull request is needed to turn them on |
 | `knowledge/` | The wiki skeleton: its schema (`CLAUDE.md`), an index, a log and empty `raw/` and `wiki/`. It ships without a parity check, which the bootstrap wires into `verify` |
+| `SECURITY.md` | Gated because the baseline reports its unfilled prompts as drift (`security policy: placeholders`), and on a public repository a later pull request to fix them is blocked by the red `verify`. The first real trial run showed it |
 | `README.md`, `ROADMAP.md` | Filled in by the owner instead of left with placeholders ([GitHub: About READMEs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes)) |
 
 ### Ready for the groundwork bootstrap
@@ -154,7 +155,7 @@ normally ends `1`: the Scorecard alerts and the two registrations cannot be
 settled on day one), `2` a refused input,
 `3` a failed call. The placeholders left in the starters are always listed at
 the end and never change the exit code: a person fills them in, except in the
-four gated documents, which `--apply` refuses to go on without. After a failure
+five gated documents, which `--apply` refuses to go on without. After a failure
 past the point where the repository exists, the message says how to finish by
 hand, and if the push was what failed the folder keeps every file and the commit
 for the retry.
