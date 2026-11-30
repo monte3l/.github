@@ -31,7 +31,7 @@ const LINK_ENV = {
 function test(name, state, extra = {}) {
   return {
     fullName: name,
-    location: { line: extra.line ?? 7, column: 1 },
+    location: extra.noLocation ? undefined : { line: extra.line ?? 7, column: 1 },
     options: { mode: extra.mode ?? "run", retry: extra.retry },
     result: () => ({ state, errors: extra.errors }),
     diagnostic: () => ({ duration: extra.ms ?? 10, flaky: extra.flaky ?? false, retryCount: extra.retryCount ?? 0 }),
@@ -84,6 +84,24 @@ describe("what a run reports", () => {
     );
     assert.match(out, /```diff\nexpected 3 to be 4\n\n- Expected\n\+ Received\n```/);
     assert.doesNotMatch(out, /\u001b/);
+  });
+
+  it("takes the line of a failure from its stack when Vitest gives no location", () => {
+    // Vitest sets `test.location` only with `includeTaskLocation`.
+    const failing = test("math > adds", "failed", {
+      noLocation: true,
+      errors: [
+        {
+          message: "boom",
+          stacks: [
+            { file: "/ws/node_modules/lib.js", line: 3 },
+            { file: "/ws/src/math.test.ts", line: 31 },
+          ],
+        },
+      ],
+    });
+    const out = render(run([mod("src/math.test.ts", [failing])], { reason: "failed" }), LINK_ENV);
+    assert.match(out, /\[`src\/math\.test\.ts:31`\]\(.*\/src\/math\.test\.ts#L31\)/);
   });
 
   it("names a file as plain code when it is outside the workspace", () => {

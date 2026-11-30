@@ -118,6 +118,21 @@ function errorText(errors) {
   return { text: lines.join("\n"), isDiff };
 }
 
+/**
+ * Vitest sets `test.location` only with `includeTaskLocation`, so the line of
+ * a failure comes from the first stack frame in the test file instead.
+ *
+ * @param {ReadonlyArray<{ stacks?: ReadonlyArray<{ file?: string, line?: number }> }> | undefined} errors
+ * @param {string} abs the absolute path of the test file
+ */
+function failureLine(errors, abs) {
+  for (const error of errors ?? []) {
+    const frame = error.stacks?.find((f) => f.file === abs && f.line);
+    if (frame) return frame.line;
+  }
+  return undefined;
+}
+
 /** @param {any} summary an istanbul `CoverageSummary`, or its JSON */
 function percentages(summary) {
   const json =
@@ -213,7 +228,11 @@ export function collect(modules, unhandled, reason, info) {
       const row = { name: test.fullName, file, abs, line };
       if (result.state === "failed") {
         data.failed += 1;
-        data.failures.push({ ...row, ...errorText(result.errors) });
+        data.failures.push({
+          ...row,
+          line: line ?? failureLine(result.errors, abs),
+          ...errorText(result.errors),
+        });
       } else if (result.state === "passed") {
         data.passed += 1;
         data.slowTests.push({ ...row, ms: diagnostic?.duration ?? 0 });
