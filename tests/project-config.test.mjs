@@ -108,6 +108,19 @@ test("the README lists every registered project", () => {
   for (const p of projects) assert.ok(readme.includes(`github.com/monte3l/${p.repo}/releases`), p.repo);
 });
 
+test("the README links each ROADMAP where the repository keeps it", () => {
+  const readme = composeReadme(config, [
+    { repo: "a", roadmap: "docs/ROADMAP.md" },
+    { repo: "b" },
+  ]);
+  assert.match(readme, /github\.com\/monte3l\/a\/blob\/main\/docs\/ROADMAP\.md/);
+  assert.match(readme, /github\.com\/monte3l\/b\/blob\/main\/ROADMAP\.md/);
+});
+
+test("every registered ROADMAP path is one the baseline looks for", () => {
+  for (const p of projects) assert.ok(p.roadmap === undefined || p.roadmap === "docs/ROADMAP.md", p.repo);
+});
+
 test("--yes goes only with --apply, and an unknown argument is a usage error", () => {
   assert.throws(() => parseArgs(["--yes"]));
   assert.throws(() => parseArgs(["--nope"]));
