@@ -125,6 +125,15 @@ describe("what a run reports", () => {
     assert.match(out, /3 more failures are in the job log\./);
   });
 
+  it("keeps a test name with a backslash and a pipe inside its table cell", () => {
+    // `a\|b` escaped as `a\\|b` would end the cell at the pipe.
+    const data = run([mod("a.test.ts", [test("a\\|b | c", "skipped")])]);
+    const out = render(data);
+    const row = out.split("\n").find((line) => line.includes("a.test.ts:7"));
+    assert.match(row, /^\| `a\\∣b ∣ c` \| `a\.test\.ts:7` \| ⓘ \*\*Skipped\*\* \|$/);
+    assert.equal(row.split("|").length, 5, "three cells between the outer pipes");
+  });
+
   it("lists errors that belong to no test, and a file that failed to load", () => {
     const broken = mod("b.test.ts", [], { errors: [{ message: "SyntaxError: nope" }] });
     const out = render(
