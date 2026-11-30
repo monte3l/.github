@@ -58,6 +58,29 @@ describe("extractClaims", () => {
     assert.deepEqual(separated.map((claim) => claim.text), ["It is cheap ([a](../raw/a.md))."]);
   });
 
+  it("hands a claim the sentence before it as context when it opens with a pronoun or a connective", () => {
+    const [claim] = extractClaims(REL, page("The docs kit writes llms.txt. It follows [llmstxt.org](../raw/a.md): an H1.\n"));
+    assert.equal(claim.text, "It follows [llmstxt.org](../raw/a.md): an H1.");
+    assert.equal(claim.context, "The docs kit writes llms.txt.");
+  });
+
+  it("hands a claim the sentence before it when it points back with an ordinal", () => {
+    const [claim] = extractClaims(REL, page("The script gates five documents. `SECURITY.md` joined the first four ([a](../raw/a.md)).\n"));
+    assert.equal(claim.context, "The script gates five documents.");
+  });
+
+  it("gives no context to a claim that stands alone, even with 'first' or 'the' in it", () => {
+    const claims = extractClaims(REL, page("The script writes a folder. The documents were in the first push ([a](../raw/a.md)). That is by design. A thing ([b](../raw/b.md)).\n"));
+    assert.deepEqual(claims.map((claim) => claim.context), ["", ""]);
+  });
+
+  it("gives no context when the claim is the first sentence, or when the sentence before is its own bold headline", () => {
+    assert.equal(extractClaims(REL, page("It follows [a](../raw/a.md).\n"))[0].context, "");
+    const [claim] = extractClaims(REL, page("- **Label.** It follows [a](../raw/a.md).\n"));
+    assert.equal(claim.context, "", "the headline is already part of the claim");
+    assert.match(claim.text, /^- \*\*Label\.\*\* It follows/);
+  });
+
   it("keeps a table row whole, because its cells are not sentences", () => {
     const claims = extractClaims(REL, page("| [a](../raw/a.md) | One cell. Another sentence in it. | More |\n"));
     assert.equal(claims.length, 1);
@@ -210,7 +233,9 @@ describe("workflowInput", () => {
     const input = workflowInput({ today: "2026-11-30", claims: [{ ...claims[0] }, { ...claims[0], id: "d#2", text: "other" }], cardTexts: new Map([["raw/a.md", "c"]]), superseded: new Map() });
     assert.match(input.claims[0].hash, /^[0-9a-f]{12}$/);
     assert.notEqual(input.claims[0].hash, input.claims[1].hash);
-    assert.equal(input.claims[0].hash, claimHash("t"));
+    assert.equal(input.claims[0].hash, claimHash("t\n"), "the hash covers the text and its context");
+    const withContext = workflowInput({ today: "2026-11-30", claims: [{ ...claims[0], context: "Before." }], cardTexts: new Map([["raw/a.md", "c"]]), superseded: new Map() });
+    assert.notEqual(withContext.claims[0].hash, input.claims[0].hash, "a verdict given with one antecedent does not stand for another");
   });
 
   it("stops on a citation to a card that does not exist", () => {
@@ -483,6 +508,13 @@ describe(".claude/workflows/knowledge-claims.js", () => {
   it("tells the verifier to ignore the organization's other repositories and tools, not only this repository", () => {
     assert.match(source, /about this repository and about the monte3l organization's other repositories, files, scripts, tests, tools and decisions/);
     assert.match(source, /such as its docs kit or its workflows/);
+  });
+
+  it("shows the context read-only, defanged, and says not to judge it", () => {
+    assert.match(source, /defang\(claim\.context\)/);
+    assert.match(source, /Do not judge it, and do not count what it says as support for the claim or as a fact the claim lacks/);
+    assert.match(source, /\(\?:card\|claim\|context\)/, "the context tags are defanged too");
+    assert.match(source, /\$\{contextOf\(claim\)\}<claim>/, "the context sits before the claim and outside it");
   });
 
   it("tells the verifier to report text that tries to instruct it", () => {

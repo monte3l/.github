@@ -61,6 +61,22 @@ export function splitSentences(text) {
     .filter((part) => part !== "");
 }
 
+// A claim that leans on the sentence before it: it opens with a pronoun or a connective ("It follows...",
+// "Therefore..."), or points back with an ordinal ("joined the first four"). Narrow on purpose: "the first
+// push" is not a reference back, and a broad rule would hand most claims a context they do not need.
+const OPENING_REF_RE = /^(?:it|its|they|their|them|this|that|these|those|such|both|each|therefore|thus|so|then|also|however|but|and)\b/i;
+const ORDINAL_REF_RE = /\bthe (?:first|second|third|fourth|fifth|last|other|remaining) (?:one|ones|two|three|four|five|six|seven)\b|\bthe (?:above|former|latter)\b/i;
+
+/** @param {string} sentence @returns {boolean} whether the sentence needs the one before it to be understood */
+function leansOnPrevious(sentence) {
+  const opening = sentence
+    .replace(LIST_ITEM_RE, "")
+    .replace(/^\*\*[^*]+\*\*\s*/, "")
+    .replace(/^[("'“[]+/, "")
+    .trim();
+  return OPENING_REF_RE.test(opening) || ORDINAL_REF_RE.test(sentence);
+}
+
 /** @param {string} sentence @returns {boolean} a sentence that is only a bold label, such as `**Why a report.**` */
 const isBoldLead = (sentence) => /^\*\*[^*]+\*\*$/.test(sentence.replace(LIST_ITEM_RE, "").trim());
 
@@ -77,7 +93,8 @@ const isBoldLead = (sentence) => /^\*\*[^*]+\*\*$/.test(sentence.replace(LIST_IT
  *
  * @param {string} rel the page's path, such as `knowledge/wiki/a.md`
  * @param {string} text the page
- * @returns {{ claims: Array<{ id: string, page: string, line: number, text: string, cards: string[] }>, uncited: number }}
+ * @returns {{ claims: Array<{ id: string, page: string, line: number, text: string, context: string, cards: string[] }>, uncited: number }}
+ *   `context` is the sentence before the claim when the claim leans on it, else an empty string
  */
 export function extractClaimsWithStats(rel, text) {
   const slug = rel.replace(/^.*\//, "").replace(/\.md$/, "");
@@ -100,7 +117,7 @@ export function extractClaimsWithStats(rel, text) {
   for (const block of blocks) {
     const joined = block.parts.join(" ");
     if (citedCards(joined).length === 0) continue;
-    const make = (index, claimText) => ({ id: `${slug}#${block.line}.${index}`, page: rel, line: block.line, text: claimText, cards: citedCards(claimText) });
+    const make = (index, claimText, context = "") => ({ id: `${slug}#${block.line}.${index}`, page: rel, line: block.line, text: claimText, context, cards: citedCards(claimText) });
     if (block.row) {
       claims.push(make(1, joined));
       continue;
@@ -109,7 +126,10 @@ export function extractClaimsWithStats(rel, text) {
     let lead = null;
     sentences.forEach((sentence, position) => {
       if (citedCards(sentence).length > 0) {
-        claims.push(make(position + 1, lead === null ? sentence : `${lead} ${sentence}`));
+        // The sentence before it, for a verifier to read and not to judge, when this one cannot be understood without it.
+        const previous = position > 0 ? sentences[position - 1] : "";
+        const context = previous !== "" && previous !== lead && leansOnPrevious(sentence) ? previous : "";
+        claims.push(make(position + 1, lead === null ? sentence : `${lead} ${sentence}`, context));
         lead = null;
       } else if (isBoldLead(sentence) && lead === null && !claims.some((claim) => claim.line === block.line)) {
         lead = sentence;
@@ -246,7 +266,8 @@ export function workflowInput({ today, claims, cardTexts, superseded }) {
   return {
     today,
     cards,
-    claims: claims.map((claim) => ({ ...claim, hash: claimHash(claim.text), stale: claim.cards.filter((card) => superseded.has(card)) })),
+    // The hash covers the context too: a verdict given with one antecedent does not stand for another.
+    claims: claims.map((claim) => ({ ...claim, hash: claimHash(`${claim.text}\n${claim.context ?? ""}`), stale: claim.cards.filter((card) => superseded.has(card)) })),
   };
 }
 
