@@ -117,3 +117,11 @@ test("no .node-version skips both items, and apply mode prints the hint", () => 
   assert.match(apply.out, /needs a commit in monte3l\/x: set \.node-version to 26/);
   assert.match(apply.out, /needs a commit in monte3l\/x: add one separate job per line/);
 });
+
+test("the original `Node pin` item is still printed on its own", () => {
+  // printsInline accepts a label that ends at a colon, so `Node pin: active LTS` would also satisfy the
+  // parity check for `Node pin`. Pin the original lines here so deleting that item cannot pass unnoticed.
+  const script = lines.join("\n");
+  assert.ok(script.includes("'DRIFT  Node pin: a workflow hardcodes a node-version number\\n'"));
+  assert.ok(script.includes("'OK     Node pin: no hardcoded node-version\\n'"));
+});

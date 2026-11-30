@@ -1044,7 +1044,9 @@ Rules the script cannot check, so a reviewer does:
   version number after `node-version:`: use `node-version-file: .node-version`.
   A lane that tracks the newest release on purpose may say `node-version: current`,
   and a Maintenance lane says `lts/-K` (see [Node LTS policy](#node-lts-policy)).
-  The script checks this one.
+  The script checks this one. It looks for the lane anywhere in the workflows,
+  not in the `needs` list of `verify`, so a reviewer checks that every lane is
+  listed there: a lane left out reports OK and never gates a merge.
 - **Secrets:** scope a secret to an environment where possible, give it an
   expiry of one year at most (rotate yearly if it cannot expire), and list it
   in the repository's `SECURITY.md`. The org `SECURITY.md` shows the table.
