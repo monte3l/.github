@@ -148,11 +148,22 @@ to know what is going on. It shows, for every repository:
 | Ideas | Open discussions in the **Ideas** category, mirrored as draft items with **Kind** = Idea discussion. A member may also write a draft straight into the Project for an idea that is not for the public |
 | Releases | Stable releases of the last 30 days, mirrored as draft items with **Kind** = Release. Pre-releases and drafts are left out |
 | Roadmaps | Each repository's `ROADMAP.md`, linked from the Project README. The Roadmap view plots Start date and Target date |
+| Roadmap entries | Each entry of a `ROADMAP.md` that [links no issue](#entries) (a limit, an unverified claim, a non-goal, a plan with no issue yet, a standing duty), mirrored as a draft item with **Kind** = Roadmap, its **Section**, and a **Due** date. An entry that links an issue is not mirrored, because the issue is already an item |
 
 A Project can hold only issues, pull requests and draft issues. Discussions,
-milestones and releases cannot be items, which is why the last three rows are
-fields, drafts and links. A mirror is read-only in spirit: the discussion or the
-release stays the source, and the draft carries its link in **Source**.
+milestones, releases and roadmap entries cannot be items, which is why those rows
+are fields, drafts and links. A mirror is read-only in spirit: the discussion, the
+release or the `ROADMAP.md` stays the source, and the draft carries its link in
+**Source**. Edit the file, not the item. An item is matched by its **Source**, the
+file's URL with the entry's id as the fragment, so it survives a line moving and
+is a new item only if the entry's title or its section changes. An entry that is
+gone from the file, or that now links an issue, is set to Done and never deleted.
+So are the entries of a repository that is archived, or that the sync can no
+longer see. **Due** is the
+entry's `revisit:` date, or the day an unverified claim goes 90 days without a
+check. The sync skips the entries, and says so in its log, until
+`bin/project-config.mjs --apply` has added the **Roadmap** Kind option and the
+**Section** and **Due** fields.
 
 The issue forms add a new issue to the Project through `projects:`, but GitHub
 does that only when the person filing the issue can write to the Project. A
@@ -167,6 +178,7 @@ updates, and never removes or archives an item.
 | Type | The issue type |
 | Priority, Effort, Start date, Target date | Org issue fields, shown on the issue and in the Project |
 | Kind, Source | Project fields the sync sets on a mirrored draft |
+| Section, Due | Project fields the sync sets on a mirrored roadmap entry: which of the five sections it is in, and when to look at it again |
 
 The views are listed in `blueprint/project.json`, which `bin/project-config.mjs`
 checks against the live Project:
@@ -181,7 +193,9 @@ checks against the live Project:
 | Ideas | Mirrored discussions and members' drafts |
 | Roadmap | What ships when, by Start date and Target date |
 | Recently changed | What was closed, merged or released in the last 30 days |
-| All open | Everything not Done, by repository |
+| All open | Everything not Done, by repository. Roadmap entries are left out: they are not work |
+| Roadmaps | The mirrored roadmap entries, by Section: every limit, unverified claim, non-goal and unlinked plan of every repository in one place |
+| Due for re-check | The mirrored entries that have a Due date, soonest first. A date in the past is overdue |
 
 Closed and merged items are archived after 30 days without an update, so
 **Recently changed** is the last 30 days and the Project does not fill up.
