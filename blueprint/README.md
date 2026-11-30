@@ -19,6 +19,7 @@ in `m3l-groundwork`.
 | `actions.json`           | Read-only workflow token, workflows cannot approve PRs, approve fork PR runs for all outside contributors, SHA pinning required |
 | `labels.json`            | Labels that Dependabot, the baseline's scheduled audit and the PR labeler apply, coloured with m3l-design's primitives: status colours for `dependencies`, `security` and `freshness`, the brand colour for the four shared `area:*` labels. `freshness` marks every issue a scheduled check opens, so one search (`gh search issues --owner monte3l --state open --label freshness`) lists what is waiting across the organization; `org-audit.yml` prints only the counts, because this repository is public. Labels are create-only, so existing repositories keep their old colours |
 | `design-system.json`     | The m3l-design release tag (`vX.Y.Z`) every repository should record in `design/README.md`, and `consumers`, the repositories `design-resync.yml` opens re-sync pull requests in. The tag is checked by the script, never applied. See [Design system](#design-system) |
+| `node.json`              | The Node line `.node-version` pins (`active`, the Active LTS) and each Maintenance line with its end-of-life date. The script checks the pin and a CI lane per line that has not reached its end of life, never applies them. See [Node LTS policy](#node-lts-policy) |
 | `release.json`           | The shared release workflows the script looks for in each repository's workflows (`workflow` is prepare, `finalize` lists the files that end a release), and the repositories exempt from releasing, each with its reason. Checked by the script, never applied. See [Releases](#releases) |
 | `dependabot-exemptions.json` | The lockfile folders a repository leaves out of `dependabot.yml` on purpose, each with its reason, keyed by repository and folder. The `Dependabot: lockfile folders` item reads it. A folder that is not here and has no `npm` entry is drift |
 | `projects.json`          | Every monte3l repository: its docs-site URL, card line, description and topics. The org site's project cards, `profile/README.md`'s table and each repository's GitHub description and topics are checked against it. See [Descriptions](#descriptions) |
@@ -247,6 +248,31 @@ including the marker. You rarely need to: when `m3l-design` publishes a
 release, `design-resync.yml` (below) does it. `m3l-groundwork/design/README.md` documents the vendored
 layout in full. Its `templates/**` stay brand-neutral on purpose, so anything a
 repository emits into other projects is not styled.
+
+## Node LTS policy
+
+Every repository pins the **Active LTS** line of Node in `.node-version` and
+keeps working on each **Maintenance** line until that line reaches its end of
+life. `node.json` records both: `active`, and each Maintenance line with its
+end-of-life date. Move it when a new line becomes LTS, in the same pull request
+that moves the pins.
+
+| Rule | How a repository meets it |
+| ---- | ------------------------- |
+| Pin the Active LTS | `.node-version` holds its major (`26`). Every workflow reads it with `node-version-file: .node-version`, so there is one place to change |
+| Test each Maintenance line | One separate job per line, never a matrix, each with `node-version: lts/-K` (`lts/-1` for the newest Maintenance line, `lts/-2` for the next). The `Node pin` item refuses a number after `node-version:`, and the alias keeps the lane on the line's newest patch release. Add every lane to the `needs` list of `verify` |
+| Declare the real floor | A package's `engines.node` is the oldest Maintenance line it supports (`>=22.N`), not the pin. `@types/node` follows the pin |
+
+**Why lanes, and not only `engines`:** an `engines` range claims support and
+nothing proves it. The lane runs the repository's own checks on the old line, so
+a Node 26 API that Node 22 lacks fails the pull request that adds it.
+
+**Removing a lane:** the script stops asking for a line the day after its end of
+life, so the lane is never drift once the date has passed. Delete the job, drop
+it from `needs`, and raise `engines.node` to the next line in one pull request.
+Because `lts/-K` counts from the newest LTS, a lane's number changes when
+`active` moves: Node 28 (October 2027) turns `lts/-1` from 24 into 26, so list
+the old Active line in `maintenance` and renumber the lanes in that same change.
 
 ## Docs site
 
@@ -957,6 +983,8 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Dependabot | `Dependabot` | `.github/dependabot.yml` with the `github-actions` ecosystem, a 7-day cooldown, and one `npm` entry per lockfile directory, none under the root `.github/` (1-day cooldown) | `files/dependabot.yml` |
 | Dependabot lockfiles | `Dependabot: lockfile folders` | Every folder that holds a `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml` or `yarn.lock` has an `npm` entry in `dependabot.yml`, by `directory` or a `directories` glob, or is listed with its reason in `dependabot-exemptions.json`. Security updates cover every lockfile either way; version updates need an entry, because `directory` is required. The `npm` ecosystem also covers pnpm and yarn. Skipped when the file list is too large to read. See [Audit scope](#audit-scope) | `files/dependabot.yml` |
 | Node pin | `Node pin` | No workflow writes a version number after `node-version:`: use `node-version-file: .node-version` | `.node-version` |
+| Node pin: active LTS | `Node pin: active LTS` | `.node-version` holds the major `node.json` calls `active`. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
+| Node LTS lanes | `Node LTS lanes` | Some workflow has `node-version: lts/-K` for each Maintenance line in `node.json` whose end of life has not passed, `lts/-1` for the newest. Comment lines do not count. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
 | Design system | `design system` | `design/README.md` records the version `design-system.json` pins | See [Design system](#design-system) |
 | Docs site: tier | `docs site: tier` | Only for a repository with a `docs.config.mjs`: the vendored tier, or the source tier for m3l-design | [`docs-site.md`](docs-site.md) |
 | Docs site: gate | `docs site: gate` | `docs-kit/build.mjs --check` runs from a workflow, on every pull request | `files/docs.config.mjs` |
@@ -1014,7 +1042,8 @@ Rules the script cannot check, so a reviewer does:
   (a tool that downloads its own binary does), say so in `SECURITY.md` as an
   accepted risk. Node is pinned in `.node-version`, and no workflow writes a
   version number after `node-version:`: use `node-version-file: .node-version`.
-  A lane that tracks the newest release on purpose may say `node-version: current`.
+  A lane that tracks the newest release on purpose may say `node-version: current`,
+  and a Maintenance lane says `lts/-K` (see [Node LTS policy](#node-lts-policy)).
   The script checks this one.
 - **Secrets:** scope a secret to an environment where possible, give it an
   expiry of one year at most (rotate yearly if it cannot expire), and list it
