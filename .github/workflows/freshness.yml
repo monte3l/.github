@@ -28,9 +28,15 @@ name: Freshness (Scheduled)
 #   alone and never reported. It reads public files and changes nothing. The
 #   issue and the job summary hold counts only (`--public`), because this
 #   repository is public and a repository name tells an outsider where to aim.
+# - `roadmaps`: compares the ROADMAP of every registered repository with its
+#   issues (`bin/roadmap-parity.mjs`): a Now entry with no issue, an entry whose
+#   issues are all closed, an open Feature or Task no roadmap lists, a claim never
+#   dated or not checked for 90 days, a revisit date that has passed. It reads
+#   public files and changes nothing, and holds counts only (`--public`), for the
+#   same reason as `copies`.
 # - `probe`: only on a manual run with `probe` on. Opens, finds again and closes
 #   a throwaway "Freshness probe" issue with the real token, so the path that
-#   the four jobs above take on a finding is proven even when everything is
+#   the five jobs above take on a finding is proven even when everything is
 #   current. It holds no finding and no repository name.
 #
 # A run fails only when it cannot check; a finding is reported by its issue.
@@ -226,6 +232,53 @@ jobs:
               bin/lib/upsert-issue.sh "Workflow copies are behind their templates" area:ci,freshness "$RUNNER_TEMP/body.md"
               ;;
             *) printf 'template-sync.mjs failed with exit code %s\n' "$code" >&2; exit "$code" ;;
+          esac
+
+  roadmaps:
+    name: Roadmaps and issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # the tracking issue is the only write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Compare each roadmap with its issues and update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          code=0
+          node bin/roadmap-parity.mjs --check --public --findings "$RUNNER_TEMP/roadmaps-findings.txt" >"$RUNNER_TEMP/roadmaps.txt" || code=$?
+          cat "$RUNNER_TEMP/roadmaps.txt" >>"$GITHUB_STEP_SUMMARY"
+          case "$code" in
+            0) bin/lib/upsert-issue.sh "Roadmaps disagree with their issues" area:docs,freshness "$RUNNER_TEMP/roadmaps-findings.txt" --clean ;;
+            1)
+              {
+                cat <<'TEXT'
+          A roadmap and its issues disagree. The two are records of the same work, and the check cannot say which is wrong: a closed issue under Now means the entry is stale, or the issue was closed too early.
+
+          This repository is public, so the issue and the job summary hold counts only. Which repository and which entry stay on your machine: run `node bin/roadmap-parity.mjs` with `gh` access for the full list.
+
+          ```text
+          TEXT
+                cat "$RUNNER_TEMP/roadmaps-findings.txt"
+                cat <<'TEXT'
+          ```
+
+          The rules are in [Tracking work](https://github.com/monte3l/.github/blob/main/blueprint/tracking.md#keeping-the-roadmap-and-the-issues-in-step). Fix the roadmap or the issue. A standing duty that is never finished is marked `ongoing: true`. Never change a `checked` or `reviewed` date to clear a finding.
+          TEXT
+              } >"$RUNNER_TEMP/body.md"
+              bin/lib/upsert-issue.sh "Roadmaps disagree with their issues" area:docs,freshness "$RUNNER_TEMP/body.md"
+              ;;
+            *) printf 'roadmap-parity.mjs failed with exit code %s\n' "$code" >&2; exit "$code" ;;
           esac
 
   probe:

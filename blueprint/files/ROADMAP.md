@@ -12,8 +12,9 @@ stay true until something changes are written here.
 ## Now
 
 {What is being worked on or released next, one bullet each, with a bold title
-and a link to its issue or milestone: `- **Title.** What and why, #12`. Leave
-the section as a single sentence if nothing is under way. A paragraph is not an
+and a link to its issue or milestone: `- **Title.** What and why, #12`. A standing
+duty that is never finished has no issue: write `ongoing: true` in it instead.
+Leave the section as a single sentence if nothing is under way. A paragraph is not an
 entry, so nothing in prose is followed. The rules are in
 [Tracking work](https://github.com/monte3l/.github/blob/main/blueprint/tracking.md#entries).}
 
