@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { cardProblems, indexProblems, logProblems, wikiPageProblems } from "./lib/knowledge.mjs";
+import { countsProblems } from "./lib/knowledge-claims.mjs";
 
 /** @param {string} dir @returns {Promise<string[]>} the .md file names in dir, sorted */
 async function markdownIn(dir) {
@@ -51,6 +52,16 @@ export default async function parity({ root, config }) {
   }
   if (existsSync(path.join(knowledge, "log.md"))) {
     problems.push(...logProblems(await readFile(path.join(knowledge, "log.md"), "utf8")));
+  }
+  // The claim check's result is optional, and counts only: a file with anything else in it
+  // would carry a page or a claim into a report that is public.
+  const countsFile = path.join(knowledge, "claims-check.json");
+  if (existsSync(countsFile)) {
+    try {
+      problems.push(...countsProblems(JSON.parse(await readFile(countsFile, "utf8"))));
+    } catch {
+      problems.push("knowledge/claims-check.json: it is not valid JSON");
+    }
   }
   return problems;
 }
