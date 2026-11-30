@@ -10,6 +10,7 @@ Open-source tooling for TypeScript projects and Claude Code.
 | [m3l-mentor](https://github.com/monte3l/m3l-mentor) | A Claude Code plugin that mentors you on Claude and Claude Code, adapting to your mastery level. Docs at [mentor.monte3l.com](https://mentor.monte3l.com). |
 | [m3l-plugins](https://github.com/monte3l/m3l-plugins) | A Claude Code plugin marketplace with one catalogue for every plugin the organization publishes, each pinned to a release. Docs at [plugins.monte3l.com](https://plugins.monte3l.com). |
 | [m3l-design](https://github.com/monte3l/m3l-design) | The monte3l design system, with tokens, components and contrast tables, copied into every monte3l repository. Docs at [design.monte3l.com](https://design.monte3l.com). |
+| [m3l-themes](https://github.com/monte3l/m3l-themes) | VS Code, terminal and shiki themes generated from the m3l-design tokens, with a contrast check on text colours. Docs at [themes.monte3l.com](https://themes.monte3l.com). |
 | [.github](https://github.com/monte3l/.github) | The organization defaults for monte3l, with community health files, issue and pull request templates, workflow templates and a repository settings blueprint. Docs at [monte3l.com](https://monte3l.com). |
 
 ## Quickstart
