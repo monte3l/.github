@@ -93,6 +93,7 @@ Your job is to check that judgement against the cards, looking for what it misse
 - missing: the claim states a checkable fact, such as a number, date, name or behaviour, that no card states at all.
 - inference: the claim draws a conclusion, recommendation or judgement that no card states, from facts that are in the cards. A page may reason from its sources, so this is a note for a person and not a missing fact.
 - wider: the cards hedge or say less, and the claim states it more firmly or more broadly than they do.
+A statement about this repository, or about the monte3l organization's own repositories, files, scripts, tests, baseline or decisions, can never be what you quote: no card can hold it, so it is not a refutation, even when it is the weakest part of the claim. If the only thing wrong is such a statement, you have found nothing.
 If a difference is only in wording, if the claim keeps the limits the cards give, or if you cannot name a specific fact and quote it, then you have found nothing: set refuted to false, kind to none and quote to an empty string. Do not refute on a hunch. When the first reader was right, say so.`,
     { label: `refute:${claim.id}`, phase: 'Refute', schema: REFUTATION },
   )

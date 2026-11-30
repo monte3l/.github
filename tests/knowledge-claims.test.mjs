@@ -431,6 +431,15 @@ describe(".claude/workflows/knowledge-claims.js", () => {
     assert.match(source, /a checkable fact \(a number, date, name or behaviour\) is missing/);
   });
 
+  it("tells the skeptic itself that a statement about the organization's own files can never be its quote", () => {
+    // the shared frame carries the scope rule, but a run showed the skeptic ignored it, so the skeptic's own prompt says it too
+    const skeptic = /const refute = [\s\S]*?\n\)\n/.exec(source)?.[0] ?? "";
+    assert.match(skeptic, /about this repository, or about the monte3l organization's own repositories, files, scripts, tests, baseline or decisions, can never be what you quote/);
+    assert.match(skeptic, /If the only thing wrong is such a statement, you have found nothing/);
+    const verifier = /const verify = [\s\S]*?\n  \)\n/.exec(source)?.[0] ?? "";
+    assert.ok(!/can never be what you quote/.test(verifier), "the quote rule belongs to the skeptic only");
+  });
+
   it("tells the verifier to ignore the organization's other repositories and tools, not only this repository", () => {
     assert.match(source, /about this repository and about the monte3l organization's other repositories, files, scripts, tests, tools and decisions/);
     assert.match(source, /such as its docs kit or its workflows/);
