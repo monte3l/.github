@@ -21,7 +21,7 @@ const scan = (...extra) => {
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 };
-const GATED = [".claude/CLAUDE.md", "README.md", "ROADMAP.md", "docs/design.md"];
+const GATED = [".claude/CLAUDE.md", "README.md", "ROADMAP.md", "SECURITY.md", "docs/design.md"];
 
 describe("bootstrap-render --scan", () => {
   it("reports every gated document of a folder that was just prepared, and writes nothing", () => {
@@ -39,19 +39,30 @@ describe("bootstrap-render --scan", () => {
     writeFileSync(path.join(dir, "README.md"), "# m3l-plugins\n\nDone.\n");
     writeFileSync(path.join(dir, "docs/design.md"), "# design\n\nDone.\n");
     const report = scan();
-    assert.deepEqual(report.blocking.map((entry) => entry.to).sort(), [".claude/CLAUDE.md", "ROADMAP.md"]);
+    assert.deepEqual(report.blocking.map((entry) => entry.to).sort(), [".claude/CLAUDE.md", "ROADMAP.md", "SECURITY.md"]);
   });
 
   it("does not count braces in the owner's own code", () => {
     writeFileSync(path.join(dir, "ROADMAP.md"), "---\nreviewed: 2026-11-30\n---\n\n```json\n{ \"a\": 1 }\n```\n\nSee `{x y}`.\n");
     writeFileSync(path.join(dir, ".claude/CLAUDE.md"), "# CLAUDE.md\n\nDone.\n");
+    writeFileSync(path.join(dir, "SECURITY.md"), "# Security Policy\n\nDone.\n");
     assert.deepEqual(scan().blocking, []);
   });
 
   it("lists a starter that is not gated but still holds a placeholder, without blocking on it", () => {
-    const report = scan();
-    assert.ok(report.unfilled.every((entry) => !GATED.includes(entry.to)), "only ungated files are left");
-    assert.deepEqual(report.blocking, []);
+    // Only the release starters of a library hold one that is not gated, so render a library into a second folder.
+    const other = mkdtempSync(path.join(tmpdir(), "scan-test-lib-"));
+    try {
+      assert.equal(node("m3l-plugins", "--out", other, "--kind", "library").status, 0);
+      for (const file of GATED) writeFileSync(path.join(other, file), file.endsWith("ROADMAP.md") ? "---\nreviewed: 2026-11-30\n---\n\n# Roadmap\n" : "Done.\n");
+      const result = node("m3l-plugins", "--scan", other, "--kind", "library");
+      const report = JSON.parse(result.stdout);
+      assert.ok(report.unfilled.some((entry) => entry.to === "release-please-config.json"), "a library release config still has its placeholders");
+      assert.ok(report.unfilled.every((entry) => !GATED.includes(entry.to)), "and none of them is gated");
+      assert.deepEqual(report.blocking, []);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 
   it("calls a deleted gated document blocking and missing", () => {

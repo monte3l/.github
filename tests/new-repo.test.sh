@@ -116,8 +116,9 @@ run() { # run ARGS... ; env passes through; sets OUT, RC, LOG
   OUT="$(PATH="$T/stubs:$PATH" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_SYSTEM=/dev/null NEW_REPO_ROOT="$PROJECTS" NEW_REPO_POLL_SECONDS=0 NEW_REPO_BASELINE="$T/stubs/baseline" NEW_REPO_DESIGN_SYNC="${DESIGN_SYNC_OVERRIDE-$T/stubs/design-sync}" NEW_REPO_REMOTE_BASE="${REMOTE_BASE_OVERRIDE:-file://$T/remotes}" "${BASH_BIN:-bash}" "$SCRIPT" "$@" 2>&1 </dev/null)"; RC=$?
 }
 reset_remote() { rm -rf "$T/remotes/monte3l/zz-test-repo.git"; git init -q --bare -b main "$T/remotes/monte3l/zz-test-repo.git"; }
-# fill: the owner writes the four gated documents. Only the absence of a placeholder matters to the script.
+# fill: the owner writes the five gated documents. Only the absence of a placeholder matters to the script.
 fill() {
+  printf '# Security Policy\n\nThe policy of a test repository.\n' > "$FOLDER/SECURITY.md"
   printf -- '---\nreviewed: 2026-11-30\n---\n\n# Roadmap\n\n## Now\n\nWriting it.\n\n## Next 12 months\n\nMore.\n\n## Known limits\n\nSome.\n\n## Unverified\n\nNothing yet.\n\n## What this project will not do\n\nMuch.\n' > "$FOLDER/ROADMAP.md"
   printf '# zz-test-repo\n\nA test repository.\n' > "$FOLDER/README.md"
   printf '# zz-test-repo: design\n\n## Context\n\nIt exists.\n' > "$FOLDER/docs/design.md"
@@ -254,6 +255,10 @@ fill
 printf -- '---\nreviewed: 2026-11-30\n---\n\n# Roadmap\n\n## Now\n\n{What is being worked on.}\n' > "$FOLDER/ROADMAP.md"
 run zz-test-repo --kind simple --apply --yes
 check "one unwritten document is enough to refuse (2)" '[[ $RC == 2 ]] && grep -q "  ROADMAP.md:" <<<"$OUT" && ! grep -q "  README.md:" <<<"$OUT" && ! grep -q "^gh repo create" "$LOG"'
+prep --kind simple
+printf '# Security Policy\n\n{what it contains, in two sentences}.\n' > "$FOLDER/SECURITY.md"
+run zz-test-repo --kind simple --apply --yes
+check "SECURITY.md is gated: the first real run showed its prompts become drift that a later PR cannot fix (2)" '[[ $RC == 2 ]] && grep -q "  SECURITY.md: {what it contains" <<<"$OUT" && ! grep -q "^gh repo create" "$LOG"'
 check "a refusal makes no repository, no folder change and no organization write" '! grep -qE "^gh (repo|api -X)" "$LOG" && [[ ! -e "$FOLDER/.git" ]] && ! grep -q "^baseline" "$LOG"'
 prep --kind simple
 git -C "$FOLDER" init -q -b main

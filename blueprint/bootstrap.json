@@ -36,7 +36,8 @@
       "to": "SECURITY.md",
       "substitute": [
         "{repo}"
-      ]
+      ],
+      "gate": true
     },
     {
       "from": "blueprint/files/CODEOWNERS",

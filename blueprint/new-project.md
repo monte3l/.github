@@ -34,7 +34,7 @@ Commands that name a path start from the folder the step says.
 | 1. Decide and check | Any directory | Nothing | You |
 | 2. Register the project | A new worktree of `.github` | `projects.json`, `profile/README.md` | You write and merge, checks run themselves |
 | 3. Prepare the folder | A worktree of `.github` on fresh `origin/main` | The project folder, locally | The script, no confirmation needed |
-| 4. Write the documents | The project folder | README, ROADMAP, `docs/design.md`, `.claude/CLAUDE.md` | You |
+| 4. Write the documents | The project folder | README, ROADMAP, SECURITY, `docs/design.md`, `.claude/CLAUDE.md` | You |
 | 5. Create the repository | The same worktree of `.github` | A repository, App installations, shared secrets, its settings | The script, after one confirmation |
 | 6. Add the sync entry | A second new worktree of `.github` | `sync.json` | You write and merge |
 | 7. Set up your machine | The monorepo root | A workspace entry, a worktree | You |
@@ -163,7 +163,7 @@ empty. For `--docs` it also vendors the design from the pinned m3l-design releas
 
 ## 4. Write the documents
 
-**Run from:** the project folder, `~/workspaces/monte3l/m3l-NAME`. Four documents hold
+**Run from:** the project folder, `~/workspaces/monte3l/m3l-NAME`. Five documents hold
 placeholders in braces, and `--apply` refuses until none is left. Write them in your own
 words: nothing is filled in for you.
 
@@ -171,12 +171,13 @@ words: nothing is filled in for you.
 | --- | --- |
 | `README.md` | What the project is, who it is for, how to start, and how to work on it. [GitHub: About READMEs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes) |
 | `ROADMAP.md` | The five sections. [Tracking work](tracking.md) says what each holds |
+| `SECURITY.md` | The policy: what the project covers, which versions are supported, who maintains it, and what it does and does not guarantee. The advisory link is already filled. The baseline reports any prompt left as drift, and a later pull request could not fix it on a public repository |
 | `docs/design.md` | The brief: context, goals, non-goals, users, approach, open questions. It is the first thing the groundwork bootstrap and a new contributor read |
 | `.claude/CLAUDE.md` | One sentence on what the project is, and what Claude cannot find by reading the code. Keep it short: Anthropic advises under 200 lines ([memory](https://code.claude.com/docs/en/memory), [best practices](https://code.claude.com/docs/en/best-practices)). The `## Commands` section stays a comment until the bootstrap fills it |
 
 Do not delete a file the starters wrote: `--apply` counts it as missing and refuses. Remove one you do not
 want in a pull request after the first push. Optional, and not checked: a first record in `docs/decisions/` (copy `0000-template.md`), and
-the other placeholders the output listed, such as `SECURITY.md`. Code in a Markdown
+any other placeholder the output lists under "fills these in later". Code in a Markdown
 block or between backticks is never a placeholder. The `knowledge/` skeleton and
 `.claude/settings.json` need nothing: they are finished as they are.
 
@@ -209,7 +210,7 @@ In a session with no terminal, add `--yes` after you have confirmed.
 With `--apply`, in this order, the script:
 
 1. Refuses, before anything is created, a folder that does not exist, is already a git repository, lacks a file
-   these options render, or still has a placeholder in one of the four documents.
+   these options render, or still has a placeholder in one of the five documents.
 2. Asks once.
 3. Makes the folder a git repository, runs the lockfile check and the docs gate (`--docs`), makes one signed-off commit
    and creates the repository.
