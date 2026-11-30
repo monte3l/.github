@@ -34,7 +34,7 @@ in `m3l-groundwork`.
 | `../.github/workflows/project-sync.yml`, `../bin/project-sync.mjs` | The hourly run that adds every open issue and pull request to the org Project, mirrors open Ideas discussions and recent stable releases as draft items, and gives an item a Status. It adds and updates only, and publishes counts only. See [Tracking work](tracking.md#milestones-and-the-org-project) |
 | `../.github/workflows/bestpractices-sync.yml`, `../bin/bestpractices-sync.mjs`, `../bin/lib/bestpractices.mjs`, `../bin/bestpractices-sync-pr.sh` | The daily run that keeps each registered project's `.bestpractices.json` and its bestpractices.dev answers in step. It publishes counts only. See [OpenSSF Best Practices sync](#openssf-best-practices-sync) |
 | `docs-site.md`           | The docs site standard, the Cloudflare one-time setup and the runbook. See [Docs site](#docs-site) |
-| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `guard-secret-writes.mjs`, `guard-double-background.mjs`, `guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and `signed-range.mjs` (see [Other guards](#other-guards)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` and `decisions/` (the roadmap and decision-record starters), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `claude-settings.json` (the `.claude/settings.json` that wires the six guards) and `knowledge/` (the wiki skeleton; its `claude-md` is the schema and `gitkeep` the empty folders; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
+| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `guard-secret-writes.mjs`, `guard-double-background.mjs`, `guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and `signed-range.mjs` (see [Other guards](#other-guards)), `vitest-summary.mjs` (a Vitest repository's job-summary reporter, see [Test reports](#test-reports)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` and `decisions/` (the roadmap and decision-record starters), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `claude-settings.json` (the `.claude/settings.json` that wires the six guards) and `knowledge/` (the wiki skeleton; its `claude-md` is the schema and `gitkeep` the empty folders; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
 | `environments.example.json` | An example `npm-publish` environment. Not applied by the script: it needs real reviewer ids            |
 | `claude/managed-settings.json` | The Claude Code policy for the whole Claude Team organization, pasted into the admin console by an Owner. Never applied by the script. See [Claude Code managed settings](#claude-code-managed-settings) |
 | `../bin/new-repo.sh`, `../bin/bootstrap-render.mjs` | Creates a repository that starts out following this blueprint. See [New repository](#new-repository) |
@@ -406,7 +406,7 @@ compares each consumer's copy with the template, read-only, and
 are behind their templates**. The issue and the job summary hold **counts only**
 (`--public`): how many copies are behind and in how many repositories, never which
 one. The repository is public and a name would tell an outsider where to aim. Run
-`node bin/template-sync.mjs` with `gh` access for the full comparison. Eleven
+`node bin/template-sync.mjs` with `gh` access for the full comparison. Twelve
 verbatim starters are compared the same way, see [Starters](#starters).
 
 The log of `template-sync.yml` follows the same rule, and a test drives both scripts
@@ -477,13 +477,14 @@ trigger it.
 
 ### Starters
 
-Eleven verbatim files from `files/` are compared the same way: `CODEOWNERS`,
+Twelve verbatim files from `files/` are compared the same way: `CODEOWNERS`,
 `editorconfig`, `gitattributes`, `gitleaks.toml`, `guard-shared-checkout.mjs`
 (the worktree guard), `require-signoff.sh` (the sign-off guard),
 `guard-secret-writes.mjs`, `guard-double-background.mjs`,
-`guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and
-`signed-range.mjs` (its helper), see
-[Claude Code guards](#claude-code-guards). A repository may keep one at
+`guard-shell-portability.mjs`, `guard-git-push-signed.mjs`,
+`signed-range.mjs` (its helper) and `vitest-summary.mjs` (the Vitest
+job-summary reporter), see [Claude Code guards](#claude-code-guards) and
+[Test reports](#test-reports). A repository may keep one at
 a few paths (`CODEOWNERS` at `.github/`, the root or `docs/`). They are listed
 under `starters` in `sync.json`, and the first path is where a new repository
 gets the file, which `bin/sync-parity.mjs` checks against `bootstrap.json`. A
@@ -1098,6 +1099,68 @@ third one (`Dependabot: lockfile folders`); the first two are conventions.
 | A release audits production dependencies only. The audit of every dependency, development ones included, runs on a schedule and opens an issue labelled `freshness` | A release blocked by an advisory in a development-only dependency stopped a release once, and the advisory was later withdrawn. A scheduled audit still finds the finding without holding a release for it |
 | Each pnpm `overrides` entry (in `pnpm-workspace.yaml` or `package.json`) carries a comment with its reason and the advisory or issue id it works around | An override has no expiry: without the reason nobody can tell when it is safe to drop. Dependabot's documentation says nothing about `overrides`, so this is a convention, not a documented rule |
 | A lockfile folder without an `npm` entry in `dependabot.yml` is listed in `dependabot-exemptions.json` with the reason | Security updates still cover the lockfile, but version updates need an entry |
+
+## Test reports
+
+In CI, Vitest turns on its `github-actions` reporter, and that reporter's job
+summary appends one totals-only block for every Vitest process. A job that runs
+the unit suite and the end-to-end suite, where those tests run `pnpm verify` in
+generated projects, ends up with a stack of identical blocks that say nothing
+about what failed or what is slow. A repository whose tests run on Vitest uses
+the `vitest-summary.mjs` starter instead: one block per run, titled by what it
+is.
+
+Copy `files/vitest-summary.mjs` to `tools/ci/vitest-summary.mjs` and list it in
+`vitest.config.ts`. Setting `reporters` turns the automatic `github-actions`
+reporter off, so it is listed again with its summary off, which keeps the pull
+request annotations:
+
+```ts
+reporters: [
+  "default",
+  ["github-actions", { jobSummary: { enabled: false } }],
+  ["./tools/ci/vitest-summary.mjs", { label: "unit + coverage" }],
+],
+```
+
+The label is the `label` option, else `VITEST_SUMMARY_LABEL`, else taken from
+the config file name (`vitest.e2e.config.ts` is `e2e`), else `tests`. A
+repository with a second config lists the reporter in that config too.
+
+| Part of the block | What it shows | Shown |
+| ----------------- | ------------- | ----- |
+| Status table | The result, files, tests that ran, skipped, todo, flaky, duration, and the four coverage metrics when coverage ran. A coverage metric under its floor is bold with its floor beside it | Always |
+| Failures | One `[!WARNING]` with the count, then each failed test linked to its line, with the message and diff cut to 20 lines. Errors outside a test (an unhandled rejection, a file that failed to load) are listed the same way. At most 20, then a line that says how many are in the job log | When something failed |
+| Slowest tests, slowest files | The five slowest of each | Collapsed |
+| Skipped and todo, flaky | Each one by name, with the retries a flaky test used | Collapsed, when there are any |
+| Below threshold per file | The files under a `perFile` coverage floor, worst first | Collapsed, when there are any |
+| Nested runs | One row per Vitest run started by a test, with a failed run's failures under the table | Collapsed, when there are any |
+
+A run that passes its tests but misses a coverage floor is **Below threshold**,
+not **Passed**, because the step fails.
+
+**Nested runs.** The top-level run sends every process it starts to a scratch
+summary file, through `GITHUB_STEP_SUMMARY` and `VITEST_SUMMARY_NESTED_DIR`, so
+only this reporter writes to the real summary. A nested run that loads the
+reporter leaves a JSON fragment there instead, and the top-level run lists it.
+A nested run that does not load it writes to the scratch file, which is
+discarded. Nothing changes when `GITHUB_STEP_SUMMARY` is unset, so a local run
+and the pre-push hook are untouched.
+
+**Design.** The Markdown follows [m3l-design](#design-system), and its test
+holds that: every status is a bold word beside a text glyph with its own shape
+(`✓ Passed`, `✕ Failed`, `⚠︎ Interrupted`, `ⓘ Skipped`), because the design's
+SVG glyphs do not survive a job summary, and the colour emoji it avoids are not
+used. There is no italic text, at most one alert and never `[!CAUTION]`, and
+every number column is right-aligned. A report over 900 KiB keeps the table and
+drops the details, since GitHub caps a step summary at 1 MiB.
+
+A new repository gets the file at `tools/ci/vitest-summary.mjs`, as with every
+starter, whether or not its tests run on Vitest: a starter cannot require that.
+A repository that does not use Vitest deletes it, or lists it under
+`repos.<name>.skip` in `sync.json`. It is under `starters` in `sync.json`, so the
+template sync refreshes a copy at `tools/ci/` (and a twin that `m3l-groundwork`
+keeps under `templates/core`) like any other starter.
 
 ## Claude Code plugins
 

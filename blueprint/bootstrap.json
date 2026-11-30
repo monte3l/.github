@@ -72,6 +72,10 @@
       "to": "bin/lib/signed-range.mjs"
     },
     {
+      "from": "blueprint/files/vitest-summary.mjs",
+      "to": "tools/ci/vitest-summary.mjs"
+    },
+    {
       "from": "blueprint/files/ROADMAP.md",
       "to": "ROADMAP.md",
       "substitute": [
