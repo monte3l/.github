@@ -1726,3 +1726,14 @@ Secrets, GitHub App installations, code scanning default setup, and
 organization policy (default repository permission, secret visibility,
 allowed actions). Those need an organization owner. See the checklist linked
 above.
+
+### Organization settings, as last checked
+
+An owner set these by hand on 2026-11-30, and the script cannot report them.
+
+| Setting | Value | How to check it again |
+| --- | --- | --- |
+| Default code security configuration for new public repositories | `monte3l-default` (Dependabot security updates on). It was "GitHub recommended", which leaves them `not_set`. An owner also turned private vulnerability reporting on in `monte3l-default` the same day, so a new repository gets it from the default. The baseline's `security: private vulnerability reporting` item still reports it | `gh api orgs/monte3l/code-security/configurations/defaults` |
+| Allowed actions | `ossf/scorecard-action@*`, `gitleaks/gitleaks-action@*`, `changesets/action/*`, `pnpm/action-setup@*`, `pnpm/setup@*`, `zizmorcore/zizmor-action@*`, `fsfe/reuse-action@*`, `googleapis/release-please-action@*`, `editorconfig-checker/action-editorconfig-checker@*`, `aboutcode-org/scancode-action@*`, `google/osv-scanner-action/*`, `anthropics/claude-code-action@*`. GitHub-owned actions are allowed as a whole | `gh api orgs/monte3l/actions/permissions/selected-actions` |
+
+A pattern matches the action's exact path, so a sub-path action needs its own entry (`changesets/action/*`, not `changesets/action@*`). The list covers every third-party `uses:` in the workflows of all the organization's repositories and in the groundwork starter pack, checked on 2026-11-30. `changesets/action@*` and `google/osv-scanner-action@*` matched nothing and were removed. `anthropics/claude-code-action@*` is kept for `workflow-templates/claude.yml`: a repository that copies the template fails at startup unless it is allowed. Before removing a pattern, search the workflows of every repository, not one, and the starters that new repositories copy. A sub-path `@*` pattern and a `/*` pattern are not interchangeable, so recompute the list from the `uses:` lines before pasting it.

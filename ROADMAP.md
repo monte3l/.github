@@ -21,17 +21,17 @@ What this repository intends to do, and not do, over roughly the next year. It l
 - **The script cannot set what needs an organization owner.** That is secrets, GitHub App installations, code scanning default setup, and organization policy (default repository permission, secret visibility, allowed actions). See [Not covered](blueprint/README.md#not-covered).
 - **The weekly checks publish counts only.** This repository is public, so per-repository drift is never in an issue, a summary, a log or an artifact. The detail needs a local run of `bin/org-audit.sh`.
 - **Scorecard's check list can change under a stable name.** A check's behaviour can change without its name or risk level changing, which the upstream watcher cannot see. See [Pinned tools and upstream policies](knowledge/wiki/pin-and-policy-freshness.md).
-- **Eight harness hardening items are deferred by owner decision.** None is breakage. They are listed with the reason each was deferred in `docs/research/harness-refresh.md`, under "Deferred".
+- **Some harness hardening items are deferred by owner decision.** None is breakage. They are listed with the reason each was deferred in `docs/research/harness-refresh.md`, under "Deferred", which is the one place to count them.
 - **A custom copy of a workflow is never refreshed.** The template sync updates only a copy that strictly matches an older template version, so one that was changed on purpose is left alone and is not reported as stale. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md).
 
 ## Unverified
 
 Each wiki page under `knowledge/wiki/` ends with what it could not verify, with the date it was last reviewed, and the harness tracker keeps its own list. The open ones that matter:
 
-- **Whether org custom properties are available on the Free plan.** Tracked in [#119](https://github.com/monte3l/.github/issues/119). See [The weekly org audit](knowledge/wiki/org-audit-decisions.md).
+- **Whether a custom property value can be set on the Free plan, and whether Copilot's suggested values work.** Defining a property works there (a schema request answered 200 on 2026-11-25). Setting a value and the Copilot feature were not tried. See [The weekly org audit](knowledge/wiki/org-audit-decisions.md).
 - **Whether any provider reads `llms.txt`.** None is confirmed. See [LLM wiki, llms.txt and RAG](knowledge/wiki/llm-wiki-and-llms-txt.md).
-- **How the sync config file behaves outside what its source says.** It was read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md).
-- **Whether the `if` pre-filter on git commands matches `env git commit`, and whether NotebookEdit input uses `notebook_path`.** Both are noted as unverified in `docs/research/harness-refresh.md`.
+- **How the dependency-review action's `config-file` behaves when the file is missing or its list is empty.** All seven repositories run it with a non-empty `allow-dependencies-licenses` list in hyphen form, and their runs succeed (checked on 2026-11-30). A missing file, a file with no key and an empty list were read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md).
+- **Whether NotebookEdit input uses `notebook_path`.** The permissions docs name it, and the hooks docs give no payload, so one logged payload would close it. See `docs/research/harness-refresh.md`.
 
 ## What this project will not do
 
