@@ -8,6 +8,7 @@
     "m3l-groundwork",
     "m3l-output-governor",
     "m3l-plugins",
-    "m3l-prompt-optimizer"
+    "m3l-prompt-optimizer",
+    "m3l-themes"
   ]
 }
