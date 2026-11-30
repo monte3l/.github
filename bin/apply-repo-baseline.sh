@@ -545,6 +545,51 @@ else
   ok=$((ok + 1))
 fi
 
+# The Node LTS policy, from blueprint/node.json: `.node-version` pins the Active
+# LTS line, and a lane tests each Maintenance line that has not reached its end
+# of life. A lane says `node-version: lts/-K` (K = 1 for the newest Maintenance
+# line), because the pin rule above refuses a number there. A line past its end
+# of life drops out of the list, so removing a lane is never a drift that
+# demands the lane back. BASELINE_TODAY (YYYY-MM-DD) replaces the clock for tests.
+check_node_policy() {
+  local active pin major today lines line eol k=0 expect missing=""
+  if ! pin="$(file_content .node-version)" || [[ -z "$pin" ]]; then
+    skip "Node pin: active LTS" "no .node-version"
+    skip "Node LTS lanes" "no .node-version"
+    return
+  fi
+  active="$(jq -r .active "$here/node.json")"
+  major="$(tr -d '[:space:]v' <<<"$pin")"
+  major="${major%%.*}"
+  if [[ "$major" == "$active" ]]; then
+    printf 'OK     Node pin: active LTS (%s)\n' "$active"
+    ok=$((ok + 1))
+  else
+    drift=$((drift + 1))
+    printf 'DRIFT  Node pin: active LTS: .node-version is %s, the Active LTS is %s\n' "$major" "$active"
+    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: set .node-version to %s, see Node LTS policy in blueprint/README.md\n' "$repo" "$active"
+  fi
+  today="${BASELINE_TODAY:-$(date -u +%F)}"
+  lines="$(jq -r '.maintenance | sort_by(.line | tonumber) | reverse | .[] | [.line, .eol] | @tsv' "$here/node.json")"
+  while IFS=$'\t' read -r line eol; do
+    [[ "$eol" < "$today" ]] && continue
+    k=$((k + 1))
+    expect="lts/-$k"
+    if ! grep -Eq -- "^[[:space:]-]*node-version:[[:space:]]*[\"']?${expect}[\"']?[[:space:]]*(#.*)?\$" <<<"$workflows_text"; then
+      missing="${missing:+$missing, }$expect (Node $line)"
+    fi
+  done <<<"$lines"
+  if [[ -n "$missing" ]]; then
+    drift=$((drift + 1))
+    printf 'DRIFT  Node LTS lanes: no workflow has a lane for %s\n' "$missing"
+    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: add one separate job per line with node-version: lts/-K, see Node LTS policy in blueprint/README.md\n' "$repo"
+  else
+    printf 'OK     Node LTS lanes (%s Maintenance lines)\n' "$k"
+    ok=$((ok + 1))
+  fi
+}
+check_node_policy
+
 # Scorecard publishes results for public repositories only.
 if [[ "$private" == "true" ]]; then
   skip "Scorecard workflow" "private repository"

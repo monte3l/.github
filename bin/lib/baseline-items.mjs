@@ -28,6 +28,8 @@ export const INLINE_ITEMS = [
   "release: app secrets",
   "release: immutable releases",
   "Node pin",
+  "Node pin: active LTS",
+  "Node LTS lanes",
   "Scorecard alerts",
   "REUSE API",
   "roadmap: sections",
