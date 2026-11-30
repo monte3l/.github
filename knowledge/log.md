@@ -113,3 +113,7 @@ The scaffolding page now lists five gated documents instead of four: the earlier
 ## [2026-11-30] ingest | The dependency-review config file in real runs
 
 A card of what the seven repositories run: a non-empty hyphenated list read through `config-file`, with the latest five runs each green. The page on copied workflows now says the failure cases (a missing file, no key, an empty list) are still unrun.
+
+## [2026-11-30] ingest | The freshness workflow's first scheduled run
+
+A card for the run list: the schedule fired on 2026-11-30 (success, 16:50 UTC). The page on pins and policies now says the schedule has fired once; the 2026-11-23 miss stays unexplained.
