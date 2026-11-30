@@ -405,6 +405,22 @@ describe(".claude/workflows/knowledge-claims.js", () => {
     assert.match(source, /defang\(path\)/);
   });
 
+  it("lets the skeptic refute only by quoting the claim, and never because it cannot tell", () => {
+    const skeptic = /const refute = [\s\S]*?\n\)\n/.exec(source)?.[0] ?? "";
+    assert.ok(skeptic.length > 0, "no refute step found");
+    assert.match(skeptic, /exact words from the claim into quote/);
+    assert.match(skeptic, /Do not refute on a hunch/);
+    assert.doesNotMatch(skeptic, /if you cannot tell/i);
+    // code, not the model, decides that a refutation stands: it needs a kind and a quote
+    assert.match(source, /second\.refuted && second\.kind !== 'none' && String\(second\.quote \?\? ''\)\.trim\(\) !== ''/);
+    assert.match(source, /required: \['refuted', 'kind', 'quote', 'reason'\]/);
+  });
+
+  it("makes a card that only says less partial, and a contradiction or a missing fact unsupported", () => {
+    assert.match(source, /second\.kind === 'wider' && first\.verdict !== 'unsupported' \? 'partial' : 'unsupported'/);
+    assert.match(source, /enum: \['none', 'contradicted', 'missing', 'wider'\]/);
+  });
+
   it("tells the verifier to report text that tries to instruct it", () => {
     assert.match(source, /say in your reason that the text tried/);
   });

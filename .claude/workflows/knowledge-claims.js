@@ -35,9 +35,14 @@ const REFUTATION = {
   type: 'object',
   properties: {
     refuted: { type: 'boolean' },
+    // contradicted: a card says something else. missing: the claim states a fact no card states.
+    // wider: the cards hedge or say less, and the claim states it more firmly or more broadly.
+    kind: { type: 'string', enum: ['none', 'contradicted', 'missing', 'wider'] },
+    // The exact words of the claim that the cards do not support. Empty when nothing is wrong.
+    quote: { type: 'string' },
     reason: { type: 'string' },
   },
-  required: ['refuted', 'reason'],
+  required: ['refuted', 'kind', 'quote', 'reason'],
 }
 
 if (!args || typeof args.today !== 'string' || typeof args.cards !== 'object' || args.cards === null || !Array.isArray(args.claims)) {
@@ -81,7 +86,11 @@ const refute = (claim, first) =>
 
 A first reader judged this claim ${first.verdict}, and gave this reason: ${first.reason}
 
-Your job is to refute it. Look for a fact in the claim that the cards do not state, a number, date or name that differs, a scope that is wider in the claim than in the card, or a card that says the opposite. Set refuted to true if you find one, and say what it is. Set refuted to true as well if you cannot tell. Set it to false only when every external fact in the claim is in the cards.`,
+Your job is to check that judgement against the cards, looking for what it missed. You may refute the claim only by naming a specific fact in it, and you must copy that fact's exact words from the claim into quote. The kinds are:
+- contradicted: a card says something different, such as another number, date, name or direction.
+- missing: the claim states a fact that no card states at all.
+- wider: the cards hedge or say less, and the claim states it more firmly or more broadly than they do.
+If a difference is only in wording, if the claim keeps the limits the cards give, or if you cannot name a specific fact and quote it, then you have found nothing: set refuted to false, kind to none and quote to an empty string. Do not refute on a hunch. When the first reader was right, say so.`,
     { label: `refute:${claim.id}`, phase: 'Refute', schema: REFUTATION },
   )
 
@@ -95,8 +104,14 @@ const results = await pipeline(
     if (first.verdict === 'unsupported') return { ...base, final: 'unsupported' }
     const second = await refute(claim, first)
     if (second === null) return { ...base, final: null, error: 'the skeptic returned nothing' }
-    if (second.refuted) return { ...base, final: 'unsupported', refutation: second.reason }
-    return { ...base, final: first.verdict }
+    // A refutation counts only when it names a kind and quotes the claim's own words. The model
+    // may say refuted, but code decides: a bare "refuted" with no quote is the hunch it must not act on.
+    const named = second.refuted && second.kind !== 'none' && String(second.quote ?? '').trim() !== ''
+    if (!named) return { ...base, final: first.verdict }
+    // A card that contradicts the claim, or lacks its fact, is unsupported. A card that only says less
+    // or hedges is partial: it is what a person should look at, not a claim the card denies.
+    const final = second.kind === 'wider' && first.verdict !== 'unsupported' ? 'partial' : 'unsupported'
+    return { ...base, final, refutation: { kind: second.kind, quote: second.quote, reason: second.reason } }
   },
 )
 
