@@ -218,7 +218,9 @@ export function tally(results) {
   return counts;
 }
 
-const COUNT_KEYS = ["checked_on", "checked", "partial", "unsupported"];
+// not_checked_*: the sentences the check leaves out (see extractClaimsWithStats), recorded beside the verdicts
+// so that a count of zero unsupported cannot be read as "the whole wiki was checked".
+const COUNT_KEYS = ["checked_on", "checked", "partial", "unsupported", "not_checked_uncited", "not_checked_own"];
 
 /**
  * The shape of `knowledge/claims-check.json`: exactly these keys, so a page name
@@ -236,7 +238,7 @@ export function countsProblems(value) {
     return problems;
   }
   if (!isDate(value.checked_on)) problems.push('knowledge/claims-check.json: "checked_on" must be a date, YYYY-MM-DD');
-  for (const key of ["checked", "partial", "unsupported"]) {
+  for (const key of ["checked", "partial", "unsupported", "not_checked_uncited", "not_checked_own"]) {
     if (!Number.isInteger(value[key]) || value[key] < 0) problems.push(`knowledge/claims-check.json: "${key}" must be a whole number of 0 or more`);
   }
   if (problems.length === 0 && value.partial + value.unsupported > value.checked) {
@@ -250,7 +252,7 @@ export function countsProblems(value) {
  * this repository publishes. A repository that never ran the check has no counts
  * file and gets no line for it, so adopting the check is a choice.
  *
- * @param {{ counts: { checked_on: string, checked: number, partial: number, unsupported: number } | null, staleClaims: number, today: string, maxAgeDays: number }} input
+ * @param {{ counts: { checked_on: string, checked: number, partial: number, unsupported: number, not_checked_uncited: number, not_checked_own: number } | null, staleClaims: number, today: string, maxAgeDays: number }} input
  * @returns {string[]} lines starting `CLAIMS`
  */
 export function claimFindings({ counts, staleClaims, today, maxAgeDays }) {
@@ -258,6 +260,9 @@ export function claimFindings({ counts, staleClaims, today, maxAgeDays }) {
   if (counts !== null) {
     if (counts.unsupported > 0) findings.push(`CLAIMS  ${counts.unsupported} of ${counts.checked} claims were not supported by the card they cite (checked ${counts.checked_on})`);
     if (counts.partial > 0) findings.push(`CLAIMS  ${counts.partial} of ${counts.checked} claims say more than the card they cite (checked ${counts.checked_on})`);
+    // Said whenever any sentence was left out, so a clean count is never shown without what it does not cover.
+    const left = counts.not_checked_uncited + counts.not_checked_own;
+    if (left > 0) findings.push(`CLAIMS  ${left} sentences were not checked: ${counts.not_checked_uncited} cite no card, ${counts.not_checked_own} are our own statements`);
     const age = daysBetween(counts.checked_on, today);
     if (age > maxAgeDays) findings.push(`CLAIMS  the claim check last ran on ${counts.checked_on}, ${age} days ago (limit ${maxAgeDays})`);
     else if (age < 0) findings.push(`CLAIMS  the claim check is dated ${counts.checked_on}, which is after today (${today})`);

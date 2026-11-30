@@ -197,7 +197,7 @@ describe("tally", () => {
 });
 
 describe("countsProblems", () => {
-  const good = { checked_on: "2026-11-30", checked: 10, partial: 1, unsupported: 2 };
+  const good = { checked_on: "2026-11-30", checked: 10, partial: 1, unsupported: 2, not_checked_uncited: 5, not_checked_own: 1 };
 
   it("accepts the counts shape", () => assert.deepEqual(countsProblems(good), []));
   it("rejects anything that is not exactly the counts", () => {
@@ -209,27 +209,35 @@ describe("countsProblems", () => {
   it("rejects a bad date, a bad count and more problems than claims", () => {
     assert.match(countsProblems({ ...good, checked_on: "2026-02-30" })[0], /checked_on/);
     assert.match(countsProblems({ ...good, checked: 1.5 })[0], /checked/);
+    assert.match(countsProblems({ ...good, not_checked_uncited: -1 })[0], /not_checked_uncited/);
     assert.match(countsProblems({ ...good, partial: 9, unsupported: 9 })[0], /exceed/);
   });
 });
 
 describe("claimFindings", () => {
-  const counts = { checked_on: "2026-11-30", checked: 30, partial: 2, unsupported: 1 };
+  const counts = { checked_on: "2026-11-30", checked: 30, partial: 2, unsupported: 1, not_checked_uncited: 42, not_checked_own: 3 };
   const input = { counts, staleClaims: 0, today: "2026-12-01", maxAgeDays: 180 };
 
-  it("reports unsupported and partial claims as counts", () => {
+  it("reports unsupported and partial claims as counts, and how many sentences were not checked", () => {
     const lines = claimFindings(input);
-    assert.equal(lines.length, 2);
+    assert.equal(lines.length, 3);
     assert.match(lines[0], /^CLAIMS {2}1 of 30 claims were not supported/);
     assert.match(lines[1], /^CLAIMS {2}2 of 30 claims say more/);
+    assert.equal(lines[2], "CLAIMS  45 sentences were not checked: 42 cite no card, 3 are our own statements");
   });
 
-  it("is quiet when the check is clean and recent", () => {
-    assert.deepEqual(claimFindings({ ...input, counts: { ...counts, partial: 0, unsupported: 0 } }), []);
+  it("never shows a clean count without what it leaves out", () => {
+    const lines = claimFindings({ ...input, counts: { ...counts, partial: 0, unsupported: 0 } });
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /45 sentences were not checked/);
+  });
+
+  it("is quiet when the check is clean and recent and left nothing out", () => {
+    assert.deepEqual(claimFindings({ ...input, counts: { ...counts, partial: 0, unsupported: 0, not_checked_uncited: 0, not_checked_own: 0 } }), []);
   });
 
   it("reports a check that is too old and one dated in the future", () => {
-    const clean = { ...counts, partial: 0, unsupported: 0 };
+    const clean = { ...counts, partial: 0, unsupported: 0, not_checked_uncited: 0, not_checked_own: 0 };
     assert.match(claimFindings({ ...input, counts: clean, today: "2027-06-01" })[0], /last ran on 2026-11-30, 183 days ago/);
     assert.match(claimFindings({ ...input, counts: clean, today: "2026-11-01" })[0], /after today/);
   });
@@ -357,7 +365,7 @@ describe("bin/knowledge-claims.mjs", () => {
       assert.equal(recorded.status, 0, recorded.stderr);
       const text = readFileSync(path.join(root, "knowledge/claims-check.json"), "utf8");
       // dated by the run, not by the day it was recorded
-      assert.deepEqual(JSON.parse(text), { checked_on: "2026-11-29", checked: 2, partial: 0, unsupported: 1 });
+      assert.deepEqual(JSON.parse(text), { checked_on: "2026-11-29", checked: 2, partial: 0, unsupported: 1, not_checked_uncited: 0, not_checked_own: 0 });
       assert.doesNotMatch(text, /demo|reason|evidence/);
       // and the weekly report then says so, in counts
       const report = run(root, "knowledge-report.mjs", ["--today", "2026-12-01"]);

@@ -113,7 +113,8 @@ try {
     const counts = tally(input.claims.map((claim) => byId.get(claim.id)));
     // The date the run reported, not the day it is recorded: the check is only as fresh as its run.
     const checkedOn = isDate(parsed?.today) ? parsed.today : today;
-    const file = { checked_on: checkedOn, checked: counts.checked, partial: counts.partial, unsupported: counts.unsupported };
+    // Counted from the wiki as it is now, which the hash check above has just shown to be the wiki that was judged.
+    const file = { checked_on: checkedOn, checked: counts.checked, partial: counts.partial, unsupported: counts.unsupported, not_checked_uncited: uncited, not_checked_own: own };
     await writeFile(path.join(root, "knowledge/claims-check.json"), `${JSON.stringify(file, null, 2)}\n`);
     console.log(`checked ${counts.checked}: ${counts.supported} supported, ${counts.partial} partial, ${counts.unsupported} unsupported`);
   }
