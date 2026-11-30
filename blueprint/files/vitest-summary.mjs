@@ -79,7 +79,9 @@ export function status(key) {
 
 // -- Collecting ---------------------------------------------------------------
 
-const ANSI = /\u001b\[[0-9;]*m/g;
+// Built from the escape's code, not written as `\u001b` in a regex literal,
+// which ESLint's no-control-regex rejects in a repository that enables it.
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 /** @param {string} text */
 function clean(text) {
@@ -107,7 +109,9 @@ function errorText(errors) {
   if (lines.length > MAX_ERROR_LINES) {
     const rest = lines.length - MAX_ERROR_LINES;
     return {
-      text: [...lines.slice(0, MAX_ERROR_LINES), `... ${rest} more lines`].join("\n"),
+      text: [...lines.slice(0, MAX_ERROR_LINES), `... ${rest} more lines`].join(
+        "\n",
+      ),
       isDiff,
     };
   }
@@ -116,7 +120,8 @@ function errorText(errors) {
 
 /** @param {any} summary an istanbul `CoverageSummary`, or its JSON */
 function percentages(summary) {
-  const json = typeof summary?.toJSON === "function" ? summary.toJSON() : summary;
+  const json =
+    typeof summary?.toJSON === "function" ? summary.toJSON() : summary;
   return Object.fromEntries(METRICS.map((m) => [m, Number(json?.[m]?.pct)]));
 }
 
@@ -142,13 +147,21 @@ export function collectCoverage(map, thresholds, relative) {
     if (perFile) {
       for (const file of map.files()) {
         const pcts = percentages(map.fileCoverageFor(file).toSummary());
-        const miss = METRICS.filter((m) => floors[m] !== undefined && pcts[m] < floors[m]);
+        const miss = METRICS.filter(
+          (m) => floors[m] !== undefined && pcts[m] < floors[m],
+        );
         if (miss.length > 0) below.push({ file: relative(file), pcts, miss });
       }
-      const gap = (row) => Math.min(...row.miss.map((m) => row.pcts[m] - floors[m]));
+      const gap = (row) =>
+        Math.min(...row.miss.map((m) => row.pcts[m] - floors[m]));
       below.sort((a, b) => gap(a) - gap(b));
     }
-    return { totals: percentages(map.getCoverageSummary()), floors, perFile, below };
+    return {
+      totals: percentages(map.getCoverageSummary()),
+      floors,
+      perFile,
+      below,
+    };
   } catch {
     return null;
   }
@@ -260,7 +273,10 @@ function details(title, body) {
 
 /** The longest fence that cannot be closed by the text inside it. */
 function fence(text, lang) {
-  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
+  const longest = Math.max(
+    2,
+    ...[...text.matchAll(/`+/g)].map((m) => m[0].length),
+  );
   const ticks = "`".repeat(longest + 1);
   return `${ticks}${lang}\n${text}\n${ticks}`;
 }
@@ -273,8 +289,16 @@ function reference(file, abs, line, env) {
   const text = line ? `${file}:${line}` : file;
   const workspace = env.GITHUB_WORKSPACE;
   const inside =
-    workspace && abs && path.isAbsolute(abs) && !path.relative(workspace, abs).startsWith("..");
-  if (!inside || !env.GITHUB_SERVER_URL || !env.GITHUB_REPOSITORY || !env.GITHUB_SHA) {
+    workspace &&
+    abs &&
+    path.isAbsolute(abs) &&
+    !path.relative(workspace, abs).startsWith("..");
+  if (
+    !inside ||
+    !env.GITHUB_SERVER_URL ||
+    !env.GITHUB_REPOSITORY ||
+    !env.GITHUB_SHA
+  ) {
     return code(text);
   }
   const repoPath = path
@@ -298,7 +322,11 @@ function statusKey(run) {
   const missed =
     coverage &&
     (coverage.below.length > 0 ||
-      METRICS.some((m) => coverage.floors[m] !== undefined && coverage.totals[m] < coverage.floors[m]));
+      METRICS.some(
+        (m) =>
+          coverage.floors[m] !== undefined &&
+          coverage.totals[m] < coverage.floors[m],
+      ));
   return missed ? "below" : "passed";
 }
 
@@ -314,7 +342,15 @@ function coverageCells(coverage) {
 }
 
 function statusTable(data) {
-  const headers = ["Result", "Files", "Tests", "Skipped", "Todo", "Flaky", "Duration"];
+  const headers = [
+    "Result",
+    "Files",
+    "Tests",
+    "Skipped",
+    "Todo",
+    "Flaky",
+    "Duration",
+  ];
   const align = ["l", "r", "r", "r", "r", "r", "r"];
   const cells = [
     status(statusKey(data)),
@@ -349,10 +385,15 @@ function failureBlocks(data, env, limit, prefix = "") {
   for (const error of data.errors) {
     if (shown >= limit) break;
     shown += 1;
-    const title = error.abs ? reference(error.title, error.abs, undefined, env) : code(error.title);
-    blocks.push(`#### ${prefix}Error in ${title}\n\n${fence(error.text, "text")}`);
+    const title = error.abs
+      ? reference(error.title, error.abs, undefined, env)
+      : code(error.title);
+    blocks.push(
+      `#### ${prefix}Error in ${title}\n\n${fence(error.text, "text")}`,
+    );
   }
-  if (total > shown) blocks.push(`${total - shown} more failures are in the job log.`);
+  if (total > shown)
+    blocks.push(`${total - shown} more failures are in the job log.`);
   return blocks;
 }
 
@@ -368,25 +409,30 @@ function failureSection(data, env) {
     const noun = data.errors.length === 1 ? "error" : "errors";
     sentences.push(`${data.errors.length} ${noun} outside a test.`);
   }
-  return [`> [!WARNING]\n> ${sentences.join(" ")}`, ...failureBlocks(data, env, MAX_FAILURES)].join(
-    "\n\n",
-  );
+  return [
+    `> [!WARNING]\n> ${sentences.join(" ")}`,
+    ...failureBlocks(data, env, MAX_FAILURES),
+  ].join("\n\n");
 }
 
 function detailSections(data, env) {
   const sections = [];
   const timeRows = (rows) =>
-    rows.slice(0, TOP_N).map((r) => [
-      reference(r.file, r.abs, r.line, env),
-      ...(r.name === undefined ? [] : [code(r.name)]),
-      seconds(r.ms),
-    ]);
+    rows
+      .slice(0, TOP_N)
+      .map((r) => [
+        reference(r.file, r.abs, r.line, env),
+        ...(r.name === undefined ? [] : [code(r.name)]),
+        seconds(r.ms),
+      ]);
   if (data.slowTests.length > 0) {
-    const rows = data.slowTests.slice(0, TOP_N).map((t) => [
-      code(t.name),
-      reference(t.file, t.abs, t.line, env),
-      seconds(t.ms),
-    ]);
+    const rows = data.slowTests
+      .slice(0, TOP_N)
+      .map((t) => [
+        code(t.name),
+        reference(t.file, t.abs, t.line, env),
+        seconds(t.ms),
+      ]);
     sections.push(
       details(
         `Slowest ${rows.length} ${rows.length === 1 ? "test" : "tests"}`,
@@ -421,11 +467,15 @@ function detailSections(data, env) {
     );
   }
   if (data.flakyTests.length > 0) {
-    const rows = data.flakyTests.slice(0, MAX_ROWS).map((t) => [
-      code(t.name),
-      reference(t.file, t.abs, t.line, env),
-      t.allowed === undefined ? `${t.retries}` : `${t.retries} of ${t.allowed}`,
-    ]);
+    const rows = data.flakyTests
+      .slice(0, MAX_ROWS)
+      .map((t) => [
+        code(t.name),
+        reference(t.file, t.abs, t.line, env),
+        t.allowed === undefined
+          ? `${t.retries}`
+          : `${t.retries} of ${t.allowed}`,
+      ]);
     sections.push(
       details(
         `${status("flaky")} (${data.flakyTests.length})`,
@@ -436,14 +486,16 @@ function detailSections(data, env) {
   }
   if (data.coverage?.below.length > 0) {
     const { below, floors } = data.coverage;
-    const rows = below.slice(0, MAX_FAILURES).map((row) => [
-      code(row.file),
-      ...METRICS.map((m) =>
-        row.miss.includes(m)
-          ? `${STATUS.below.glyph} **${percent(row.pcts[m])}**`
-          : percent(row.pcts[m]),
-      ),
-    ]);
+    const rows = below
+      .slice(0, MAX_FAILURES)
+      .map((row) => [
+        code(row.file),
+        ...METRICS.map((m) =>
+          row.miss.includes(m)
+            ? `${STATUS.below.glyph} **${percent(row.pcts[m])}**`
+            : percent(row.pcts[m]),
+        ),
+      ]);
     const floorNote = METRICS.filter((m) => floors[m] !== undefined)
       .map((m) => `${m} ${percent(floors[m])}`)
       .join(", ");
@@ -452,13 +504,11 @@ function detailSections(data, env) {
       details(
         `${status("below")} per file (${below.length})`,
         `These files are under the per-file floor (${floorNote}).\n\n` +
-          table(["File", "Lines", "Statements", "Functions", "Branches"], rows, [
-            "l",
-            "r",
-            "r",
-            "r",
-            "r",
-          ]) +
+          table(
+            ["File", "Lines", "Statements", "Functions", "Branches"],
+            rows,
+            ["l", "r", "r", "r", "r"],
+          ) +
           (more > 0 ? `\n\n${more} more are not listed.` : ""),
       ),
     );
@@ -476,9 +526,15 @@ function detailSections(data, env) {
     sections.push(
       details(
         `Nested runs (${data.nested.length})`,
-        [table(["Result", "Project", "Tests", "Duration"], rows, ["l", "l", "r", "r"]), ...failed].join(
-          "\n\n",
-        ),
+        [
+          table(["Result", "Project", "Tests", "Duration"], rows, [
+            "l",
+            "l",
+            "r",
+            "r",
+          ]),
+          ...failed,
+        ].join("\n\n"),
       ),
     );
   }
@@ -507,7 +563,8 @@ function labelFor(options, ctx) {
   if (options.label) return String(options.label);
   if (process.env[LABEL_ENV]) return process.env[LABEL_ENV];
   const configFile = ctx?.config?.configFile;
-  const match = configFile && path.basename(configFile).match(/^vitest\.(.+)\.config\./);
+  const match =
+    configFile && path.basename(configFile).match(/^vitest\.(.+)\.config\./);
   return match ? match[1] : "tests";
 }
 
@@ -572,13 +629,18 @@ export default class VitestSummaryReporter {
         ),
       });
       if (role.kind === "nested") {
-        writeFileSync(path.join(role.dir, `${process.pid}-${randomUUID()}.json`), JSON.stringify(data));
+        writeFileSync(
+          path.join(role.dir, `${process.pid}-${randomUUID()}.json`),
+          JSON.stringify(data),
+        );
       } else {
         data.nested = readNested(role.dir);
         appendFileSync(role.target, `${render(data, process.env)}\n`);
       }
     } catch (error) {
-      process.stderr.write(`vitest-summary: could not write the report: ${error?.message}\n`);
+      process.stderr.write(
+        `vitest-summary: could not write the report: ${error?.message}\n`,
+      );
     } finally {
       this.release();
     }
