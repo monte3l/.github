@@ -37,15 +37,20 @@ profile table first (the description, topics and site come from there), then:
 
 ```sh
 bin/new-repo.sh m3l-example --kind simple            # read-only: shows every file and step
-bin/new-repo.sh m3l-example --kind simple --apply    # creates it, after one confirmation
+bin/new-repo.sh m3l-example --kind simple --prepare  # creates the project folder, locally only
+# write the README, ROADMAP, docs/design.md and .claude/CLAUDE.md in the folder
+bin/new-repo.sh m3l-example --kind simple --apply    # creates the repository, after one confirmation
 ```
 
-It writes the starter files and the workflow templates, creates the repository,
-applies the settings GitHub never inherits, shares the organization secrets and
-adds the repository to the organization's Apps. `--kind` adds the release
-configuration, `--docs` a docs site, `--private` makes it private and
-`--scaffold` starts from the groundwork CLI. It needs `gh` as an organization
-owner. What is left for a person is printed at the end. See
+`--prepare` writes the starter files and the workflow templates into a folder
+on your machine. You write the documents the starters leave open, and `--apply`
+refuses until they are written. It then makes the folder a repository, creates
+it on GitHub, applies the settings GitHub never inherits, shares the
+organization secrets and adds the repository to the organization's Apps.
+`--kind` adds the release configuration, `--docs` a docs site and `--private`
+makes it private. It needs `gh` as an organization owner. What is left for a
+person is printed at the end. This is the scaffolding phase: the groundwork
+bootstrap comes after it. See
 [New repository](blueprint/README.md#new-repository).
 
 For the whole organization at once, run `/org-drift` in Claude Code from this

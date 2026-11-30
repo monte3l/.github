@@ -76,7 +76,12 @@ assert.deepEqual(await run(({ root }) => { writeFileSync(path.join(root, "bluepr
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "L2", replace: { "no such text": "x" } })), "which LICENSE does not contain");
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "L2", replace: { "MIT": 5 } })), "must map non-empty texts to strings");
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "L2", replace: [] })), "must map non-empty texts to strings");
-has(await run(({ data }) => { data.templates[0].unlessScaffold = "yes"; }), "must be true or false");
+has(await run(({ data }) => { data.templates[0].unlessScaffold = true; }), "\"unlessScaffold\", which is not a key");
+// a gated document: Markdown only (the scan reads brace placeholders outside code), and true or left out
+assert.deepEqual(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "NOTES.md", gate: true })), [], "gate: true on a Markdown file is fine");
+has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "NOTES.md", gate: "yes" })), "\"gate\" must be true, or left out");
+has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "NOTES.md", gate: false })), "\"gate\" must be true, or left out");
+has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "notes.json", gate: true })), "is gated, which only works on a Markdown file");
 has(await run(({ data }) => data.options.push("public")), "is not an option");
 has(await run(({ data }) => { data.orgSecrets = "x"; }), "\"orgSecrets\" must be an array");
 has(await run(({ data }) => data.orgSecrets.push("lower")), "is not a secret name or {name, requires}");

@@ -18,7 +18,27 @@ const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** The placeholders that may still be in a written file, one pattern per kind. */
 const LEFTOVER = [/REPLACE-WITH-[A-Z0-9-]+/g, /\bPROJECT\b/g, /\bREPOSITORY\b/g];
-const BRACE_LEFTOVER = /\{[^{}\n]{2,}\}/g;
+// A starter's placeholder is a brace pair, and a long one runs over several lines.
+const BRACE_LEFTOVER = /\{[^{}]{2,}\}/g;
+
+/**
+ * What of a starter is still to be written: the placeholder words and, in a Markdown file, the
+ * brace pairs outside code. Code is the owner's own text, and `{ "a": 1 }` in it is not a placeholder.
+ *
+ * @param {string} text the file as it is now
+ * @param {string} to its path in the repository, which says whether it is Markdown
+ * @returns {string[]} up to four distinct leftovers, each cut to one line
+ */
+export function leftovers(text, to) {
+  const markdown = to.endsWith(".md");
+  const body = markdown ? text.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "").replace(/`[^`\n]*`/g, "") : text;
+  const patterns = markdown ? [...LEFTOVER, BRACE_LEFTOVER] : LEFTOVER;
+  const found = [...new Set(patterns.flatMap((pattern) => body.match(pattern) ?? []))];
+  return found.slice(0, 4).map((item) => {
+    const line = item.replace(/\s+/g, " ");
+    return line.length > 60 ? `${line.slice(0, 57)}...` : line;
+  });
+}
 
 /** @param {string} text @param {string} word @param {string} value */
 const replaceAll = (text, word, value) => text.split(word).join(value);
@@ -31,14 +51,16 @@ const replaceAll = (text, word, value) => text.split(word).join(value);
  *   private?: boolean,
  *   docs?: boolean,
  *   today?: string,
- *   scaffold?: boolean,
  *   bootstrap: any, projects: any[], designSystem: { version: string }, sync: { templates: Record<string,string> },
  *   read: (path: string) => string,
  * }} input
  * @returns {{
- *   files: Array<{ to: string, from: string | null, text: string }>,
+ *   files: Array<{ to: string, from: string | null, text: string, gate?: true }>,
  *   left: string[],
  *   unfilled: Array<{ to: string, found: string[] }>,
+ *   gated: string[],
+ *   blocking: Array<{ to: string, found: string[] }>,
+ *   problems: Array<{ to: string, found: string[] }>,
  *   todo: string[],
  *   orgSecrets: string[],
  *   project: { site: string, description: string, topics: string[] },
@@ -46,13 +68,12 @@ const replaceAll = (text, word, value) => text.split(word).join(value);
  * }}
  * @throws {Error} on a bad name, an unknown kind, or a project that is not in projects.json
  */
-export function renderBootstrap({ name, kind, claude = false, private: isPrivate = false, docs = false, today = new Date().toISOString().slice(0, 10), scaffold = false, bootstrap, projects, designSystem, sync, read }) {
+export function renderBootstrap({ name, kind, claude = false, private: isPrivate = false, docs = false, today = new Date().toISOString().slice(0, 10), bootstrap, projects, designSystem, sync, read }) {
   if (!NAME_RE.test(name)) throw new Error(`"${name}" is not a repository name`);
   const project = projects.find((entry) => entry.repo === name);
   if (!project) throw new Error(`${name} is not in blueprint/projects.json: add it, and its row in profile/README.md, first`);
   if (kind !== undefined && !bootstrap.kinds.includes(kind)) throw new Error(`"${kind}" is not a kind (use ${bootstrap.kinds.join(", ")})`);
 
-  if (docs && scaffold) throw new Error("--docs and --scaffold cannot be combined yet: the scaffold has its own docs setup");
   const active = new Set([...(kind === undefined ? [] : ["kind"]), ...(isPrivate ? [] : ["public"]), ...(claude ? ["claude"] : []), ...(docs ? ["docs"] : [])]);
   // `requires` is a condition, or `!condition` for the opposite.
   const wanted = (entry) => entry.requires === undefined || (entry.requires.startsWith("!") ? !active.has(entry.requires.slice(1)) : active.has(entry.requires));
@@ -68,15 +89,11 @@ export function renderBootstrap({ name, kind, claude = false, private: isPrivate
     let text = read(from);
     for (const [literal, value] of Object.entries(starter.replace ?? {})) text = replaceAll(text, literal, expand(value));
     for (const word of starter.substitute ?? []) text = replaceAll(text, word, name);
-    files.push({ to: starter.to, from, text, starter: true });
+    files.push({ to: starter.to, from, text, starter: true, ...(starter.gate ? { gate: true } : {}) });
     if (starter.todo) todo.push(`${starter.to}: ${starter.todo}`);
   }
 
   for (const template of bootstrap.templates.filter(wanted)) {
-    if (template.unlessScaffold && scaffold) {
-      left.push(`.github/workflows/${template.name}.yml: the scaffold's own ci.yml already defines this check`);
-      continue;
-    }
     const text = render(read(`workflow-templates/${template.name}.yml`), { site: project.site, flags: [], defaultBranch: "main" });
     files.push({ to: `.github/workflows/${template.name}.yml`, from: `workflow-templates/${template.name}.yml`, text: text.endsWith("\n") ? text : `${text}\n` });
     if (template.todo) todo.push(`.github/workflows/${template.name}.yml: ${template.todo}`);
@@ -124,11 +141,16 @@ export function renderBootstrap({ name, kind, claude = false, private: isPrivate
   }
 
   const unfilled = [];
+  // What is wrong with the render itself, not a placeholder a person fills in: it is known without the folder.
+  const problems = [];
   for (const file of files.filter((entry) => entry.starter)) {
-    const patterns = file.to.endsWith(".md") ? [...LEFTOVER, BRACE_LEFTOVER] : LEFTOVER;
-    const found = [...new Set(patterns.flatMap((pattern) => file.text.match(pattern) ?? []))];
-    if (found.length > 0) unfilled.push({ to: file.to, found: found.slice(0, 4) });
+    const found = leftovers(file.text, file.to);
+    if (found.length > 0) unfilled.push({ to: file.to, found });
   }
+  // The documents a person must have written before the repository is created: they ride the first
+  // push, the only one that skips the ruleset, so a later pull request cannot fix them.
+  const gated = files.filter((entry) => entry.gate).map((entry) => entry.to);
+  const blocking = unfilled.filter((entry) => gated.includes(entry.to));
   // release-please reads the version of each package from the manifest, by the package's path in
   // the config: a key that does not match is a release that never finds its version.
   const config = files.find((file) => file.to === "release-please-config.json");
@@ -138,10 +160,10 @@ export function renderBootstrap({ name, kind, claude = false, private: isPrivate
       const wantedKeys = Object.keys(JSON.parse(config.text).packages ?? {}).sort();
       const haveKeys = Object.keys(JSON.parse(manifest.text)).sort();
       if (wantedKeys.join("\n") !== haveKeys.join("\n")) {
-        unfilled.push({ to: manifest.to, found: [`its keys (${haveKeys.join(", ")}) must be the package paths in release-please-config.json (${wantedKeys.join(", ")})`] });
+        problems.push({ to: manifest.to, found: [`its keys (${haveKeys.join(", ")}) must be the package paths in release-please-config.json (${wantedKeys.join(", ")})`] });
       }
     } catch {
-      unfilled.push({ to: manifest.to, found: ["release-please-config.json or the manifest is not valid JSON"] });
+      problems.push({ to: manifest.to, found: ["release-please-config.json or the manifest is not valid JSON"] });
     }
   }
   for (const file of files) delete file.starter;
@@ -154,6 +176,9 @@ export function renderBootstrap({ name, kind, claude = false, private: isPrivate
     files,
     left,
     unfilled,
+    gated,
+    blocking,
+    problems,
     todo,
     orgSecrets,
     project: { site: project.site, description: project.description, topics: project.topics },
