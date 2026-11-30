@@ -14,6 +14,11 @@
  *   INVALID  a wiki page whose frontmatter cannot be read (`--check` says why)
  *   ORPHAN   a source card that no wiki page cites
  *   DEAD     a wiki page that cites a card that does not exist
+ *   CLAIMS   the claim check (`/knowledge claims`): claims a card does not support,
+ *            claims that say more than their card, a check that has not run for
+ *            the age limit, and claims that cite a card a later card replaces.
+ *            Counts only, read from `knowledge/claims-check.json`; without that
+ *            file the check was never run and only the last one can appear
  *
  * It reads only the repository and never changes anything. A finding is not a
  * build failure, so a stale page cannot block a merge: `freshness.yml` turns the
@@ -41,6 +46,7 @@ try {
   // Loaded here, not at the top: a module that fails to load must exit 3 (it could not
   // check), never 1, which the workflow reads as "findings".
   const { isDate, parseFrontmatter, reviewFindings } = await import("./lib/knowledge.mjs");
+  const { cardIdentity, claimFindings, countStaleClaims, countsProblems, extractClaims, supersededCards } = await import("./lib/knowledge-claims.mjs");
   let maxAgeDays = 180;
   let today = new Date().toISOString().slice(0, 10);
   for (let i = 0; i < args.length; i += 2) {
@@ -51,9 +57,12 @@ try {
   }
   const cards = (await markdownIn(path.join(root, "knowledge/raw"))).map((name) => `raw/${name}`);
   const pages = [];
+  const claims = [];
   for (const name of await markdownIn(path.join(root, "knowledge/wiki"))) {
     const rel = `knowledge/wiki/${name}`;
-    const parsed = parseFrontmatter(await readFile(path.join(root, rel), "utf8"));
+    const text = await readFile(path.join(root, rel), "utf8");
+    claims.push(...extractClaims(rel, text));
+    const parsed = parseFrontmatter(text);
     // A page whose date cannot be read is INVALID, not stale on an invented date. Its sources are
     // still collected when they parse, so the cards it cites are not reported as orphans.
     const data = parsed !== null && !("error" in parsed) ? parsed.data : {};
@@ -64,6 +73,30 @@ try {
     });
   }
   const findings = reviewFindings({ pages, cards, today, maxAgeDays });
+
+  // The claim check. The counts file is opt-in, so a missing one is not a finding; a
+  // file that is not counts only is, and nothing is read from it then.
+  const identities = [];
+  for (const card of cards) {
+    const identity = cardIdentity(await readFile(path.join(root, "knowledge", card), "utf8"));
+    if (identity !== null) identities.push({ rel: card, ...identity });
+  }
+  const countsFile = path.join(root, "knowledge/claims-check.json");
+  let counts = null;
+  if (existsSync(countsFile)) {
+    let value = null;
+    try {
+      value = JSON.parse(await readFile(countsFile, "utf8"));
+    } catch {
+      findings.push("INVALID knowledge/claims-check.json: it is not valid JSON");
+    }
+    const problems = value === null ? [] : countsProblems(value);
+    if (value !== null && problems.length === 0) counts = value;
+    for (const problem of problems) findings.push(`INVALID ${problem}`);
+  }
+  const staleClaims = countStaleClaims(claims, supersededCards(identities));
+  findings.push(...claimFindings({ counts, staleClaims, today, maxAgeDays }));
+
   for (const line of findings) console.log(line);
   console.log(`\n${findings.length} to review (${pages.length} pages, ${cards.length} cards, limit ${maxAgeDays} days)`);
   process.exitCode = findings.length === 0 ? 0 : 1;

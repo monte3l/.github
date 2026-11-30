@@ -11,6 +11,7 @@ This directory is an LLM-maintained wiki in the shape of Karpathy's pattern. You
 | Index | `knowledge/README.md` | You | Lists every wiki page. Update it on every ingest |
 | Log | `knowledge/log.md` | You | Append-only. Never edit or reorder an entry |
 | Schema | this file | You and a person, together | Change it when a rule here keeps being wrong |
+| Claim check | `knowledge/claims-check.json` | `bin/knowledge-claims.mjs --record`, never by hand | Counts only: `checked_on`, `checked`, `partial`, `unsupported`. No page, card or claim goes in it, because the weekly report that reads it is public |
 
 ## Shapes
 
@@ -45,6 +46,8 @@ A **log entry** is `## [YYYY-MM-DD] kind | title`, with kind one of `ingest`, `q
 - **Query.** Answer from the wiki and cite the pages. If the answer is new knowledge, offer to file it as a page. If the wiki does not know, say so instead of filling the gap from memory.
 - **Lint.** Look for contradictions between pages, a claim without a card, a page whose card has been superseded, an orphan card, a page missing from the index, and a `reviewed` date older than 180 days. Report; fix only what the person asks you to.
 
+- **Claims.** `/knowledge claims` checks, independently of whoever wrote a page, that each claim is in the card it cites. `bin/knowledge-claims.mjs` (plain code) cuts every page into claims, one per paragraph, list item or table row that links a card, and hands the claims and their cards to the committed workflow `.claude/workflows/knowledge-claims.js`. A cheap verifier per claim reads only its cited cards and says `supported`, `partial` or `unsupported`, and a skeptic then tries to refute each one it called supported or partial, and a refuted one counts as unsupported. The workflow edits nothing. You turn the verdicts into a branch and a pull request, and a person decides every change. A claim a card does not support is fixed by changing the page to what the card says, or by ingesting a source that does. A fact that has changed is a new card plus a sentence on the page saying it replaced the old reading, never an overwrite of the old card. The result is recorded as counts only in `knowledge/claims-check.json`. What it cannot do: a claim is a whole paragraph, so a verifier judges the external facts in it together, and it ignores statements about this repository, which no card holds.
+
 Setting `reviewed` means you re-read the sources, or checked that they have not changed. Never bump it to clear the weekly report, and never set it to a date that has not happened: the report lists a future date.
 
 ## Rules
@@ -61,4 +64,5 @@ Setting `reviewed` means you re-read the sources, or checked that they have not 
 | Command | What it checks |
 | --- | --- |
 | `node design/source/docs-kit/build.mjs --check` | The site builds, links resolve, and `bin/knowledge-parity.mjs` passes: frontmatter, sources that exist, a page in the index and in `docs.config.mjs`, log order |
-| `node bin/knowledge-report.mjs` | What needs a person: a stale page, an orphan card, a dead citation. Read-only, never fails a build |
+| `node bin/knowledge-report.mjs` | What needs a person: a stale page, an orphan card, a dead citation, and from the claim check the claims a card does not support, a check that has not run for 180 days, and claims that cite a card a later card replaces. Read-only, never fails a build |
+| `node bin/knowledge-claims.mjs` | Prints the claims and their cards as the input of the claim-check workflow. With `--record RESULTS.json` it writes `knowledge/claims-check.json`, counts only. Read-only without `--record` |

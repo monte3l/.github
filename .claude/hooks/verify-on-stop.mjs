@@ -45,7 +45,7 @@ const COUPLED = [
 /** Changed-path pattern → test files under tests/. */
 const TESTS = [
   [/^blueprint\/(bootstrap\.json|files\/)|^bin\/lib\/bootstrap\.mjs$|^bin\/bootstrap-parity\.mjs$/, ["bootstrap-parity", "bootstrap-render"]],
-  [/^knowledge\/|^bin\/knowledge-|^bin\/lib\/knowledge\.mjs$/, ["knowledge-parity", "knowledge-report"]],
+  [/^knowledge\/|^bin\/knowledge-|^bin\/lib\/knowledge(-claims)?\.mjs$|^\.claude\/workflows\/knowledge-claims\.js$/, ["knowledge-parity", "knowledge-report", "knowledge-claims"]],
   [/^blueprint\/sync\.json$|^bin\/(lib\/)?template-sync|^bin\/sync-parity\.mjs$|^workflow-templates\//, ["template-sync", "sync-parity"]],
   // What the public repository publishes from these must stay counts only.
   [/^\.github\/workflows\/(freshness|template-sync)\.yml$|^bin\/template-sync(-pr\.sh|\.mjs)$/, ["freshness-public", "sync-log-public"]],

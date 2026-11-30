@@ -52,7 +52,7 @@ export function parseFrontmatter(text) {
 }
 
 /** @param {string} text @returns {string} the text with every fenced code block blanked, line for line */
-function withoutFences(text) {
+export function withoutFences(text) {
   let inFence = false;
   return text
     .split("\n")

@@ -67,5 +67,16 @@ await expectProblem("the index accepts ./wiki/, a fragment and a title", { "know
 await expectProblem("the index accepts a link title", { "knowledge/README.md": '# Index\n\n- [a](wiki/a.md "A page")\n' }, null);
 await expectProblem("a link inside a code span is not a link", { "knowledge/README.md": "# Index\n\nSee `[a](wiki/a.md)`.\n" }, "does not link wiki/a.md");
 await expectProblem("a link inside fenced code is not a link", { "knowledge/README.md": "# Index\n\n```\n[a](wiki/a.md)\n```\n" }, "does not link wiki/a.md");
+
+// --- the claim check's counts file: optional, and counts only
+const COUNTS = '{"checked_on":"2026-11-30","checked":32,"partial":1,"unsupported":0}\n';
+await expectProblem("no counts file is fine", {}, null);
+await expectProblem("a valid counts file is fine", { "knowledge/claims-check.json": COUNTS }, null);
+await expectProblem("a counts file that is not JSON", { "knowledge/claims-check.json": "{nope" }, "not valid JSON");
+await expectProblem("a counts file with a page name in it", { "knowledge/claims-check.json": '{"checked_on":"2026-11-30","checked":1,"partial":0,"unsupported":1,"pages":["knowledge/wiki/a.md"]}' }, "counts only");
+await expectProblem("a counts file missing a key", { "knowledge/claims-check.json": '{"checked_on":"2026-11-30","checked":1}' }, "counts only");
+await expectProblem("a counts file with a negative count", { "knowledge/claims-check.json": COUNTS.replace('"partial":1', '"partial":-1') }, '"partial" must be a whole number');
+await expectProblem("a counts file with a bad date", { "knowledge/claims-check.json": COUNTS.replace("2026-11-30", "later") }, '"checked_on" must be a date');
+await expectProblem("a counts file whose problems exceed what was checked", { "knowledge/claims-check.json": COUNTS.replace('"checked":32', '"checked":0') }, "exceed");
 console.log(failed === 0 ? "\nALL SCENARIOS BEHAVE" : `\n${failed} FAILED`);
 process.exit(failed ? 1 : 0);

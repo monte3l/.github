@@ -1,0 +1,399 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l
+// SPDX-License-Identifier: MIT
+
+// The claim check on the knowledge/ wiki: the deterministic half (what counts as a
+// claim, which card is superseded, how verdicts are counted), the CLI, the weekly
+// report's CLAIMS lines, and the committed workflow script's shape. The judging
+// itself is a model's, and a model is not run here.
+// Run with: node --test "tests/*.test.mjs"
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+const repo = path.resolve(import.meta.dirname, "..");
+const lib = await import(new URL("../bin/lib/knowledge-claims.mjs", import.meta.url).href);
+const { claimFindings, claimHash, countStaleClaims, countsProblems, extractClaims, supersededCards, tally, workflowInput } = lib;
+
+const page = (body) => `---\nreviewed: 2026-11-19\nsources:\n  - raw/a.md\n  - raw/b.md\n---\n\n# Title\n\n**Status:** Decision · **Reviewed:** 2026-11-19\n\n${body}`;
+const REL = "knowledge/wiki/demo.md";
+
+describe("extractClaims", () => {
+  it("takes a paragraph that links a card, and ignores one that does not", () => {
+    const claims = extractClaims(REL, page("A fact ([card](../raw/a.md)).\n\nNo card here.\n"));
+    assert.equal(claims.length, 1);
+    assert.deepEqual(claims[0].cards, ["raw/a.md"]);
+    assert.equal(claims[0].id, "demo#12");
+  });
+
+  it("gives each list item and each table row its own claim", () => {
+    const claims = extractClaims(
+      REL,
+      page("- one [a](../raw/a.md)\n- two [b](../raw/b.md)\n- three, no card\n\n| x | y |\n| --- | --- |\n| row [a](../raw/a.md) | z |\n| row [b](../raw/b.md) | z |\n"),
+    );
+    assert.deepEqual(claims.map((claim) => claim.cards), [["raw/a.md"], ["raw/b.md"], ["raw/a.md"], ["raw/b.md"]]);
+  });
+
+  it("joins a wrapped list item into one claim", () => {
+    const claims = extractClaims(REL, page("- first line\n  continues [a](../raw/a.md)\n"));
+    assert.equal(claims.length, 1);
+    assert.match(claims[0].text, /first line continues/);
+  });
+
+  it("lists every distinct card a claim links, once", () => {
+    const [claim] = extractClaims(REL, page("Both [a](../raw/a.md) and [b](../raw/b.md#part), again [a](../raw/a.md).\n"));
+    assert.deepEqual(claim.cards, ["raw/a.md", "raw/b.md"]);
+  });
+
+  it("does not read frontmatter, headings or fenced code as a claim", () => {
+    const claims = extractClaims(REL, page("## A heading [a](../raw/a.md)\n\n```\n[a](../raw/a.md)\n```\n"));
+    assert.deepEqual(claims, []);
+  });
+
+  it("reports the line number of the claim in the file", () => {
+    const text = page("Intro.\n\nThe claim ([a](../raw/a.md)).\n");
+    const [claim] = extractClaims(REL, text);
+    assert.equal(text.split("\n")[claim.line - 1], "The claim ([a](../raw/a.md)).");
+  });
+
+  it("starts a new claim when a paragraph follows a table row without a blank line", () => {
+    const claims = extractClaims(REL, page("| row [a](../raw/a.md) |\nAfter the table, no card.\n"));
+    assert.equal(claims.length, 1);
+    assert.doesNotMatch(claims[0].text, /After the table/);
+  });
+
+  it("reads a CRLF page the same", () => {
+    const claims = extractClaims(REL, page("A fact [a](../raw/a.md).\n").replace(/\n/g, "\r\n"));
+    assert.equal(claims.length, 1);
+  });
+});
+
+describe("supersededCards", () => {
+  const card = (rel, url, accessed) => ({ rel, url, accessed });
+
+  it("marks a card replaced by a later card on the same url", () => {
+    const result = supersededCards([card("raw/old.md", "https://x.test/p", "2026-10-01"), card("raw/new.md", "https://x.test/p", "2026-11-01")]);
+    assert.deepEqual([...result], [["raw/old.md", "raw/new.md"]]);
+  });
+
+  it("does not mark two cards read on the same day, or on different urls", () => {
+    assert.equal(supersededCards([card("raw/a.md", "https://x.test/p", "2026-11-01"), card("raw/b.md", "https://x.test/p", "2026-11-01")]).size, 0);
+    assert.equal(supersededCards([card("raw/a.md", "https://x.test/p", "2026-10-01"), card("raw/b.md", "https://x.test/q", "2026-11-01")]).size, 0);
+  });
+
+  it("points an old card at the newest of several", () => {
+    const result = supersededCards([card("raw/1.md", "https://x.test/p", "2026-09-01"), card("raw/2.md", "https://x.test/p", "2026-10-01"), card("raw/3.md", "https://x.test/p", "2026-11-01")]);
+    assert.equal(result.get("raw/1.md"), "raw/3.md");
+    assert.equal(result.get("raw/2.md"), "raw/3.md");
+    assert.equal(result.has("raw/3.md"), false);
+  });
+
+  it("counts the claims that cite a superseded card", () => {
+    const superseded = new Map([["raw/a.md", "raw/z.md"]]);
+    assert.equal(countStaleClaims([{ cards: ["raw/a.md", "raw/b.md"] }, { cards: ["raw/b.md"] }], superseded), 1);
+  });
+});
+
+describe("tally", () => {
+  it("counts each verdict", () => {
+    const counts = tally([{ id: "1", final: "supported" }, { id: "2", final: "partial" }, { id: "3", final: "unsupported" }, { id: "4", final: "supported" }]);
+    assert.deepEqual(counts, { checked: 4, supported: 2, partial: 1, unsupported: 1 });
+  });
+
+  it("refuses a claim with no verdict, so a run that did not finish cannot lower the count", () => {
+    assert.throws(() => tally([{ id: "1", final: "supported" }, { id: "2", final: null }]), /claim 2 has no usable verdict/);
+    assert.throws(() => tally([{ id: "3", final: "maybe" }]), /claim 3/);
+  });
+});
+
+describe("countsProblems", () => {
+  const good = { checked_on: "2026-11-30", checked: 10, partial: 1, unsupported: 2 };
+
+  it("accepts the counts shape", () => assert.deepEqual(countsProblems(good), []));
+  it("rejects anything that is not exactly the counts", () => {
+    assert.match(countsProblems({ ...good, page: "knowledge/wiki/a.md" })[0], /counts only/);
+    assert.match(countsProblems({ checked_on: "2026-11-30" })[0], /counts only/);
+    assert.match(countsProblems([])[0], /JSON object/);
+    assert.match(countsProblems(null)[0], /JSON object/);
+  });
+  it("rejects a bad date, a bad count and more problems than claims", () => {
+    assert.match(countsProblems({ ...good, checked_on: "2026-02-30" })[0], /checked_on/);
+    assert.match(countsProblems({ ...good, checked: 1.5 })[0], /checked/);
+    assert.match(countsProblems({ ...good, partial: 9, unsupported: 9 })[0], /exceed/);
+  });
+});
+
+describe("claimFindings", () => {
+  const counts = { checked_on: "2026-11-30", checked: 30, partial: 2, unsupported: 1 };
+  const input = { counts, staleClaims: 0, today: "2026-12-01", maxAgeDays: 180 };
+
+  it("reports unsupported and partial claims as counts", () => {
+    const lines = claimFindings(input);
+    assert.equal(lines.length, 2);
+    assert.match(lines[0], /^CLAIMS {2}1 of 30 claims were not supported/);
+    assert.match(lines[1], /^CLAIMS {2}2 of 30 claims say more/);
+  });
+
+  it("is quiet when the check is clean and recent", () => {
+    assert.deepEqual(claimFindings({ ...input, counts: { ...counts, partial: 0, unsupported: 0 } }), []);
+  });
+
+  it("reports a check that is too old and one dated in the future", () => {
+    const clean = { ...counts, partial: 0, unsupported: 0 };
+    assert.match(claimFindings({ ...input, counts: clean, today: "2027-06-01" })[0], /last ran on 2026-11-30, 183 days ago/);
+    assert.match(claimFindings({ ...input, counts: clean, today: "2026-11-01" })[0], /after today/);
+  });
+
+  it("reports stale claims even when the check never ran", () => {
+    assert.deepEqual(claimFindings({ counts: null, staleClaims: 3, today: "2026-12-01", maxAgeDays: 180 }), ["CLAIMS  3 claims cite a card that a later card replaces"]);
+    assert.deepEqual(claimFindings({ counts: null, staleClaims: 0, today: "2026-12-01", maxAgeDays: 180 }), []);
+  });
+
+  it("never names a page, a card or a claim", () => {
+    const text = claimFindings({ ...input, staleClaims: 4 }).join("\n");
+    assert.doesNotMatch(text, /knowledge\/|raw\/|\.md/);
+  });
+});
+
+describe("workflowInput", () => {
+  const claims = [{ id: "d#1", page: REL, line: 1, text: "t", cards: ["raw/a.md"] }];
+
+  it("carries the text of every cited card and the stale ones", () => {
+    const input = workflowInput({ today: "2026-11-30", claims, cardTexts: new Map([["raw/a.md", "card text"], ["raw/b.md", "unused"]]), superseded: new Map([["raw/a.md", "raw/b.md"]]) });
+    assert.deepEqual(Object.keys(input.cards), ["raw/a.md"]);
+    assert.deepEqual(input.claims[0].stale, ["raw/a.md"]);
+  });
+
+  it("fingerprints each claim's text, so a verdict stays tied to what it judged", () => {
+    const input = workflowInput({ today: "2026-11-30", claims: [{ ...claims[0] }, { ...claims[0], id: "d#2", text: "other" }], cardTexts: new Map([["raw/a.md", "c"]]), superseded: new Map() });
+    assert.match(input.claims[0].hash, /^[0-9a-f]{12}$/);
+    assert.notEqual(input.claims[0].hash, input.claims[1].hash);
+    assert.equal(input.claims[0].hash, claimHash("t"));
+  });
+
+  it("stops on a citation to a card that does not exist", () => {
+    assert.throws(() => workflowInput({ today: "2026-11-30", claims, cardTexts: new Map(), superseded: new Map() }), /raw\/a\.md, which does not exist/);
+  });
+});
+
+/** A small copy of the repository's knowledge scripts around a wiki of the test's own. */
+function sandbox(files) {
+  const root = mkdtempSync(path.join(tmpdir(), "claims-"));
+  mkdirSync(path.join(root, "bin"), { recursive: true });
+  cpSync(path.join(repo, "bin/lib"), path.join(root, "bin/lib"), { recursive: true });
+  for (const script of ["knowledge-claims.mjs", "knowledge-report.mjs"]) cpSync(path.join(repo, "bin", script), path.join(root, "bin", script));
+  for (const [rel, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  }
+  return root;
+}
+const run = (root, script, args = []) => spawnSync(process.execPath, [path.join(root, "bin", script), ...args], { encoding: "utf8" });
+const CARD = (url, accessed) => `---\nurl: ${url}\naccessed: ${accessed}\n---\n\n# Card\n\nThe card says things.\n`;
+const WIKI = { "knowledge/wiki/demo.md": page("A fact ([a](../raw/a.md)).\n\nAnother ([b](../raw/b.md)).\n") };
+const CARDS = { "knowledge/raw/a.md": CARD("https://x.test/a", "2026-11-01"), "knowledge/raw/b.md": CARD("https://x.test/b", "2026-11-01") };
+/** What the workflow would return for this wiki: one result per claim, carrying the claim's id and hash. */
+const verdictsFor = (root, finals) => {
+  const input = JSON.parse(run(root, "knowledge-claims.mjs", ["--today", "2026-11-30"]).stdout);
+  return input.claims.map((claim, index) => ({ id: claim.id, hash: claim.hash, final: finals[index] }));
+};
+
+describe("bin/knowledge-claims.mjs", () => {
+  it("prints the workflow input and changes nothing", () => {
+    const root = sandbox({ ...WIKI, "knowledge/raw/a.md": CARD("https://x.test/a", "2026-11-01"), "knowledge/raw/b.md": CARD("https://x.test/b", "2026-11-01") });
+    try {
+      const result = run(root, "knowledge-claims.mjs", ["--today", "2026-11-30"]);
+      assert.equal(result.status, 0, result.stderr);
+      const input = JSON.parse(result.stdout);
+      assert.equal(input.claims.length, 2);
+      assert.equal(input.today, "2026-11-30");
+      assert.match(input.cards["raw/a.md"], /The card says things/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("exits 3 on a citation to a card that is not there", () => {
+    const root = sandbox({ ...WIKI, "knowledge/raw/a.md": CARD("https://x.test/a", "2026-11-01") });
+    try {
+      const result = run(root, "knowledge-claims.mjs");
+      assert.equal(result.status, 3);
+      assert.match(result.stderr, /raw\/b\.md, which does not exist/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("exits 2 on an option it does not know", () => {
+    const root = sandbox({ ...WIKI });
+    try {
+      assert.equal(run(root, "knowledge-claims.mjs", ["--nope", "x"]).status, 2);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("records counts only, from the workflow's results", () => {
+    const root = sandbox({ ...WIKI, "knowledge/raw/a.md": CARD("https://x.test/a", "2026-11-01"), "knowledge/raw/b.md": CARD("https://x.test/b", "2026-11-01") });
+    try {
+      const results = path.join(root, "results.json");
+      const verdicts = verdictsFor(root, ["supported", "unsupported"]).map((verdict) => ({ ...verdict, evidence: "x", reason: "a page-specific reason" }));
+      writeFileSync(results, JSON.stringify({ today: "2026-11-29", results: verdicts }));
+      const recorded = run(root, "knowledge-claims.mjs", ["--record", results, "--today", "2026-11-30"]);
+      assert.equal(recorded.status, 0, recorded.stderr);
+      const text = readFileSync(path.join(root, "knowledge/claims-check.json"), "utf8");
+      // dated by the run, not by the day it was recorded
+      assert.deepEqual(JSON.parse(text), { checked_on: "2026-11-29", checked: 2, partial: 0, unsupported: 1 });
+      assert.doesNotMatch(text, /demo|reason|evidence/);
+      // and the weekly report then says so, in counts
+      const report = run(root, "knowledge-report.mjs", ["--today", "2026-12-01"]);
+      assert.equal(report.status, 1);
+      assert.match(report.stdout, /CLAIMS {2}1 of 2 claims were not supported/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("refuses to record when a claim has no verdict", () => {
+    const root = sandbox({ ...WIKI, "knowledge/raw/a.md": CARD("https://x.test/a", "2026-11-01"), "knowledge/raw/b.md": CARD("https://x.test/b", "2026-11-01") });
+    try {
+      const results = path.join(root, "results.json");
+      writeFileSync(results, JSON.stringify(verdictsFor(root, ["supported"]).slice(0, 1)));
+      const recorded = run(root, "knowledge-claims.mjs", ["--record", results]);
+      assert.equal(recorded.status, 3);
+      assert.match(recorded.stderr, /1 of 2 claims have no verdict/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("refuses to record a result with no usable verdict", () => {
+    const root = sandbox({ ...WIKI, "knowledge/raw/a.md": CARD("https://x.test/a", "2026-11-01"), "knowledge/raw/b.md": CARD("https://x.test/b", "2026-11-01") });
+    try {
+      const results = path.join(root, "results.json");
+      writeFileSync(results, JSON.stringify(verdictsFor(root, ["supported", null]).map((verdict) => (verdict.final === null ? { ...verdict, error: "the verifier returned nothing" } : verdict))));
+      const recorded = run(root, "knowledge-claims.mjs", ["--record", results]);
+      assert.equal(recorded.status, 3);
+      assert.match(recorded.stderr, /no usable verdict/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("refuses a verdict for a claim whose text changed after the run, even on the same line", () => {
+    const root = sandbox({ ...WIKI, ...CARDS });
+    try {
+      const results = path.join(root, "results.json");
+      writeFileSync(results, JSON.stringify(verdictsFor(root, ["supported", "supported"])));
+      // a different claim now sits on the first claim's line, so its id is unchanged
+      writeFileSync(path.join(root, "knowledge/wiki/demo.md"), WIKI["knowledge/wiki/demo.md"].replace("A fact", "A different fact"));
+      const recorded = run(root, "knowledge-claims.mjs", ["--record", results]);
+      assert.equal(recorded.status, 3);
+      assert.match(recorded.stderr, /1 claims differ from the text that was checked/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("refuses two results for one claim, and results for claims that are gone", () => {
+    const root = sandbox({ ...WIKI, ...CARDS });
+    try {
+      const results = path.join(root, "results.json");
+      const verdicts = verdictsFor(root, ["supported", "supported"]);
+      writeFileSync(results, JSON.stringify([...verdicts, verdicts[0]]));
+      assert.match(run(root, "knowledge-claims.mjs", ["--record", results]).stderr, /hold claim demo#12 twice/);
+      writeFileSync(results, JSON.stringify([...verdicts, { id: "gone#1", hash: "000000000000", final: "supported" }]));
+      assert.match(run(root, "knowledge-claims.mjs", ["--record", results]).stderr, /not on the wiki any more/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("falls back to --today when the results carry no date of their own", () => {
+    const root = sandbox({ ...WIKI, ...CARDS });
+    try {
+      const results = path.join(root, "results.json");
+      writeFileSync(results, JSON.stringify(verdictsFor(root, ["supported", "partial"])));
+      assert.equal(run(root, "knowledge-claims.mjs", ["--record", results, "--today", "2026-12-02"]).status, 0);
+      assert.equal(JSON.parse(readFileSync(path.join(root, "knowledge/claims-check.json"), "utf8")).checked_on, "2026-12-02");
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+});
+
+describe("bin/knowledge-report.mjs and the claim check", () => {
+  it("reports a claim that cites a superseded card, with no counts file", () => {
+    const root = sandbox({ ...WIKI, "knowledge/raw/a.md": CARD("https://x.test/a", "2026-10-01"), "knowledge/raw/b.md": CARD("https://x.test/b", "2026-11-01"), "knowledge/raw/a-again.md": CARD("https://x.test/a", "2026-11-15") });
+    try {
+      const report = run(root, "knowledge-report.mjs", ["--today", "2026-11-30"]);
+      assert.match(report.stdout, /CLAIMS {2}1 claims cite a card that a later card replaces/);
+      assert.doesNotMatch(report.stdout, /demo|a\.md.*replaces/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("calls a counts file with a page name in it invalid, and reads nothing from it", () => {
+    const root = sandbox({ ...WIKI, "knowledge/raw/a.md": CARD("https://x.test/a", "2026-11-01"), "knowledge/raw/b.md": CARD("https://x.test/b", "2026-11-01"), "knowledge/claims-check.json": '{"checked_on":"2026-11-30","checked":1,"partial":0,"unsupported":1,"pages":["x"]}' });
+    try {
+      const report = run(root, "knowledge-report.mjs", ["--today", "2026-12-01"]);
+      assert.match(report.stdout, /INVALID knowledge\/claims-check\.json: .*counts only/);
+      assert.doesNotMatch(report.stdout, /were not supported/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("stays clean on this repository's own wiki until the check has run", () => {
+    const report = spawnSync(process.execPath, [path.join(repo, "bin/knowledge-report.mjs")], { encoding: "utf8" });
+    assert.doesNotMatch(report.stdout, /CLAIMS/);
+  });
+});
+
+describe(".claude/workflows/knowledge-claims.js", () => {
+  const source = readFileSync(path.join(repo, ".claude/workflows/knowledge-claims.js"), "utf8");
+
+  it("starts with a literal meta block, as a saved workflow must", () => {
+    assert.match(source, /^export const meta = \{\n/);
+    const meta = /^export const meta = (\{[\s\S]*?\n\})\n/.exec(source)?.[1];
+    assert.ok(meta, "no meta block found");
+    assert.match(meta, /\n  name: 'knowledge-claims',\n/);
+    assert.match(meta, /\n  description: '[^']+',\n/);
+    // a literal: no call, no template string, no spread, so nothing in it is computed
+    assert.doesNotMatch(meta, /`|\.\.\.|\w\(/);
+  });
+
+  it("uses the phase titles its meta lists", () => {
+    const listed = [...source.matchAll(/title: '([^']+)'/g)].map((match) => match[1]);
+    const used = new Set([...source.matchAll(/phase: '([^']+)'/g)].map((match) => match[1]));
+    assert.deepEqual([...used].sort(), [...listed].sort());
+  });
+
+  it("holds nothing that breaks a resume or reads the outside", () => {
+    // Date.now, Math.random and a bare new Date throw in a workflow; import() fails before the run.
+    const code = source.replace(/\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /Date\.now|Math\.random|new Date\(\)|import\s*\(|require\s*\(|\bfetch\s*\(/);
+  });
+
+  it("gives the cheap model to the verifier and not to the skeptic", () => {
+    const verifier = /label: `verify:[^`]*`[^}]*\}/.exec(source)?.[0] ?? "";
+    const skeptic = /label: `refute:[^`]*`[^}]*\}/.exec(source)?.[0] ?? "";
+    assert.match(verifier, /model: 'haiku'/);
+    assert.doesNotMatch(skeptic, /model:/);
+  });
+
+  it("keeps a failed claim as one with no verdict, so recording stops", () => {
+    assert.match(source, /final: null/);
+  });
+
+  it("sends each claim's hash back, even for a claim that failed", () => {
+    assert.equal(source.match(/hash: claim\.hash/g)?.length, 3, "the base result, the verifier failure and a stage that threw");
+  });
+
+  it("rejects a null card map as well as a missing one", () => {
+    assert.match(source, /args\.cards === null/);
+  });
+});

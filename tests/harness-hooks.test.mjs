@@ -144,7 +144,11 @@ describe("verify-on-stop planning", () => {
     const a = plan(["blueprint/bootstrap.json"]);
     assert.equal(a.check, true);
     assert.deepEqual(a.names.sort(), ["bootstrap-parity", "bootstrap-render"]);
-    assert.deepEqual(plan(["knowledge/wiki/x.md"]).names.sort(), ["knowledge-parity", "knowledge-report"]);
+    assert.deepEqual(plan(["knowledge/wiki/x.md"]).names.sort(), ["knowledge-claims", "knowledge-parity", "knowledge-report"]);
+    // The claim check's own code and its committed workflow run its tests, not only the wiki's.
+    for (const f of ["bin/lib/knowledge-claims.mjs", "bin/knowledge-claims.mjs", ".claude/workflows/knowledge-claims.js"]) {
+      assert.ok(plan([f]).names.includes("knowledge-claims"), f);
+    }
     assert.ok(plan(["workflow-templates/dco.yml"]).names.includes("template-sync"));
     assert.deepEqual(plan(["bin/new-repo.sh"]).names, ["new-repo"]);
     for (const f of [".github/workflows/freshness.yml", ".github/workflows/template-sync.yml", "bin/template-sync.mjs", "bin/template-sync-pr.sh"]) {
