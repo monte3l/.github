@@ -24,8 +24,8 @@ import path from "node:path";
 const WHERE = "blueprint/bootstrap.json";
 const TOP_KEYS = new Set(["$comment", "kinds", "options", "orgSecrets", "starters", "templates", "generated", "excluded", "todos"]);
 const ENTRY_KEYS = {
-  starters: new Set(["from", "to", "substitute", "replace", "requires", "perKind", "todo"]),
-  templates: new Set(["name", "requires", "unlessScaffold", "todo"]),
+  starters: new Set(["from", "to", "substitute", "replace", "requires", "perKind", "todo", "gate"]),
+  templates: new Set(["name", "requires", "todo"]),
   generated: new Set(["to", "what"]),
   excluded: new Set(["from", "reason"]),
   todos: new Set(["text", "requires"]),
@@ -177,6 +177,8 @@ export default async function parity({ root }) {
     claim(starter.to, by, starter.requires);
     if (starter.to.toLowerCase().startsWith(".github/workflows/")) problems.push(`${WHERE}: ${by} writes into .github/workflows/, which is for "templates"`);
     if (starter.perKind !== undefined && typeof starter.perKind !== "boolean") problems.push(`${WHERE}: ${by} "perKind" must be true or false`);
+    if (starter.gate !== undefined && starter.gate !== true) problems.push(`${WHERE}: ${by} "gate" must be true, or left out`);
+    if (starter.gate === true && !starter.to.endsWith(".md")) problems.push(`${WHERE}: ${by} is gated, which only works on a Markdown file: the scan reads brace placeholders outside code`);
     let sources = [starter.from];
     if (starter.perKind === true) {
       if (!starter.from.includes("KIND")) problems.push(`${WHERE}: ${by} is perKind but "from" has no KIND`);
@@ -213,7 +215,6 @@ export default async function parity({ root }) {
     }
     needs(template, by);
     if (template.todo !== undefined && (typeof template.todo !== "string" || template.todo.trim() === "")) problems.push(`${WHERE}: ${by} "todo" must be a non-empty line`);
-    if (template.unlessScaffold !== undefined && typeof template.unlessScaffold !== "boolean") problems.push(`${WHERE}: ${by} "unlessScaffold" must be true or false`);
     if (named.has(template.name)) problems.push(`${WHERE}: the template "${template.name}" is listed twice`);
     named.add(template.name);
     claim(`.github/workflows/${template.name}.yml`, by, template.requires);

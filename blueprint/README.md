@@ -34,7 +34,7 @@ in `m3l-groundwork`.
 | `../.github/workflows/project-sync.yml`, `../bin/project-sync.mjs` | The hourly run that adds every open issue and pull request to the org Project, mirrors open Ideas discussions and recent stable releases as draft items, and gives an item a Status. It adds and updates only, and publishes counts only. See [Tracking work](tracking.md#milestones-and-the-org-project) |
 | `../.github/workflows/bestpractices-sync.yml`, `../bin/bestpractices-sync.mjs`, `../bin/lib/bestpractices.mjs`, `../bin/bestpractices-sync-pr.sh` | The daily run that keeps each registered project's `.bestpractices.json` and its bestpractices.dev answers in step. It publishes counts only. See [OpenSSF Best Practices sync](#openssf-best-practices-sync) |
 | `docs-site.md`           | The docs site standard, the Cloudflare one-time setup and the runbook. See [Docs site](#docs-site) |
-| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `guard-secret-writes.mjs`, `guard-double-background.mjs`, `guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and `signed-range.mjs` (see [Other guards](#other-guards)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` and `decisions/` (the roadmap and decision-record starters), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
+| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `guard-secret-writes.mjs`, `guard-double-background.mjs`, `guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and `signed-range.mjs` (see [Other guards](#other-guards)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` and `decisions/` (the roadmap and decision-record starters), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `claude-settings.json` (the `.claude/settings.json` that wires the six guards) and `knowledge/` (the wiki skeleton; its `claude-md` is the schema and `gitkeep` the empty folders; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
 | `environments.example.json` | An example `npm-publish` environment. Not applied by the script: it needs real reviewer ids            |
 | `claude/managed-settings.json` | The Claude Code policy for the whole Claude Team organization, pasted into the admin console by an Owner. Never applied by the script. See [Claude Code managed settings](#claude-code-managed-settings) |
 | `../bin/new-repo.sh`, `../bin/bootstrap-render.mjs` | Creates a repository that starts out following this blueprint. See [New repository](#new-repository) |
@@ -76,26 +76,71 @@ The whole path, from the registration pull request to the local checkout, is in
 [Starting a new project](new-project.md). This section covers the script.
 
 `bin/new-repo.sh NAME` creates a repository that starts out following the
-blueprint, so the first baseline check has little to report. It is read-only
-until `--apply`: without it, it renders every file into a temporary directory
-and prints what it would do. The repository must be in `projects.json` already
-(and in the profile table), because its description, topics and site come from
-there, and it must not exist: the script never changes an existing repository.
+blueprint, so the first baseline check has little to report. It is the
+**scaffolding phase**: it ends with a repository that follows the org baseline
+and holds the owner's own documents, and it stops there. The groundwork
+bootstrap is a separate phase that comes after, and nothing here runs it.
+
+The script has three modes, and a person works between the second and the third:
+
+| Mode | What it does | Changes |
+| --- | --- | --- |
+| (default) | Renders every file into a temporary directory, reads the project folder if it exists, and prints what `--apply` would do | Nothing |
+| `--prepare` | Creates the project folder, `$M3L_ROOT/NAME` or next to this repository's main checkout, and renders every starter into it. No `git init`, so the folder can be edited in place. For `--docs` it also vendors the design | A folder on your machine, nothing remote |
+| `--apply` | Checks the folder, asks once, makes the folder a repository, creates it on GitHub and applies the baseline | A repository, App installations, shared secrets, its settings |
+
+The repository must be in `projects.json` already (and in the profile table),
+because its description, topics and site come from there, and it must not
+exist: the script never changes an existing repository.
 
 What goes in is `bootstrap.json`: the starters, the workflow templates (rendered
 the way the template sync renders them, so the copies classify as identical and
 stay current) and the design marker. `--kind` adds the release configuration of
 that kind, `--claude` the Claude Code workflow and `--private` makes the
-repository private. `--scaffold` runs the pinned, published `@monte3l/groundwork` first;
-what it writes wins, the script only adds what is missing, and the org `verify`
-workflow is left out because the scaffold's own `ci.yml` already defines that
-check.
+repository private.
+
+### The documents a person writes first
+
+Four starters are marked `gate: true` in `bootstrap.json`: `README.md`,
+`ROADMAP.md`, `docs/design.md` and `.claude/CLAUDE.md`. `--apply` refuses while
+any of them still holds a placeholder (a `{…}` outside code, in Markdown), and
+lists which. This is what makes the order work:
+
+- The first push is the only one that skips the `main` ruleset, and from then on
+  every change needs a pull request that passes `verify`.
+- `verify` fails on purpose until the groundwork bootstrap replaces its
+  placeholder step, so a pull request that adds the documents later cannot
+  merge. They go in the first push.
+- The gate reads the folder as it is, so run the script without a mode at any
+  time to see what is left. `node bin/bootstrap-render.mjs NAME --scan DIR`
+  prints the same as JSON.
+
+| Starter | Why it is there |
+| --- | --- |
+| `docs/design.md` | The project brief: context, goals, non-goals, users, approach and open questions. The groundwork bootstrap and a new contributor read it first |
+| `.claude/CLAUDE.md` | A short file for Claude Code: what the project is, `@docs/design.md`, and the conventions it cannot discover. It is under `.claude/` because a plugin repository must not have a `CLAUDE.md` at its root. Official guidance is to keep it under 200 lines and to leave out what Claude can read from the code ([Anthropic: memory](https://code.claude.com/docs/en/memory), [best practices](https://code.claude.com/docs/en/best-practices)) |
+| `.claude/settings.json` | Wires the six guard hooks from the start, so they work from the first push and no pull request is needed to turn them on |
+| `knowledge/` | The wiki skeleton: its schema (`CLAUDE.md`), an index, a log and empty `raw/` and `wiki/`. It ships without a parity check, which the bootstrap wires into `verify` |
+| `README.md`, `ROADMAP.md` | Filled in by the owner instead of left with placeholders ([GitHub: About READMEs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes)) |
+
+### Ready for the groundwork bootstrap
+
+A scaffolded repository is not empty and has a `.git`, so
+`@monte3l/groundwork` sees an existing project and runs in **adopt** mode: it
+surveys the repository read-only and never overwrites a project file. Its fresh
+mode refuses any folder that is not empty. The survey reads `README.md`,
+`CONTRIBUTING.md`, `CLAUDE.md` and the decision records; `/customize` then
+reconciles the harness (`.claude/`) file by file. Adopt mode does not write the
+lock that fresh mode writes, but `--update` and `--check-update` accept an
+adopted project, with more of its files marked for review.
 
 With `--apply`, in this order:
 
 | Step | Why this order |
 | --- | --- |
-| One signed-off commit, then create the repository | Nothing is pushed yet |
+| Check the folder: it exists, holds no `.git`, has every file the options render and no placeholder in a gated document. For `--docs`, also the design copy | All of it is refused **before** the confirmation, because after it the repository exists and cannot be taken back |
+| Ask once | Nothing has been created yet |
+| `git init` in the folder, the lockfile check and the docs gate (`--docs`), one signed-off commit, then create the repository | Nothing is pushed yet. The folder is the working tree that gets pushed, so there is no later clone. A run that stops before the repository exists removes the `.git` it made, so `--apply` can run again |
 | Add the repository to the four Apps | They are installed on selected repositories, so a new one is not covered until it is added. The first real run showed gh's OAuth token is accepted; GitHub documents the call for a classic token, so another kind may be refused: that is listed for a person (organization settings, GitHub Apps, Configure, repositories), never a failure |
 | Share the organization secrets (`GITLEAKS_LICENSE`, and the release App's when there is a kind) and turn on immutable releases | A new repository is shared no organization secret by default, and the baseline reports a missing release secret but does not share it. This comes **before the push**, because the push starts Gitleaks and Release at once, and a secret shared afterwards does not rescue those first runs. Both are organization or repository writes, covered by the confirmation |
 | Push `main` | The ruleset does not exist yet, so this is the one direct push the repository ever gets |
@@ -108,14 +153,16 @@ the check reports drift or a step needs a person (a new public repository
 normally ends `1`: the Scorecard alerts and the two registrations cannot be
 settled on day one), `2` a refused input,
 `3` a failed call. The placeholders left in the starters are always listed at
-the end and never change the exit code: a person fills them in. After a failure
+the end and never change the exit code: a person fills them in, except in the
+four gated documents, which `--apply` refuses to go on without. After a failure
 past the point where the repository exists, the message says how to finish by
-hand, and if the push was what failed it keeps the rendered files for the retry.
+hand, and if the push was what failed the folder keeps every file and the commit
+for the retry.
 
 It needs `gh` as an organization owner, with the `repo`, `workflow` (the push
 includes workflow files) and `admin:org` scopes, which it checks before creating
-anything. `--scaffold` runs a **pinned** version of the CLI, recorded in
-`pins.json` like `GITLEAKS_VERSION`, and asks before running it.
+anything (`--prepare` and the plan only need it to ask that the repository does not
+exist). Every mode needs `gh`, `git`, `jq` and `node`, and `--docs` also `npm` and gh 2.81 or later.
 
 A private repository gets neither `scorecard.yml` (it cannot check itself out) nor `dependency-review.yml` (it needs a public repository or Code Security), and the first push always shows the placeholder `verify` step failing: it fails on purpose until a person replaces it with the repository's checks.
 
@@ -125,8 +172,8 @@ deploy tools with a reviewed, committed lockfile (copied from a starter that Dep
 `environments` workflows, `.node-version`, the environment cleanup policy, the
 `sharp` exemptions in the dependency-review config, a Dependabot entry for
 `tools/deploy`, and the design **vendored** from the pinned m3l-design release by
-its own `bin/sync-design.sh`, which verifies the attestation. The release is fetched by its full tag ref, never by a name that a branch could also have, because the script then runs it with your credentials. It runs the real
-docs gate (`build.mjs --check`) on the result **before anything is created**, so
+its own `bin/sync-design.sh`, which verifies the attestation, at `--prepare`. The release is fetched by its full tag ref, never by a name that a branch could also have, because the script then runs it with your credentials. At `--apply` it runs the real
+docs gate (`build.mjs --check`) on the folder **before anything is created**, so
 a site that would fail its first deploy fails on your machine. It then creates the
 `docs-cloudflare` and `env-janitor` environments limited to `main`, asks for the
 four secrets they hold (a hidden prompt on a terminal, otherwise listed as steps for a
@@ -134,8 +181,10 @@ person) and, after the settings, dispatches the cleanup workflow
 once as a dry run and waits for it: the baseline wants one green run of it, and
 it proves the App, the secrets and the policy resolve together. Left for a person: the Cloudflare DNS check, a docs lane in
 `verify.yml` so a pull request is gated, and the repository's entry in
-`design-system.json`'s `consumers`. It cannot be combined with `--scaffold` yet.
-Its starters for the two options differ (a docs repository's Dependabot,
+`design-system.json`'s `consumers`. A docs repository's `docs.config.mjs` excludes
+the files a site does not publish (`ROADMAP.md`, `docs/decisions/`, `docs/design.md`,
+`knowledge/`, `.claude/`), because the docs gate fails on Markdown that is neither
+a page nor excluded. Its starters for the two options differ (a docs repository's Dependabot,
 dependency-review config and README), and `bootstrap.json` chooses between them
 with `requires` and `!requires`.
 
@@ -1116,7 +1165,7 @@ check stays the real gate: a local hook can be skipped.
 
 The file is a starter: a new repository gets it from `bootstrap.json`, and the
 template sync refreshes a copy that is an older version of it (`sync.json`).
-Wire it in the existing `Bash` matcher of `.claude/settings.json`, run through
+A new repository already has it wired, through `files/claude-settings.json`; the rest of this section is for an existing one. Wire it in the existing `Bash` matcher of `.claude/settings.json`, run through
 `bash` so the entry does not depend on the file being executable, which neither
 the bootstrap nor the sync sets:
 
@@ -1139,7 +1188,8 @@ repository's own hook, and `tests/harness-signoff.test.mjs` runs it.
 with `signed-range.mjs` (the helper of the push guard). A new repository gets it
 in `bin/lib/`; the sync also finds and refreshes a copy at `.claude/hooks/lib/`, where
 a repository whose root is a plugin has no `bin/`. The copy in this repository is the one that runs and the one
-`tests/harness-starter.test.mjs` compares with the starter. Wire each in
+`tests/harness-starter.test.mjs` compares with the starter. A new repository gets all of them wired
+by `files/claude-settings.json`; an existing one wires each in
 `.claude/settings.json`: the secret guard inside a `Write|Edit|NotebookEdit`
 matcher (a notebook edit names its file `notebook_path` and carries
 `new_source`, which the guard reads like `file_path` and `content`), the other
@@ -1372,7 +1422,7 @@ failing closed would refuse every `Bash` call if Claude Code changed its input;
 The file is a starter: a new repository gets it from `bootstrap.json`, and the
 template sync refreshes a copy that is an older version of it (`sync.json`,
 `starters`). Copying the file does nothing until `.claude/settings.json` runs
-it. Add the two entries, the `Bash` one inside the existing `Bash` matcher and
+it. A new repository gets both entries from `files/claude-settings.json`; for an existing one, add the two entries, the `Bash` one inside the existing `Bash` matcher and
 the other inside `Write|Edit|NotebookEdit`:
 
 ```json
