@@ -4,6 +4,7 @@ sources:
   - raw/anthropic-claude-md-guidance.md
   - raw/github-about-readmes.md
   - raw/groundwork-modes-observation.md
+  - raw/scaffolding-trial-observation.md
 ---
 
 # Scaffolding a project before the groundwork bootstrap
@@ -16,7 +17,7 @@ A new project is scaffolded in three steps, and the groundwork bootstrap comes a
 
 - The baseline adds the `main` ruleset, which requires `verify` among its checks ([ruleset](../../blueprint/rulesets/main-branch.json)). The `verify` workflow a new repository gets fails on purpose until a real step replaces its placeholder ([template](../../workflow-templates/verify.yml)).
 - So after the baseline, a pull request that adds the design document, the README or the knowledge files cannot merge, and fixing `verify` is bootstrap work. The first push is the only direct push a repository gets.
-- The script therefore writes everything into a folder first and refuses to create the repository while four gated documents (README, ROADMAP, `docs/design.md`, `.claude/CLAUDE.md`) still hold placeholders. The mechanics are in [New repository](../../blueprint/README.md#new-repository) and [Starting a new project](../../blueprint/new-project.md).
+- The script therefore writes everything into a folder first and refuses to create the repository while five gated documents (README, ROADMAP, `SECURITY.md`, `docs/design.md`, `.claude/CLAUDE.md`) still hold placeholders. `SECURITY.md` joined the first four after a real run left its prompts as baseline drift ([trial](../raw/scaffolding-trial-observation.md)). The mechanics are in [New repository](../../blueprint/README.md#new-repository) and [Starting a new project](../../blueprint/new-project.md).
 
 ## What the documents follow
 
@@ -34,7 +35,7 @@ A new project is scaffolded in three steps, and the groundwork bootstrap comes a
 
 - No adopt run has been done on a repository scaffolded this way. Whether the survey finds `.claude/CLAUDE.md` and how many files `/customize` then asks about are unknown.
 - Both Anthropic and GitHub pages were read through a fetch agent, not by hand, as their cards say.
-- The scaffolding script was tested against stubs and a local remote. It has not been run against GitHub since this change.
+- The flow ran once against GitHub, on a private repository with the Free plan and no docs site ([trial](../raw/scaffolding-trial-observation.md)). A public repository, where the ruleset applies, a docs site and the Claude workflow were only tested against stubs.
 
 ## Related
 

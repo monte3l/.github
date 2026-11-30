@@ -101,3 +101,11 @@ Three cards: Anthropic on CLAUDE.md (read through a fetch agent), GitHub on READ
 ## [2026-11-30] decision | A project is scaffolded in a local folder, with its documents in the first push
 
 The new-repository script prepares a folder, the owner writes four gated documents, and only then is the repository created. The ruleset requires a verify check that fails until the bootstrap, so the first push is the only chance to carry them. The bootstrap that follows runs in adopt mode, and the old flag that ran it inside the script is gone.
+
+## [2026-11-30] ingest | One real run of the scaffolding flow
+
+A card for one run against GitHub on a throwaway private repository. The flow worked end to end, and the run found that the security policy's unfilled prompts become baseline drift that a later pull request cannot fix.
+
+## [2026-11-30] decision | The security policy is a gated document too
+
+The scaffolding page now lists five gated documents instead of four: the earlier entry above says four, and is left as written. The page's claim that the script was never run against GitHub is replaced by what the one run showed and did not show.
