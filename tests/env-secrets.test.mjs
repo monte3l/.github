@@ -174,6 +174,84 @@ test("a repository name that is not one is refused before any call", () => {
   }
 });
 
+const CENTRAL = { "template-sync": [".github"], "bestpractices-sync": [".github"], "org-audit": [".github"] };
+const CENTRAL_WORLD = { repos: ["alpha", ".github"], envs: { "env-janitor": ["alpha"], "docs-cloudflare": [], ...CENTRAL } };
+const sync = (ts) => [`SYNC_APP_CLIENT_ID ${ts}`, `SYNC_APP_PRIVATE_KEY ${ts}`];
+const audit = (ts) => [`AUDIT_APP_CLIENT_ID ${ts}`, `AUDIT_APP_PRIVATE_KEY ${ts}`];
+
+test("a central App secret goes to every environment that lists it, in the central repository only, without listing the organization", () => {
+  const r = run(CENTRAL_WORLD, ["set", "SYNC_APP_PRIVATE_KEY"], VALUE);
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY set in bestpractices-sync/);
+  assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY set in template-sync/);
+  assert.match(r.out, /2 set, 0 failed/);
+  assert.doesNotMatch(r.log, /org-audit/, "the audit environment does not hold the sync key");
+  assert.doesNotMatch(r.log, /secret set .*monte3l\/alpha/);
+  assert.doesNotMatch(r.log, /orgs\/monte3l\/repos/);
+  for (const text of [r.log, r.out, r.err]) assert.ok(!text.includes(VALUE), "the value leaked");
+});
+
+test("the audit App secret goes to the audit environment alone", () => {
+  const r = run(CENTRAL_WORLD, ["set", "AUDIT_APP_CLIENT_ID"], "id");
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /1 set, 0 failed/);
+  assert.match(r.log, /--env org-audit --repo monte3l\/\.github/);
+  assert.doesNotMatch(r.log, /template-sync|bestpractices-sync/);
+});
+
+test("a central App secret accepts the central repository by name and refuses any other before any call", () => {
+  assert.equal(run(CENTRAL_WORLD, ["set", "SYNC_APP_CLIENT_ID", "--repo", ".github"], "id").status, 0);
+  for (const args of [["--repo", "alpha"], ["--repo", ".github,alpha"]]) {
+    const r = run(CENTRAL_WORLD, ["set", "SYNC_APP_CLIENT_ID", ...args], "id");
+    assert.equal(r.status, 2);
+    assert.match(r.err, /SYNC_APP_CLIENT_ID is a secret of \.github only, not of alpha/);
+    assert.equal(r.log, "", "no gh call before a usage error");
+  }
+});
+
+test("a central environment that does not exist fails the run, and the other one is still written", () => {
+  const world = { ...CENTRAL_WORLD, envs: { ...CENTRAL_WORLD.envs, "template-sync": [] } };
+  const r = run(world, ["set", "SYNC_APP_PRIVATE_KEY"], VALUE);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /FAIL   \.github: has no template-sync environment, so SYNC_APP_PRIVATE_KEY was not written/);
+  assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY set in bestpractices-sync/);
+  assert.match(r.out, /1 set, 1 failed/);
+});
+
+test("check reads the central environments too: clean when present and from one rotation", () => {
+  const r = run(
+    {
+      ...CENTRAL_WORLD,
+      secrets: {
+        "alpha-env-janitor": both(FRESH),
+        ".github-template-sync": sync(FRESH),
+        ".github-bestpractices-sync": sync("2026-11-27T10:00:30Z"),
+        ".github-org-audit": audit(FRESH),
+      },
+    },
+    ["check"],
+  );
+  assert.equal(r.status, 0, r.out + r.err);
+  assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY in template-sync/);
+  assert.match(r.out, /OK     \.github: AUDIT_APP_PRIVATE_KEY in org-audit/);
+});
+
+test("check flags a sync key that one environment missed, a missing secret and a missing central environment", () => {
+  const world = {
+    ...CENTRAL_WORLD,
+    envs: { ...CENTRAL_WORLD.envs, "org-audit": [] },
+    secrets: {
+      ".github-template-sync": sync(FRESH),
+      ".github-bestpractices-sync": ["SYNC_APP_CLIENT_ID " + OLD],
+    },
+  };
+  const r = run(world, ["check"]);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /DRIFT  \.github: SYNC_APP_PRIVATE_KEY is missing from bestpractices-sync/);
+  assert.match(r.out, /DRIFT  \.github: SYNC_APP_CLIENT_ID is stale/);
+  assert.match(r.out, /DRIFT  \.github: the org-audit environment is missing/);
+});
+
 test("a refused write names the repository, fails the run, and still tries the others", () => {
   const r = run({ fail: ["alpha"] }, ["set", "JANITOR_APP_PRIVATE_KEY"], VALUE);
   assert.equal(r.status, 1);
@@ -245,8 +323,14 @@ test("usage errors exit 2", () => {
 test("check is clean when every copy is present and from the same rotation", () => {
   const r = run(
     {
-      envs: { "env-janitor": ["alpha", "beta"], "docs-cloudflare": [] },
-      secrets: { "alpha-env-janitor": both(FRESH), "beta-env-janitor": both("2026-11-27T10:00:30Z") },
+      envs: { "env-janitor": ["alpha", "beta"], "docs-cloudflare": [], ...CENTRAL },
+      secrets: {
+        "alpha-env-janitor": both(FRESH),
+        "beta-env-janitor": both("2026-11-27T10:00:30Z"),
+        ".github-template-sync": sync(FRESH),
+        ".github-bestpractices-sync": sync(FRESH),
+        ".github-org-audit": audit(FRESH),
+      },
     },
     ["check"],
   );

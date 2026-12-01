@@ -22,6 +22,10 @@
 #          environment that does not deploy from main only is refused, since a
 #          secret in it is readable from any branch. A refused write names the
 #          repository and never the value, and the run goes on to the others.
+#          The Apps that run from the central repository only (SYNC_APP_*,
+#          AUDIT_APP_*, the "central" part of the JSON file) are written to its
+#          environments alone, every environment that lists the name in one run;
+#          naming another repository for them is a usage error.
 #   check  prints each secret's name, repository and update time, and flags a
 #          copy that is missing from an environment that exists, or older than
 #          the newest copy of the same name by more than an hour (a rotation
@@ -111,8 +115,18 @@ env_locked() {
 }
 
 if [[ "$cmd" == "set" ]]; then
-  env="$(jq -r --arg n "$name" '.environments | to_entries[] | select(.value | index($n)) | .key' "$map")"
-  [[ -n "$env" ]] || { printf '%s is not listed in blueprint/env-secrets.json\n' "$name" >&2; exit 2; }
+  # A secret is in the environment of every repository that has it, or (an App that
+  # only the central repository uses) in environments of that one repository. A name
+  # may be in several environments: one rotation writes all of them.
+  envs="$(jq -r --arg n "$name" '.environments | to_entries[] | select(.value | index($n)) | .key' "$map")"
+  central_envs="$(jq -r --arg n "$name" '(.central.environments // {}) | to_entries[] | select(.value | index($n)) | .key' "$map")"
+  central_repo="$(jq -r '.central.repository // empty' "$map")"
+  [[ -n "$envs$central_envs" ]] || { printf '%s is not listed in blueprint/env-secrets.json\n' "$name" >&2; exit 2; }
+  if [[ -n "$central_envs" && ${#selected[@]} -gt 0 ]]; then
+    for part in "${selected[@]}"; do
+      [[ "$part" == "$central_repo" ]] || { printf '%s is a secret of %s only, not of %s\n' "$name" "$central_repo" "$part" >&2; exit 2; }
+    done
+  fi
 
   if [[ -t 0 ]]; then
     read -r -s -p "Value for $name: " value
@@ -122,15 +136,33 @@ if [[ "$cmd" == "set" ]]; then
   fi
   [[ -n "$value" ]] || { printf 'no value given\n' >&2; exit 2; }
 
-  repo_list="$(repos)"
+  # One line per copy to write: repository, environment, and whether its absence is a
+  # failure. Over every repository a missing environment just means "not this one". A
+  # repository the person named is different, and so is the central repository:
+  # skipping either would leave a copy with the old credential.
+  targets=""
+  if [[ -n "$envs" ]]; then
+    repo_list="$(repos)"
+    strict=0
+    [[ ${#selected[@]} -eq 0 ]] || strict=1
+    while IFS= read -r env; do
+      [[ -n "$env" ]] || continue
+      while IFS= read -r r; do
+        [[ -n "$r" ]] || continue
+        targets+="$r $env $strict"$'\n'
+      done <<<"$repo_list"
+    done <<<"$envs"
+  fi
+  while IFS= read -r env; do
+    [[ -n "$env" ]] || continue
+    targets+="$central_repo $env 1"$'\n'
+  done <<<"$central_envs"
+
   failed=0 done_count=0
-  while IFS= read -r r; do
+  while read -r r env strict; do
     [[ -n "$r" ]] || continue
     if ! has_env "$r" "$env"; then
-      # Over every repository a missing environment just means "not this one". A
-      # repository the person named is different: skipping it would leave a copy
-      # with the old credential, so it fails the run.
-      if [[ ${#selected[@]} -gt 0 ]]; then
+      if [[ "$strict" == 1 ]]; then
         printf 'FAIL   %s: has no %s environment, so %s was not written\n' "$r" "$env" "$name"
         failed=$((failed + 1))
       fi
@@ -148,7 +180,7 @@ if [[ "$cmd" == "set" ]]; then
       printf 'FAIL   %s: %s was refused in %s\n' "$r" "$name" "$env"
       failed=$((failed + 1))
     fi
-  done <<<"$repo_list"
+  done <<<"$targets"
   unset value
   printf '%s set, %s failed\n' "$done_count" "$failed"
   [[ "$failed" -eq 0 && "$done_count" -gt 0 ]] || exit 1
@@ -159,32 +191,49 @@ fi
 rows="$(mktemp)"
 trap 'rm -f "$rows"' EXIT
 drift=0
+# check_copy REPO ENV: the flags and one row for each secret ENV should hold in REPO.
+check_copy() {
+  local r="$1" env="$2" held wanted secret line stamp epoch
+  if ! env_locked "$r" "$env"; then
+    printf 'DRIFT  %s: %s is not limited to main\n' "$r" "$env"
+    drift=$((drift + 1))
+  fi
+  held="$(gh api "repos/$owner/$r/environments/$env/secrets" --jq '.secrets[] | "\(.name) \(.updated_at)"')"
+  wanted="$(jq -r --arg e "$env" '(.environments + (.central.environments // {}))[$e][]' "$map")"
+  while IFS= read -r secret; do
+    line="$(grep -F -- "$secret " <<<"$held" || true)"
+    if [[ -z "$line" ]]; then
+      printf 'DRIFT  %s: %s is missing from %s\n' "$r" "$secret" "$env"
+      drift=$((drift + 1))
+    else
+      stamp="${line#* }"
+      epoch="$(jq -nr --arg t "$stamp" '$t | fromdateiso8601')"
+      printf '%s %s %s %s\n' "$secret" "$epoch" "$r" "$stamp" >>"$rows"
+      printf 'OK     %s: %s in %s, updated %s\n' "$r" "$secret" "$env" "$stamp"
+    fi
+  done <<<"$wanted"
+}
 repo_list="$(repos)"
 env_list="$(jq -r '.environments | keys[]' "$map")"
 while IFS= read -r env; do
   while IFS= read -r r; do
     [[ -n "$r" ]] || continue
     has_env "$r" "$env" || continue
-    if ! env_locked "$r" "$env"; then
-      printf 'DRIFT  %s: %s is not limited to main\n' "$r" "$env"
-      drift=$((drift + 1))
-    fi
-    held="$(gh api "repos/$owner/$r/environments/$env/secrets" --jq '.secrets[] | "\(.name) \(.updated_at)"')"
-    wanted="$(jq -r --arg e "$env" '.environments[$e][]' "$map")"
-    while IFS= read -r secret; do
-      line="$(grep -F -- "$secret " <<<"$held" || true)"
-      if [[ -z "$line" ]]; then
-        printf 'DRIFT  %s: %s is missing from %s\n' "$r" "$secret" "$env"
-        drift=$((drift + 1))
-      else
-        stamp="${line#* }"
-        epoch="$(jq -nr --arg t "$stamp" '$t | fromdateiso8601')"
-        printf '%s %s %s %s\n' "$secret" "$epoch" "$r" "$stamp" >>"$rows"
-        printf 'OK     %s: %s in %s, updated %s\n' "$r" "$secret" "$env" "$stamp"
-      fi
-    done <<<"$wanted"
+    check_copy "$r" "$env"
   done <<<"$repo_list"
 done <<<"$env_list"
+# The central repository's own environments must exist: nothing else holds those secrets.
+central_repo="$(jq -r '.central.repository // empty' "$map")"
+central_list="$(jq -r '(.central.environments // {}) | keys[]' "$map")"
+while IFS= read -r env; do
+  [[ -n "$env" ]] || continue
+  if has_env "$central_repo" "$env"; then
+    check_copy "$central_repo" "$env"
+  else
+    printf 'DRIFT  %s: the %s environment is missing\n' "$central_repo" "$env"
+    drift=$((drift + 1))
+  fi
+done <<<"$central_list"
 
 # A copy more than an hour behind the newest of its name was not part of the last rotation.
 if [[ -s "$rows" ]]; then
