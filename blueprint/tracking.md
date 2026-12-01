@@ -163,6 +163,13 @@ and one link join the two.
 | 4. Public progress shows in `ROADMAP.md` and in pull requests. The schedule, the assignee and the discussion stay in the tracker | The owners | `ROADMAP.md`, pull requests |
 | 5. When the work merges, close the issue as completed and move the tracker item to Done | An owner | Both |
 
+An idea in a Discussion is not work yet, so it follows a shorter path. An owner
+records it as an Idea in the tracker's product-discovery space (key `M3LI`),
+with the Discussion's link, and comments only that key on the Discussion. The
+owners score and decide it there. An accepted idea becomes a normal tracker item
+in step 3. The answer to the Discussion says so in a sentence and carries no
+private detail.
+
 Some things stay on GitHub, because they must be public: an outside report and
 its answer, Discussions, `ROADMAP.md` (the OpenSSF Best Practices answer for a
 roadmap links to it, and the tracker cannot be public), security advisories, and
