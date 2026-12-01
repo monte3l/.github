@@ -14,7 +14,8 @@ stay true until something changes are written here.
 {What is being worked on or released next, one bullet each, with a bold title
 and a link to its issue or milestone: `- **Title.** What and why, #12`. A standing
 duty that is never finished has no issue: write `ongoing: true` in it instead,
-as plain text and not in backticks. Leave the section as a single sentence if
+as plain text and not in backticks. Work the maintainers track privately has no
+public issue: write `tracker: M3L-12` in it, the key only and never the title. Leave the section as a single sentence if
 nothing is under way. A paragraph is not an entry, so nothing in prose is
 followed. The rules are in
 [Tracking work](https://github.com/monte3l/.github/blob/main/blueprint/tracking.md#entries).}
