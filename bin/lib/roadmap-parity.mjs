@@ -16,11 +16,11 @@ import { roadmapEntries } from "./roadmap.mjs";
 /** Every rule, with the sentence that names it where a person reads a report. */
 export const RULES = {
   missing: "the repository has no ROADMAP at its registered path, ROADMAP.md or docs/ROADMAP.md",
-  "now-unlinked": "a Now entry links no issue and is not marked ongoing",
-  "link-closed": "an entry whose linked issues are all closed",
+  "now-unlinked": "a Now entry links no issue, names no tracker item and is not marked ongoing",
+  "link-closed": "an entry whose linked issues are all closed and that names no tracker item",
   "work-unlisted": "an open Feature or Task issue that no Now or Next entry links",
   "claim-undated": "an Unverified entry with no checked date",
-  "claim-aged": "an Unverified entry last checked long ago, with no open issue",
+  "claim-aged": "an Unverified entry last checked long ago, with no open issue and no tracker item",
   "revisit-passed": "an entry whose revisit date has passed",
 };
 
@@ -72,16 +72,21 @@ export function parityFindings({ repo, owner, roadmap, issues, stateOf, today, s
       if (PLANNED.has(entry.section) && (ref.repo ?? `${owner}/${repo}`) === `${owner}/${repo}`) listed.add(ref.number);
     }
 
-    // A standing duty is never finished, so it is not an issue: `ongoing: true` says so.
-    if (entry.section === "Now" && entry.issues.length === 0 && !entry.ongoing) add("now-unlinked", entry.title, entry.line);
+    // A standing duty is never finished, so it is not an issue: `ongoing: true` says so. Work the
+    // maintainers track privately has no public issue either: `tracker: KEY-12` says so. Only the key
+    // is public, so the check can say that an entry is tracked and never what the tracker holds.
+    const tracked = entry.trackers.length > 0;
+    if (entry.section === "Now" && entry.issues.length === 0 && !entry.ongoing && !tracked) add("now-unlinked", entry.title, entry.line);
 
-    if (LINKING.has(entry.section)) {
+    // A tracker item is as good as an open issue: the work is still being followed, so a closed
+    // GitHub issue beside it (the issue the work moved from) is not a stale entry.
+    if (LINKING.has(entry.section) && !tracked) {
       const states = entry.issues.map(stateOfRef).filter((state) => state !== null);
       if (states.length > 0 && states.every((state) => state === "closed")) add("link-closed", entry.title, entry.line);
     }
 
     if (entry.section === "Unverified") {
-      const hasOpenIssue = entry.issues.some((ref) => stateOfRef(ref) === "open");
+      const hasOpenIssue = entry.issues.some((ref) => stateOfRef(ref) === "open") || tracked;
       if (entry.checked === null) add("claim-undated", entry.title, entry.line);
       else if (days(entry.checked, today) > staleDays && !hasOpenIssue) add("claim-aged", entry.title, entry.line);
     }

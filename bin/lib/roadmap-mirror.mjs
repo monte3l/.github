@@ -56,6 +56,7 @@ export function dueDate(entry, staleDays = STALE_DAYS) {
 export function mirrorEntries({ owner, repo, path, text, staleDays = STALE_DAYS }) {
   const file = `https://github.com/${owner}/${repo}/blob/main/${path}`;
   return roadmapEntries(text)
-    .filter((entry) => entry.issues.length === 0)
+    // An entry that links an issue is already an item, and one that names a tracker item is already followed in the tracker.
+    .filter((entry) => entry.issues.length === 0 && entry.trackers.length === 0)
     .map((entry) => ({ source: `${file}#${entry.id}`, file, title: `${repo}: ${entry.title}`, section: entry.section, due: dueDate(entry, staleDays) }));
 }

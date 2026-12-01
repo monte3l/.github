@@ -63,6 +63,40 @@ test("ongoing is the key, not the word", () => {
   assert.deepEqual(rules(find(text)), ["now-unlinked"]);
 });
 
+test("now-unlinked: a tracker item is enough, so work tracked privately needs no public issue", () => {
+  const text = roadmap({ Now: "- **Tracked.** tracker: M3L-12\n- **Two.** tracker: M3L-12, M3L-13\n- **Unlinked.** nothing" });
+  assert.deepEqual(find(text).map((f) => [f.rule, f.ref]), [["now-unlinked", "Unlinked"]]);
+});
+
+test("a tracker marker needs a key: the word, an empty value, a lowercase key, a glued suffix and a code span do not count", () => {
+  const text = roadmap({
+    Now: [
+      "- **Word.** the tracker: what it holds",
+      "- **Empty.** tracker:",
+      "- **Quoted.** the `tracker: M3L-12` key",
+      "- **Lower.** tracker: m3l-12",
+      "- **Glued.** tracker: M3L-12abc",
+      "- **Longer.** tracker: CVE-2026-1234",
+    ].join("\n"),
+  });
+  assert.deepEqual(rules(find(text)), Array(6).fill("now-unlinked"));
+});
+
+test("link-closed: a closed issue beside a tracker item is not stale, a closed issue alone still is", () => {
+  const text = roadmap({ Now: "- **Moved.** #1, tracker: M3L-12\n- **Stale.** #1" });
+  assert.deepEqual(find(text, [issue(1, "closed")]).map((f) => [f.rule, f.ref]), [["link-closed", "Stale"]]);
+});
+
+test("claim-aged: an old claim with a tracker item is still being followed", () => {
+  const text = roadmap({ Unverified: "- **Tracked.** checked: 2026-01-01, tracker: M3L-12\n- **Dropped.** checked: 2026-01-01" });
+  assert.deepEqual(find(text).map((f) => [f.rule, f.ref]), [["claim-aged", "Dropped"]]);
+});
+
+test("a tracker item is not an issue link: it does not list an open Feature for work-unlisted", () => {
+  const text = roadmap({ Now: "- **A.** tracker: M3L-12" });
+  assert.deepEqual(rules(find(text, [issue(1, "open", "Feature")])), ["work-unlisted"]);
+});
+
 test("link-closed: every linked issue closed, in Now, Next, limits and claims, but not when one is open", () => {
   const text = roadmap({
     Now: "- **Done.** #1",
@@ -155,6 +189,11 @@ test("the detailed summary names each finding", () => {
 test("the parser reads ongoing from the key only, and not from a code span", () => {
   const text = roadmap({ Now: "- **A.** ongoing: true\n- **B.** ongoing maintenance\n- **C.** the `ongoing: true` key" });
   assert.deepEqual(roadmapEntries(text).filter((e) => e.section === "Now").map((e) => e.ongoing), [true, false, false]);
+});
+
+test("the parser reads the tracker keys from the key only, once each, and not from a code span", () => {
+  const text = roadmap({ Now: "- **A.** tracker: M3L-12\n- **B.** tracker: M3L-12, ABC-3 and tracker: M3L-12\n- **C.** the `tracker: M3L-12` key\n- **D.** no marker" });
+  assert.deepEqual(roadmapEntries(text).filter((e) => e.section === "Now").map((e) => e.trackers), [["M3L-12"], ["M3L-12", "ABC-3"], [], []]);
 });
 
 // ---- the command ---------------------------------------------------------------------------------------------

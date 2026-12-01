@@ -277,7 +277,7 @@ instead.
 | `freshness.yml`, job `upstream` | 05:15 | **Upstream policy changed**: a policy the standard follows (`blueprint/upstream.json`) moved since a person last reviewed it |
 | `freshness.yml`, job `knowledge` | 05:15 | **Knowledge wiki needs review**: a page unreviewed for 180 days, an orphan source card or a dead citation |
 | `freshness.yml`, job `copies` | 05:15 | **Workflow copies are behind their templates** |
-| `freshness.yml`, job `roadmaps` | 05:15 | **Roadmaps disagree with their issues**: counts only. A Now entry with no issue, an entry whose issues are all closed, an open Feature or Task no roadmap lists, a claim undated or unchecked for 90 days, a passed revisit date. See [Tracking work](blueprint/tracking.md#keeping-the-roadmap-and-the-issues-in-step) |
+| `freshness.yml`, job `roadmaps` | 05:15 | **Roadmaps disagree with their issues**: counts only. A Now entry with no issue or tracker item, an entry whose issues are all closed and that names no tracker item, an open Feature or Task no roadmap lists, a claim undated or unchecked for 90 days, a passed revisit date. See [Tracking work](blueprint/tracking.md#keeping-the-roadmap-and-the-issues-in-step) |
 | `org-audit.yml` | 05:45 | **Org baseline drift**: counts only, because this repository is public |
 | `template-sync.yml` | 06:15 | A pull request in each repository with a stale copy |
 | `bestpractices-sync.yml` | daily 05:30 | A pull request in each project where bestpractices.dev holds a newer answer than `.bestpractices.json`, and a tracking issue with a link to save where the file does |

@@ -121,6 +121,7 @@ export function roadmapProblems(text, { today } = {}) {
  * @property {string | null} checked `checked: YYYY-MM-DD` (or a table cell that is only a date): when it was last looked at
  * @property {string | null} revisit `revisit: YYYY-MM-DD`: when to look again
  * @property {boolean} ongoing `ongoing: true`: a standing duty that is never finished, so it links no issue
+ * @property {string[]} trackers the keys after `tracker:` (`tracker: M3L-12`, or several separated by commas): items of the private tracker that track this entry, so it needs no public issue
  * @property {number} line 1-based line of the entry in the file
  */
 
@@ -171,6 +172,13 @@ const DATE_KEY = /\b(checked|revisit):\s*(\d[^\s,;)]*)/g;
 // The word alone is ordinary prose ("ongoing maintenance"), so only the key counts.
 const ONGOING = /\bongoing:\s*true\b/;
 
+// Work the maintainers track in the private tracker has no public issue: `tracker: M3L-12`, or a list
+// (`tracker: M3L-12, M3L-13`). Only the key is written here, never the item's title, because this file
+// is public. Like `ongoing`, the word alone is prose ("the tracker: what it holds"), so only a Jira-style
+// key right after the colon counts, and a code span is cut first so the syntax can be quoted.
+// The key must end the token: `M3L-12abc` and the longer `CVE-2026-1234` are not tracker keys.
+const TRACKER = /\btracker:\s*([A-Z][A-Z0-9]*-\d+(?:\s*,\s*[A-Z][A-Z0-9]*-\d+)*)(?![\w-])/g;
+
 /** @param {string} title @param {string} text @param {number} line @param {string} section @returns {RoadmapEntry & { badDates: string[] }} */
 function makeEntry(section, title, text, line) {
   const dates = { checked: null, revisit: null };
@@ -182,7 +190,8 @@ function makeEntry(section, title, text, line) {
     else badDates.push(`${found[1]}: ${value}`);
   }
   const ongoing = ONGOING.test(bare);
-  return { section, title, id: `${slug(section)}/${slug(title)}`, issues: issueRefs(text), checked: dates.checked, revisit: dates.revisit, ongoing, line, badDates };
+  const trackers = [...new Set([...bare.matchAll(TRACKER)].flatMap((found) => found[1].split(/\s*,\s*/)))];
+  return { section, title, id: `${slug(section)}/${slug(title)}`, issues: issueRefs(text), checked: dates.checked, revisit: dates.revisit, ongoing, trackers, line, badDates };
 }
 
 /** The title of a bullet: its bold lead, else the first sentence, cut at 80 characters. */
