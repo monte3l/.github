@@ -8,7 +8,7 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Now
 
-- **Keep the standard current.** The scheduled checks report and a person decides: `freshness.yml` (pinned tools, upstream policies, the knowledge wiki, stale workflow copies, each roadmap against its issues), `org-audit.yml`, `template-sync.yml` and `project-sync.yml`. A finding never blocks a merge. (ongoing: true)
+- **Keep the standard current.** The scheduled checks report and a person decides: `freshness.yml` (pinned tools, upstream policies, the knowledge wiki, stale workflow copies, each roadmap against its issues), `org-audit.yml` and `template-sync.yml`. A finding never blocks a merge. (ongoing: true)
 
 ## Next 12 months
 
