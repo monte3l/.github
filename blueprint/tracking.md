@@ -12,7 +12,7 @@ Issues can be assigned, closed and counted.
 | ---- | ----- | ---- |
 | Bug | Issue | Type **Bug**, from the bug form |
 | Committed new work | Issue, in a milestone. The maintainers' own planning of it is in the private tracker: see [Public intake and internal planning](#public-intake-and-internal-planning). `ROADMAP.md` links it under Now or Next 12 months | Type **Feature** or **Task** |
-| Direction not yet committed | `ROADMAP.md`, Next 12 months, or a Discussion in Ideas. A members-only idea may be a draft item in the org Project | None |
+| Direction not yet committed | `ROADMAP.md`, Next 12 months, or a Discussion in Ideas. A members-only idea goes in the private tracker | None |
 | Gap, drift or inconsistency | Issue. The scheduled checks open theirs the same way | Type **Gap** |
 | Tech debt or a deprecation | Issue with a target milestone | Type **Debt** |
 | Known limit that is accepted | `ROADMAP.md`, Known limits. Link an issue if a fix is planned | None |
@@ -181,7 +181,7 @@ to know what is going on. It shows, for every repository:
 | ----- | ----------------- |
 | Issues and pull requests, bots included | Added by the hourly sync |
 | Milestones | The built-in Milestone field, and markers on the Roadmap view |
-| Ideas | Open discussions in the **Ideas** category, mirrored as draft items with **Kind** = Idea discussion. A member may also write a draft straight into the Project for an idea that is not for the public |
+| Ideas | Open discussions in the **Ideas** category, mirrored as draft items with **Kind** = Idea discussion. Until the Project is retired, a member may also write a draft straight into it for an idea that is not for the public |
 | Releases | Stable releases of the last 30 days, mirrored as draft items with **Kind** = Release. Pre-releases and drafts are left out |
 | Roadmaps | Each repository's `ROADMAP.md`, linked from the Project README. The Roadmap view plots Start date and Target date |
 | Roadmap entries | Each entry of a `ROADMAP.md` that [links no issue](#entries) (a limit, an unverified claim, a non-goal, a plan with no issue yet, a standing duty), mirrored as a draft item with **Kind** = Roadmap, its **Section**, and a **Due** date. An entry that links an issue is not mirrored, because the issue is already an item |
