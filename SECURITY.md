@@ -16,8 +16,7 @@ repository it is
 > Do not open a public issue for a suspected vulnerability.
 
 Include the affected version, reproduction steps, and the impact you think
-it has. A concern about someone's behaviour is not a vulnerability: report it
-as the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) says.
+it has.
 
 ## What to expect
 
