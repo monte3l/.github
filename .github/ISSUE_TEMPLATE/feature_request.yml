@@ -1,7 +1,6 @@
 name: Feature request
 description: Suggest a change or an addition
 type: Feature
-projects: ["monte3l/5"]
 body:
   - type: markdown
     attributes:
