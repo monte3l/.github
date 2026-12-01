@@ -128,7 +128,7 @@ blocks a merge. It does not say which record is wrong: a closed issue under
 | `work-unlisted` | An open **Feature** or **Task** issue that no **Now** or **Next 12 months** entry links |
 | `claim-undated` | An **Unverified** entry has no `checked:` date |
 | `claim-aged` | An **Unverified** entry was last checked more than 90 days ago and links no open issue and names no `tracker:` item |
-| `revisit-passed` | An entry's `revisit:` date has passed |
+| `revisit-passed` | An entry's `revisit:` date has passed, and the entry names no `tracker:` item. A tracked entry keeps its date in the tracker |
 
 A link to a pull request, to an issue of another owner, or to an issue this run
 did not read is never a finding, because nothing says what state it is in. This
