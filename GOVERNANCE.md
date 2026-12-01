@@ -1,0 +1,71 @@
+# Governance
+
+**In short:** two people own the `monte3l` organization and every repository in it. A change to a shared default needs both of them. If they disagree, it does not merge. This document says who decides what, how an emergency change is made and recorded, who may get access, and where to take a conduct or security concern.
+
+This is the organization-wide document. GitHub does not give a repository this file automatically, so each repository keeps its own `GOVERNANCE.md` that links here and states what is particular to it. A repository's file may tighten these rules but never loosen them.
+
+## Roles
+
+| Role | Held by | Responsibilities |
+| ---- | ------- | ---------------- |
+| **Owner** | [Enrico Lionello](https://github.com/enri3l) (`enri3l`) and [Giulia Montevecchi](https://github.com/giulmonte) (`giulmonte`) | Hold admin on every repository and ownership of the organization. Decide changes to shared defaults together. Are the security contacts |
+| **Repository maintainer** | One owner per repository, named in that repository's `GOVERNANCE.md` | Triages issues, makes repository-local decisions and records them |
+| **Code owner** | Both owners, for every path (`.github/CODEOWNERS`) | Approve pull requests. One approval from a code owner who is not the author is required to merge |
+| **Conduct reviewer** | A person outside the organization | Receives reports about an owner. Reached through an address in the [Code of Conduct](CODE_OF_CONDUCT.md), and not named |
+| **Contributor** | Anyone | Follows [`CONTRIBUTING.md`](CONTRIBUTING.md). Issues and Discussions are the way in, and some repositories accept pull requests from collaborators only |
+
+## Decisions
+
+| Kind of decision | Who decides | How it is recorded |
+| ---------------- | ----------- | ------------------ |
+| A shared default: the files in this repository that other repositories inherit, the `main` ruleset, the required checks, the baseline, the scope of a secret | **Both owners.** If they disagree, the change does not merge | The pull request, which carries the reasoning. A decision that shapes the project is also a record in `docs/decisions/` or a page of the `knowledge/` wiki |
+| A repository-local matter | That repository's maintainer | The pull request, or a record in that repository's `docs/decisions/` |
+| A security finding | Both owners, as the security contacts | [`SECURITY.md`](SECURITY.md), and a GitHub security advisory |
+| A conduct report | Not the owners alone: see the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | Nowhere public. Reports are never recorded in the organization's shared tools |
+| A change to this document | Both owners | The pull request |
+
+A person who disagrees with a decision can reopen it in the issue or Discussion where it was made.
+
+## Emergency changes
+
+The `main` ruleset has an empty bypass list on purpose, so nobody can skip a review. If one owner is unavailable, the other cannot approve their own pull request. **One owner may switch a repository's ruleset to `disabled` and back, alone, in these cases only:**
+
+- **A security fix must ship** and the other owner cannot approve it in time.
+- **A required check is broken for everyone** and blocks every merge, including its own repair.
+- **An account, token or signing key is compromised**, and the fix needs a change the ruleset would block.
+
+It is never for convenience, or to merge something the other owner declined.
+
+| Step | When |
+| ---- | ---- |
+| The owner who acts tells the other owner | At once, by any channel |
+| The ruleset is switched back on | Within **24 hours** |
+| The owner records what was done, why and for how long | Within **24 hours**, in the maintainers' private log, and in the pull request if there was one |
+| The other owner confirms the ruleset is on | Within one business day |
+| An owner confirms it again | In the next monthly admin check |
+
+## Access
+
+Access covers membership of the organization, a repository role, an environment reviewer, a GitHub App installation, and any credential.
+
+- **Two-factor authentication is required** for every account with write access: an authenticator app, a passkey or a hardware key. SMS alone is not accepted.
+- **Granting.** Only an owner grants access, and the other owner agrees first. Access starts at `triage`, moves to `write` after accepted contributions, and to `admin` or ownership only for a co-maintainer. Write access counts as access to secrets, because a workflow run from a branch can reach them.
+- **Review.** Access is reviewed every year, and at once when a role changes. A collaborator inactive for 12 months is reduced to `triage` or removed.
+- **Leaving.** When someone leaves or loses a role, an owner works through a checklist that covers the organization, repositories, environments, Apps, secrets, signing keys, `CODEOWNERS` entries and their copy of the emergency kit. The secrets they could read are rotated.
+- **Credentials** are never shared in a message or a file.
+
+## Continuity
+
+If one owner becomes unavailable, the other must still be able to triage, merge and respond to a report within about a week. Both owners hold GitHub administration independently, and the `main` ruleset requires signed commits without naming a key, so a lost key blocks commits only until its owner configures a new one. Each owner keeps an emergency access kit for their own accounts. It and its executor are kept private, because naming a person or storing a secret in a public repository would defeat the purpose.
+
+## Releases
+
+A release is a normal change with a gate. A code owner other than its author approves the release pull request, and where a registry is involved the release runs through a protected environment. Each repository states in its `SECURITY.md` how to verify a release and whether its tags are signed.
+
+## Where to take a concern
+
+| Concern | Go to |
+| ------- | ----- |
+| A suspected vulnerability | [`SECURITY.md`](SECURITY.md), through private vulnerability reporting. Never a public issue |
+| Behaviour that breaks the Code of Conduct | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md#enforcement) |
+| A bug, a gap or a request | An issue or a Discussion, as in [`CONTRIBUTING.md`](CONTRIBUTING.md) |
