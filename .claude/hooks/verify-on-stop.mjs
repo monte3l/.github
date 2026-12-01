@@ -52,6 +52,9 @@ const TESTS = [
   // The ROADMAP parser, the parity check against issues, the policy they read, and the job that runs it:
   // "roadmap" is a prefix, so it runs roadmap.test.mjs and roadmap-parity.test.mjs.
   [/^bin\/(lib\/)?roadmap(-parity)?\.mjs$|^blueprint\/tracking\.md$|^\.github\/workflows\/freshness\.yml$/, ["roadmap"]],
+  // The required checks in the main ruleset against the places blueprint/README.md lists them. The docs-kit
+  // check does not read those, so only this test notices when one of them drifts.
+  [/^blueprint\/(README\.md|rulesets\/main-branch\.json)$|^tests\/ruleset-docs-parity\.test\.mjs$/, ["ruleset-docs-parity"]],
   // The answer sync, its tracking issue and its public run page, and the environment it runs in.
   [/^bin\/(lib\/)?bestpractices|^\.github\/workflows\/bestpractices-sync\.yml$|^\.github\/environments\.json$/, ["bestpractices-", "environments-listed"]],
   [/^bin\/new-repo\.sh$/, ["new-repo"]],
