@@ -11,7 +11,6 @@ This is the organization-wide document. GitHub does not give a repository this f
 | **Owner** | [Enrico Lionello](https://github.com/enri3l) (`enri3l`) and [Giulia Montevecchi](https://github.com/giulmonte) (`giulmonte`) | Hold admin on every repository and ownership of the organization. Decide changes to shared defaults together. Are the security contacts |
 | **Repository maintainer** | One owner per repository, named in that repository's `GOVERNANCE.md` | Triages issues, makes repository-local decisions and records them |
 | **Code owner** | Both owners, for every path (`.github/CODEOWNERS`) | Approve pull requests. One approval from a code owner who is not the author is required to merge |
-| **Conduct reviewer** | A person outside the organization | Receives reports about an owner. Reached through an address in the [Code of Conduct](CODE_OF_CONDUCT.md), and not named |
 | **Contributor** | Anyone | Follows [`CONTRIBUTING.md`](CONTRIBUTING.md). Issues and Discussions are the way in, and some repositories accept pull requests from collaborators only |
 
 ## Decisions
@@ -21,7 +20,7 @@ This is the organization-wide document. GitHub does not give a repository this f
 | A shared default: the files in this repository that other repositories inherit, the `main` ruleset, the required checks, the baseline, the scope of a secret | **Both owners.** If they disagree, the change does not merge | The pull request, which carries the reasoning. A decision that shapes the project is also a record in `docs/decisions/` or a page of the `knowledge/` wiki |
 | A repository-local matter | That repository's maintainer | The pull request, or a record in that repository's `docs/decisions/` |
 | A security finding | Both owners, as the security contacts | [`SECURITY.md`](SECURITY.md), and a GitHub security advisory |
-| A conduct report | Both owners, or the outside reviewer for a report about an owner: see the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | Not recorded. A report stays with the responders and is deleted 12 months after the case closes |
+| A conduct report | Both owners, except that an owner named in a report takes no part. A report about an owner goes to GitHub Support: see the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | Not recorded anywhere else. A report stays in the private report, and the owners remove what they can 12 months after the case closes |
 | A change to this document | Both owners | The pull request |
 
 A person who disagrees with a decision can reopen it in the issue or Discussion where it was made.

@@ -40,36 +40,39 @@ Examples of unacceptable behavior:
 
 ### How to report
 
-| Your report is about | Send it to |
-| -------------------- | ---------- |
-| Anyone except an owner | **[conduct address: to be set]**. It reaches both owners of the organization, and nobody else |
-| An owner | **[reviewer address: to be set]**. It reaches a reviewer outside the organization, so the owner concerned never sees it |
+| Your report is about | Report it through |
+| -------------------- | ----------------- |
+| Anyone except an owner | A private report in the **Security** tab of the repository concerned: **Report a vulnerability**, with a title that starts with `Conduct:`. Both owners read it, and nobody else |
+| An owner | **GitHub.** Use **Report abuse** on the account, or **Report content** on the comment, issue or pull request, and send it to GitHub Support |
 
-Do not use a repository's **Security** tab for a conduct report. That route is
-for vulnerabilities, and the maintainers read it as such. Do not open an issue
-either: it is visible to everyone, and a report stays private.
+The organization has two members, and both owners can open anything sent
+through the **Security** tab. So do not use it for a report about an owner: the
+owner concerned would read it. GitHub Support is the independent party for that
+case. You can also report anyone to GitHub Support at any time. Do not open an
+issue: it is visible to everyone, and a report stays private.
 
 ### What happens next
 
-1. **Acknowledgement.** A responder acknowledges the report within 7 days.
-2. **Recusal.** Anyone named in a report, or with a conflict of interest, takes
-   no part in it. For a report about an owner, the reviewer investigates and
-   recommends a response, and the other owner carries it out.
+1. **Acknowledgement.** An owner acknowledges the report within 7 days.
+2. **Recusal.** An owner who is named in a report, or who has a conflict of
+   interest, takes no part in it. If a report is about one owner, the other
+   owner decides alone and writes the outcome in the report. If it is about
+   both, it goes to GitHub Support.
 3. **Response.** The responder chooses the mildest step that works, in this
    order: a private warning, a temporary limit on activity, a temporary
    suspension, a permanent ban. A serious case may skip steps.
-4. **Appeal.** The person concerned may appeal once, within 14 days. The
-   outside reviewer hears an appeal against a decision the owners made. An
-   appeal against a response the reviewer recommended is heard by the owner who
-   was not concerned, who may ask the reviewer to explain it. The outcome of an
-   appeal is final.
+4. **Appeal.** The person concerned may appeal once, within 14 days. An owner
+   who did not decide the first time decides the appeal. If both did, both look
+   at it again. There is no independent body inside the organization, so a
+   person who thinks the owners acted unfairly can report that to GitHub
+   Support.
 
 ### Privacy
 
-Responders keep the reporter's identity and the contents of a report private,
-and share them only as far as needed to act. A report is never recorded in a
-repository, an issue, a chat or any other shared tool of the organization.
-The contents are deleted 12 months after the case closes.
+Only the owners who handle a report read it. It stays in the private report
+and is not copied into an issue, a pull request, a chat or the owners' planning
+tools. Twelve months after a case closes, the owners remove what they are able
+to. GitHub keeps its own records of a report.
 
 ## Attribution
 
