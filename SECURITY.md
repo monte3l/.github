@@ -18,6 +18,11 @@ repository it is
 Include the affected version, reproduction steps, and the impact you think
 it has.
 
+The same form also receives reports that are not vulnerabilities. The
+[Code of Conduct](CODE_OF_CONDUCT.md#enforcement) asks for a title that starts
+with `Conduct:`, and a privacy request that has to stay private starts with
+`Privacy:`. The targets below are for vulnerabilities only.
+
 ## What to expect
 
 | Step              | Target                                                                                                                                              |
