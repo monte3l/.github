@@ -533,6 +533,8 @@ The rules for edits are under [Changing a default](#changing-a-default). See
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) -- how to contribute. Its wording is
   written for other repositories.
 - [`SECURITY.md`](SECURITY.md) -- reporting a vulnerability.
+- [`PRIVACY.md`](PRIVACY.md) -- the organization's privacy notice. It is
+  published on the docs site, but other repositories do not inherit it.
 - [`knowledge/README.md`](knowledge/README.md) -- the index of the knowledge
   base: decisions and research, each page with its sources and review date.
 - [`SUPPORT.md`](SUPPORT.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) --

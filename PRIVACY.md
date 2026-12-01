@@ -6,7 +6,7 @@ This is the organization-wide notice. It describes what the projects do, and it 
 
 ## Who is responsible
 
-The two owners of the organization, [Enrico Lionello](https://github.com/enri3l) and [Giulia Montevecchi](https://github.com/giulmonte), decide why and how the projects handle personal data. See the [governance document](https://github.com/monte3l/.github/blob/main/GOVERNANCE.md).
+The two owners of the organization, [Enrico Lionello](https://github.com/enri3l) and [Giulia Montevecchi](https://github.com/giulmonte), decide why and how the projects handle personal data. For a conduct report about an owner, a reviewer outside the organization is also responsible for what the report contains. See the [governance document](https://github.com/monte3l/.github/blob/main/GOVERNANCE.md).
 
 ## What is public
 
@@ -24,12 +24,13 @@ You can keep your real email address out of the history. Turn on **Keep my email
 | Service | What for | What it holds | How long |
 | ------- | -------- | ------------- | -------- |
 | **GitHub** | Hosting the code, issues and automation | Everything under "What is public", plus account data that GitHub holds under its own terms | As GitHub keeps it |
-| **Cloudflare** | Serving the docs sites | The requests for those pages, which include IP addresses, as any web host sees them | As Cloudflare keeps its logs |
+| **Cloudflare** | Serving the docs sites | The requests for those pages, which include IP addresses, as any web host sees them, and the error reports that browsers send to it | As Cloudflare keeps its logs |
+| **Anthropic** (Claude) | Answering a maintainer who mentions `@claude` in an issue or pull request of a repository that uses the Claude workflow | The text of that issue or pull request, the comments in it, and the usernames in them | As Anthropic keeps it under its terms |
 | **Atlassian** (Jira and Confluence) | The owners' private planning | The owners' names and email addresses. When we accept a public issue, its text and the author's GitHub username may be copied into the private tracker | While the work needs it |
 | **Slack** | The owners' day-to-day coordination | The owners' names and email addresses, and what they write to each other | Slack's free plan deletes content after one year |
 | **Conduct reports** | Handling a report under the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | What the reporter and the responders write, kept only in the responders' own mailboxes and never in a shared tool | Deleted 12 months after the case closes |
 
-Atlassian and Slack process this data for us as service providers. We do not sell personal data, and we do not use it for advertising.
+Atlassian, Slack and Anthropic process this data for us as service providers. We do not sell personal data, and we do not use it for advertising.
 
 ## Why we hold it
 
@@ -41,4 +42,4 @@ You can ask what we hold about you, ask us to correct it, or ask us to delete it
 
 ## Changes to this page
 
-A change to this page goes through a pull request like any other, and both owners approve it.
+A change to this page goes through a pull request like any other.
