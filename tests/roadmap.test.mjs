@@ -189,6 +189,18 @@ test("markup is dropped from a title but an underscore inside a name is kept", (
   assert.equal(roadmapEntries(text)[0].title, "A claude plugin eval case cannot seed CLAUDE_PLUGIN_DATA");
 });
 
+test("a numbered item is an entry, so a plan written in order is followed like a bulleted one", () => {
+  const text = good().replace("## Next 12 months\n\nx", "## Next 12 months\n\n1. **First.** Do this, #7.\n2) **Second.** Then that.\n   A continuation line.\n10. **Tenth.** Last.");
+  const next = roadmapEntries(text).filter((entry) => entry.section === "Next 12 months");
+  assert.deepEqual(next.map((entry) => entry.title), ["First", "Second", "Tenth"]);
+  assert.deepEqual(next[0].issues, [{ repo: null, number: 7 }]);
+});
+
+test("a number that is not a list marker is not an entry", () => {
+  const text = good().replace("## Next 12 months\n\nx", "## Next 12 months\n\n2026 was a year.\n3.14 is pi.\n1.5x faster.");
+  assert.deepEqual(roadmapEntries(text).filter((entry) => entry.section === "Next 12 months"), []);
+});
+
 test("prose paragraphs are not entries, so a Now written as prose has none", () => {
   const text = good().replace("## Now: the 1.x series\n\nx", "## Now: the 1.x series\n\nThe API is frozen. Nothing else is under way.");
   assert.deepEqual(roadmapEntries(text).filter((entry) => entry.section === "Now"), []);
