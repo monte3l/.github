@@ -80,7 +80,7 @@ claim names who said it and when. Neither is an issue until someone means to act
 ### Entries
 
 Each section is a list of **entries**, so a script can follow one from run to
-run and a person can find it in the Project without opening the file. An entry
+run and a person can point to it by its title. An entry
 is one top-level bullet, one numbered item (for a plan written in the order it
 will be done), or one row of the Unverified table. Prose between entries is
 fine, but a paragraph is not an entry: a **Now** written as prose has none, and
@@ -171,84 +171,17 @@ the findings that scheduled checks open under the `freshness` label.
 > They are public. A comment on an issue carries the tracker's key and nothing
 > else from it.
 
-## Milestones and the org Project
-
-> [!NOTE]
-> The org Project is being retired. The maintainers' planning has moved to the
-> private tracker (see above), and the Project stays only until that move is
-> checked. Do not start to rely on it.
+## Milestones
 
 A **milestone** is a repository's release or a dated target. Use one when work
 is bound to a release, and not otherwise.
-
-The org Project **monte3l planning** is the organization's hub. It is private,
-so only members see it, and it exists so that nobody has to open each repository
-to know what is going on. It shows, for every repository:
-
-| Shows | How it gets there |
-| ----- | ----------------- |
-| Issues and pull requests, bots included | Added by the hourly sync |
-| Milestones | The built-in Milestone field, and markers on the Roadmap view |
-| Ideas | Open discussions in the **Ideas** category, mirrored as draft items with **Kind** = Idea discussion. Until the Project is retired, a member may also write a draft straight into it for an idea that is not for the public |
-| Releases | Stable releases of the last 30 days, mirrored as draft items with **Kind** = Release. Pre-releases and drafts are left out |
-| Roadmaps | Each repository's `ROADMAP.md`, linked from the Project README. The Roadmap view plots Start date and Target date |
-| Roadmap entries | Each entry of a `ROADMAP.md` that [links no issue](#entries) and names no `tracker:` item (a limit, an unverified claim, a non-goal, a plan with no issue yet, a standing duty), mirrored as a draft item with **Kind** = Roadmap, its **Section**, and a **Due** date. An entry that links an issue is not mirrored, because the issue is already an item |
-
-A Project can hold only issues, pull requests and draft issues. Discussions,
-milestones, releases and roadmap entries cannot be items, which is why those rows
-are fields, drafts and links. A mirror is read-only in spirit: the discussion, the
-release or the `ROADMAP.md` stays the source, and the draft carries its link in
-**Source**. Edit the file, not the item. An item is matched by its **Source**, the
-file's URL with the entry's id as the fragment, so it survives a line moving and
-is a new item only if the entry's title or its section changes. An entry that is
-gone from the file, or that now links an issue, is set to Done and never deleted.
-So are the entries of a repository that is archived, or that the sync can no
-longer see. **Due** is the
-entry's `revisit:` date, or the day an unverified claim goes 90 days without a
-check. The sync skips the entries, and says so in its log, until
-`bin/project-config.mjs --apply` has added the **Roadmap** Kind option and the
-**Section** and **Due** fields.
-
-The issue forms no longer name the Project, so the sync (`project-sync.yml`) is
-what adds an issue to it. It runs hourly, adds and updates, and never removes or
-archives an item. The Project's one built-in auto-add rule covers a single
-repository on the Free plan.
-
-| Field | Source |
-| ----- | ------ |
-| Status | The Project's own field: Backlog, Todo, In progress, In review, Done, Not planned, Duplicate. GitHub's issue statuses (public preview) use the same names and follow it when the names match |
-| Type | The issue type |
-| Priority, Effort, Start date, Target date | Org issue fields, shown on the issue and in the Project |
-| Kind, Source | Project fields the sync sets on a mirrored draft |
-| Section, Due | Project fields the sync sets on a mirrored roadmap entry: which of the five sections it is in, and when to look at it again |
-
-The views are listed in `blueprint/project.json`, which `bin/project-config.mjs`
-checks against the live Project:
-
-| View | Answers |
-| ---- | ------- |
-| My work | What is assigned to me |
-| Review requests | Pull requests waiting on me |
-| In flight | What is under way, by Status |
-| Triage | Issues with no Priority |
-| Pull requests | Every open pull request, by repository |
-| Ideas | Mirrored discussions and members' drafts |
-| Roadmap | What ships when, by Start date and Target date |
-| Recently changed | What was closed, merged or released in the last 30 days |
-| All open | Everything not Done, by repository. Roadmap entries are left out: they are not work |
-| Roadmaps | The mirrored roadmap entries, by Section: every limit, unverified claim, non-goal and unlinked plan of every repository in one place |
-| Due for re-check | The mirrored entries that have a Due date, soonest first. A date in the past is overdue |
-
-Closed and merged items are archived after 30 days without an update, so
-**Recently changed** is the last 30 days and the Project does not fill up.
 
 ## Discussions
 
 Questions, support requests and ideas are Discussions in `monte3l/.github`: the
 **Q&A** and **Ideas** categories. GitHub's guidance is that Discussions suit open
 questions and early ideas, and issues suit work someone will do. Convert a
-Discussion to an issue once someone commits to it. The org Project mirrors the
-open **Ideas** discussions, so members see them next to the work.
+Discussion to an issue once someone commits to it.
 
 ## What the baseline reports
 
@@ -282,13 +215,4 @@ organization. They are done once.
 | ---- | ----- | ----- |
 | Issue types | Organization settings, Planning, Issue types | The six above. Check that no issue uses a type before you delete it |
 | Issue fields | Organization settings, Planning, Issue fields | Priority, Effort, Start date and Target date, which every organization starts with. Make a field public if outsiders should see it |
-| Project | Organization, Projects | **monte3l planning**, private, linked to every repository. Run `bin/project-config.mjs` to see what differs from `blueprint/project.json`, and `--apply` to set the title, README, Status options, fields and views. It never deletes anything |
-| Project, by hand | The Project's own settings | What the API cannot set, printed by `bin/project-config.mjs` as `SKIP` lines: each view's grouping, sort, slice and roadmap dates, and the built-in workflows (Item added to Backlog, Item closed and Pull request merged to Done, auto-archive after 30 days, auto-add of sub-issues) |
 | Discussions | Organization settings, Discussions | Source repository `monte3l/.github`, with Q&A and Ideas |
-| Sync App | Organization settings, GitHub Apps | `monte3l-planning`, no webhook. Organization permission **Projects**: read and write. Repository permissions **Issues**, **Pull requests**, **Discussions**, **Contents** and **Metadata**: read. After adding a permission, accept it on the organization's installation |
-| Sync environment | `monte3l/.github`, Settings, Environments | `project-backfill`, deployment branches limited to `main`, with the secrets `PLANNING_APP_CLIENT_ID` and `PLANNING_APP_PRIVATE_KEY`. The name is from the job's first version and is kept so no secret has to move |
-| Project number | `monte3l/.github`, Settings, Variables | `PLANNING_PROJECT_NUMBER`, the number in the Project's address. The number does not change when the Project is renamed |
-
-The sync is `.github/workflows/project-sync.yml`, which runs `bin/project-sync.mjs`.
-It runs hourly and by hand, and by hand it only counts unless `dry_run` is turned
-off. Its log and summary carry counts only, because this repository is public.
