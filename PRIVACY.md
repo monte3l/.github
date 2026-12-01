@@ -6,7 +6,7 @@ This is the organization-wide notice. It describes what the projects do, and it 
 
 ## Who is responsible
 
-The two owners of the organization, [Enrico Lionello](https://github.com/enri3l) and [Giulia Montevecchi](https://github.com/giulmonte), decide why and how the projects handle personal data. For a conduct report about an owner, a reviewer outside the organization is also responsible for what the report contains. See the [governance document](https://github.com/monte3l/.github/blob/main/GOVERNANCE.md).
+The two owners of the organization, [Enrico Lionello](https://github.com/enri3l) and [Giulia Montevecchi](https://github.com/giulmonte), decide why and how the projects handle personal data. See the [governance document](https://github.com/monte3l/.github/blob/main/GOVERNANCE.md).
 
 ## What is public
 
@@ -28,7 +28,7 @@ You can keep your real email address out of the history. Turn on **Keep my email
 | **Anthropic** (Claude) | Answering a maintainer who mentions `@claude` in an issue or pull request of a repository that uses the Claude workflow | The text of that issue or pull request, the comments in it, and the usernames in them | As Anthropic keeps it under its terms |
 | **Atlassian** (Jira and Confluence) | The owners' private planning | The owners' names and email addresses. When we accept a public issue, its text and the author's GitHub username may be copied into the private tracker | While the work needs it |
 | **Slack** | The owners' day-to-day coordination | The owners' names and email addresses, and what they write to each other | Slack's free plan deletes content after one year |
-| **Conduct reports** | Handling a report under the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | What the reporter and the responders write, kept only in the responders' own mailboxes and never in a shared tool | Deleted 12 months after the case closes |
+| **Conduct reports** | Handling a report under the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | What the reporter and the owners who handle it write, kept in the private report on GitHub and not copied into any other tool | The owners remove what they are able to 12 months after the case closes. GitHub keeps its own records |
 
 Atlassian, Slack and Anthropic process this data for us as service providers. We do not sell personal data, and we do not use it for advertising.
 
@@ -38,7 +38,7 @@ To run the projects: to review contributions, to record that you had the right t
 
 ## Asking us
 
-You can ask what we hold about you, ask us to correct it, or ask us to delete it. Write to **[privacy contact address: to be set]**. We answer within a month. We will tell you plainly what we can and cannot remove: a commit in the history stays, and a comment or an entry in our private tools can go.
+You can ask what we hold about you, ask us to correct it, or ask us to delete it. Open an issue in [`monte3l/.github`](https://github.com/monte3l/.github/issues/new/choose) titled "Privacy request", and say what you want and where it is, without putting private details in it. If you need to say something private, use **Report a vulnerability** in that repository's Security tab with a title that starts with `Privacy:`. Only the owners read it. We answer within a month. We will tell you plainly what we can and cannot remove: a commit in the history stays, and a comment or an entry in our private tools can go.
 
 ## Changes to this page
 
