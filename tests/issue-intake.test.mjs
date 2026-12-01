@@ -24,7 +24,7 @@ test("there are issue forms to check", () => {
 test("no issue form names an org Project", () => {
   for (const form of forms) {
     const text = read(".github", "ISSUE_TEMPLATE", form);
-    assert.ok(!/^projects:/m.test(text), `${form} hard-codes a Project: the sync adds issues, not the form`);
+    assert.ok(!/^projects:/m.test(text), `${form} hard-codes a Project: issue forms must not name one`);
   }
 });
 
