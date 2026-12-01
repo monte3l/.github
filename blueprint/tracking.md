@@ -11,7 +11,7 @@ Issues can be assigned, closed and counted.
 | Item | Place | Tool |
 | ---- | ----- | ---- |
 | Bug | Issue | Type **Bug**, from the bug form |
-| Committed new work | Issue, in a milestone or the org Project. `ROADMAP.md` links it under Now or Next 12 months | Type **Feature** or **Task** |
+| Committed new work | Issue, in a milestone. The maintainers' own planning of it is in the private tracker: see [Public intake and internal planning](#public-intake-and-internal-planning). `ROADMAP.md` links it under Now or Next 12 months | Type **Feature** or **Task** |
 | Direction not yet committed | `ROADMAP.md`, Next 12 months, or a Discussion in Ideas. A members-only idea may be a draft item in the org Project | None |
 | Gap, drift or inconsistency | Issue. The scheduled checks open theirs the same way | Type **Gap** |
 | Tech debt or a deprecation | Issue with a target milestone | Type **Debt** |
@@ -137,7 +137,38 @@ An accepted record is not edited. A later one that replaces it says so, and the
 old record links forward. `monte3l/.github` keeps its decisions as pages of the
 `knowledge/` wiki, which count as its records.
 
+## Public intake and internal planning
+
+GitHub Issues and Discussions are the only public way to reach the maintainers.
+What the maintainers schedule, assign and discuss among themselves lives in a
+private Jira project, which this document calls the private tracker. One label
+and one link join the two.
+
+| Step | Who | Where |
+| ---- | --- | ----- |
+| 1. Report or ask | Anyone | An issue form, or a Discussion |
+| 2. Triage. An accepted item gets the `accepted` label | An owner | The GitHub issue |
+| 3. Record it in the tracker, with the repository as its component and a link back to the issue, then comment the tracker's key on the issue | An owner | The private tracker, then the issue |
+| 4. Public progress shows in `ROADMAP.md` and in pull requests. The schedule, the assignee and the discussion stay in the tracker | The owners | `ROADMAP.md`, pull requests |
+| 5. When the work merges, close the issue as completed and move the tracker item to Done | An owner | Both |
+
+Some things stay on GitHub, because they must be public: an outside report and
+its answer, Discussions, `ROADMAP.md` (the OpenSSF Best Practices answer for a
+roadmap links to it, and the tracker cannot be public), security advisories, and
+the findings that scheduled checks open under the `freshness` label.
+
+> [!WARNING]
+> Nothing private goes the other way. Never copy a detail, a schedule or a note
+> from the tracker into an issue, a pull request, a commit or a roadmap line.
+> They are public. A comment on an issue carries the tracker's key and nothing
+> else from it.
+
 ## Milestones and the org Project
+
+> [!NOTE]
+> The org Project is being retired. The maintainers' planning has moved to the
+> private tracker (see above), and the Project stays only until that move is
+> checked. Do not start to rely on it.
 
 A **milestone** is a repository's release or a dated target. Use one when work
 is bound to a release, and not otherwise.
@@ -170,12 +201,10 @@ check. The sync skips the entries, and says so in its log, until
 `bin/project-config.mjs --apply` has added the **Roadmap** Kind option and the
 **Section** and **Due** fields.
 
-The issue forms add a new issue to the Project through `projects:`, but GitHub
-does that only when the person filing the issue can write to the Project. A
-report from outside the org is created and left off the board, and the Project's
-one built-in auto-add rule covers a single repository on the Free plan. The sync
-(`project-sync.yml`) runs hourly and fills in what both miss. It adds and
-updates, and never removes or archives an item.
+The issue forms no longer name the Project, so the sync (`project-sync.yml`) is
+what adds an issue to it. It runs hourly, adds and updates, and never removes or
+archives an item. The Project's one built-in auto-add rule covers a single
+repository on the Free plan.
 
 | Field | Source |
 | ----- | ------ |

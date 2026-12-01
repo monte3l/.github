@@ -17,6 +17,8 @@ read that one first if it exists.
   [`SECURITY.md`](SECURITY.md). Never in a public issue.
 - Where a bug, a gap, a known limit or a plan is recorded is in the
   [tracking policy](https://github.com/monte3l/.github/blob/main/blueprint/tracking.md).
+  Issues and Discussions are the only public way in. The maintainers plan
+  the work they accept in a private tracker, and say so on the issue.
 
 ## Commits
 
