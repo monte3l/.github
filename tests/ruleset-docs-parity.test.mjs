@@ -36,7 +36,9 @@ test("the warning about applying the ruleset names every required check", () => 
   assert.ok(start >= 0, "blueprint/README.md lost the sentence that starts 'The blueprint requires the'");
   const end = readme.indexOf("SHA-pinned", start);
   assert.ok(end > start, "the sentence no longer ends at 'SHA-pinned'");
-  assert.deepEqual(unmentioned(readme.slice(start, end), required), [], "the warning is missing required checks");
+  // The sentence is a wrapped blockquote: join its lines so a name split across two of them still counts.
+  const sentence = readme.slice(start, end).replace(/\n>\s?/g, " ");
+  assert.deepEqual(unmentioned(sentence, required), [], "the warning is missing required checks");
 });
 
 test("the comparison reports a check that a text leaves out", () => {
