@@ -27,7 +27,7 @@ as the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) says.
 | Confirm or reject | Within 14 days of acknowledging                                                                                                                     |
 | Rate the severity | With [CVSS v4.0](https://www.first.org/cvss/v4-0/), recording any evidence of exploitation                                                          |
 | Fix               | Within 60 days of confirming a medium, high or critical vulnerability. A critical one gets a status update every 7 days                            |
-| Disclose          | A published GitHub security advisory when the fix is released, or after 90 days if you agree there is nothing to wait for. We credit you unless you decline |
+| Disclose          | A published GitHub security advisory when the fix is released, or after 90 days, whichever comes first, unless we agree a later date with you. We credit you unless you decline |
 
 These are targets for small maintainer teams, not a service-level agreement.
 A repository's own `SECURITY.md` states which versions it supports.
@@ -95,8 +95,8 @@ it is forgotten.
 | ----- | ----- | --------- | ------------ |
 | Branch-Protection | 8 | 2027-12-01 | The top tier asks for two approvals. The organization has two members, so a PR has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Every other protection is on: a code-owner approval, approval of the last push, stale-review dismissal, an up-to-date branch, required checks, signed commits, and no force-push or deletion |
 | Maintained | 0 | Remove the row after 2026-12-28 | Scorecard scores any repository under 90 days old as 0. This one was created on 2026-09-29, so it resolves itself on 2026-12-28 |
-| Fuzzing | 0 | 2027-12-01 | Not applicable. The repository holds Markdown, JSON and one bash script that calls `gh`. It has no parser of untrusted input, and no dependencies to fuzz |
-| CII-Best-Practices | 0 | 2027-12-01 | Not applicable. This is a community-health and configuration repository, not a software project with releases, tests or a build. The code repositories register for the badge instead |
+| Fuzzing | 0 | 2027-12-01 | Not applicable. The repository holds Markdown, JSON, and bash and Node scripts that call `gh` and read other repositories' files. It has no service or library API for anyone to fuzz, and the scripts run in CI on inputs from the organization's own repositories |
+| CII-Best-Practices | 0 | 2027-12-01 | Not applicable. This is a community-health and configuration repository that publishes no releases. The code repositories register for the badge instead |
 
 ## Accepted: organization secrets
 
@@ -113,5 +113,7 @@ and the `main` ruleset requires a code-owner approval, so a workflow change
 cannot merge unreviewed. A secret that can do more than release is kept out of
 the organization's secrets. The Cloudflare and janitor secrets are environment
 secrets limited to `main` (see `blueprint/env-secrets.json` and
-`.github/environments.json`). Both owners review this risk each year, and the
-next review is due 2027-12-01.
+`.github/environments.json`). Those files record the names and scopes of this
+repository's secrets, and the owners' private secrets register tracks the next
+rotation of each. Both owners review this risk each year, and the next review is
+due 2027-12-01.
