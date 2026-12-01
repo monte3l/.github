@@ -32,21 +32,6 @@ as the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) says.
 These are targets for small maintainer teams, not a service-level agreement.
 A repository's own `SECURITY.md` states which versions it supports.
 
-## Safe harbour
-
-We will not take legal action against a person who researches and reports a
-vulnerability in good faith under this policy, and we will not ask a platform
-to act against them. Good faith means that you:
-
-- test only against your own accounts and data,
-- do not access, change or keep another person's data,
-- do not degrade a service or run a denial-of-service test,
-- give us a reasonable time to fix the problem before you disclose it, and
-- do not demand payment.
-
-This is a statement of intent by the maintainers. It does not bind GitHub or
-any other third party, and it is not legal advice.
-
 ## Scope
 
 A vulnerability in a `monte3l` repository or in what it publishes. Issues in
