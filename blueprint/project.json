@@ -2,12 +2,14 @@
   "$comment": "The declared state of the org Project (monte3l planning). bin/project-config.mjs reports drift and, with --apply, sets what the GraphQL API allows: title, description, README, Status options, custom fields, issue fields, and each view's name, layout and filter. Group, sort, slice, roadmap dates, visible columns and the built-in workflows are not settable through the API: they are printed as a checklist from the `ui` and `workflows` keys. A view is matched by name (or `renamedFrom`); nothing is ever deleted. Filters use only the syntax on docs.github.com 'Filtering projects' (a space is AND, a comma is OR inside one field, a hyphen negates). Cross-field OR is left out on purpose: the docs say it is unsupported.",
   "title": "monte3l planning",
   "shortDescription": "Cross-repo hub for the monte3l organization: issues, pull requests, ideas, milestones, releases and roadmaps in one place. Policy: https://github.com/monte3l/.github/blob/main/blueprint/tracking.md",
-  "readmeIntro": "One private view of the whole organization, so nobody has to open each repository. Issues and pull requests are added hourly. Open Ideas discussions and stable releases appear as draft items marked by Kind. Where an item belongs is set by the org tracking policy (blueprint/tracking.md). Limits, direction and non-goals stay in each repo's ROADMAP.md.",
+  "readmeIntro": "One private view of the whole organization, so nobody has to open each repository. Issues and pull requests are added hourly. Open Ideas discussions, stable releases and the entries of each repository's ROADMAP.md that link no issue (limits, unverified claims, non-goals, plans) appear as draft items marked by Kind. A roadmap entry is a read-only copy: edit the ROADMAP.md, not the item. Where an item belongs is set by the org tracking policy (blueprint/tracking.md). Limits, direction and non-goals stay in each repo's ROADMAP.md.",
   "status": ["Backlog", "Todo", "In progress", "In review", "Done", "Not planned", "Duplicate"],
   "issueFields": ["Priority", "Effort", "Start date", "Target date"],
   "fields": [
-    { "name": "Kind", "type": "SINGLE_SELECT", "options": ["Idea discussion", "Release"] },
-    { "name": "Source", "type": "TEXT" }
+    { "name": "Kind", "type": "SINGLE_SELECT", "options": ["Idea discussion", "Release", "Roadmap"] },
+    { "name": "Source", "type": "TEXT" },
+    { "name": "Section", "type": "SINGLE_SELECT", "options": ["Now", "Next 12 months", "Known limits", "Unverified", "What this project will not do"] },
+    { "name": "Due", "type": "DATE" }
   ],
   "views": [
     {
@@ -20,21 +22,21 @@
     {
       "name": "Roadmap",
       "layout": "ROADMAP_LAYOUT",
-      "filter": "",
-      "ui": "Dates: Start date and Target date. Show milestone markers. Group by Repository."
+      "filter": "-kind:Roadmap",
+      "ui": "Dates: Start date and Target date. Show milestone markers. Group by Repository. Mirrored roadmap entries have no dates on the timeline, so they are left out: the Roadmaps view lists them."
     },
     {
       "name": "Recently changed",
       "layout": "TABLE_LAYOUT",
-      "filter": "status:Done",
-      "ui": "Sort by Updated, newest first. Done items are archived after 30 days, so this is the last 30 days, releases included."
+      "filter": "status:Done -kind:Roadmap",
+      "ui": "Sort by Updated, newest first. Done items are archived after 30 days, so this is the last 30 days, releases included. A roadmap entry that left its file is Done too and is left out: it is a copy, not work."
     },
     {
       "name": "All open",
       "renamedFrom": "View 1",
       "layout": "TABLE_LAYOUT",
-      "filter": "-status:Done",
-      "ui": "Group by Repository."
+      "filter": "-status:Done -kind:Roadmap",
+      "ui": "Group by Repository. Roadmap entries are not work, so they have their own views: Roadmaps and Due for re-check."
     },
     {
       "name": "My work",
@@ -63,8 +65,20 @@
     {
       "name": "Ideas",
       "layout": "BOARD_LAYOUT",
-      "filter": "is:draft -status:Done",
+      "filter": "is:draft -status:Done -kind:Roadmap",
       "ui": "Columns by Status. Mirrored discussions carry Kind = Idea discussion and a Source link."
+    },
+    {
+      "name": "Roadmaps",
+      "layout": "TABLE_LAYOUT",
+      "filter": "kind:Roadmap -status:Done",
+      "ui": "Group by Section, sort by Title so one repository's entries sit together (the title starts with the repository). Show the Source and Due columns. Each item is a copy of an entry of a repository's ROADMAP.md that links no issue: edit the file, not the item."
+    },
+    {
+      "name": "Due for re-check",
+      "layout": "TABLE_LAYOUT",
+      "filter": "kind:Roadmap -status:Done has:due",
+      "ui": "Sort by Due, soonest first, and show the Section and Source columns. Due is an entry's revisit date, or the day an unverified claim goes 90 days without a check. A date in the past is overdue."
     }
   ],
   "workflows": [

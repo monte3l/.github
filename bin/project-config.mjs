@@ -49,7 +49,7 @@ export function parseArgs(argv) {
 export function composeReadme(config, projects) {
   const rows = projects.map((p) => {
     const base = p.repo === ".github" ? "monte3l/.github" : `monte3l/${p.repo}`;
-    return `| [${p.repo}](https://github.com/${base}) | [Roadmap](https://github.com/${base}/blob/main/ROADMAP.md) | [Releases](https://github.com/${base}/releases) | [Issues](https://github.com/${base}/issues) |`;
+    return `| [${p.repo}](https://github.com/${base}) | [Roadmap](https://github.com/${base}/blob/main/${p.roadmap ?? "ROADMAP.md"}) | [Releases](https://github.com/${base}/releases) | [Issues](https://github.com/${base}/issues) |`;
   });
   return [
     config.readmeIntro,

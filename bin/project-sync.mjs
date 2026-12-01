@@ -16,9 +16,19 @@
 //   3. Mirrors each stable release (not a draft, not a pre-release) published in
 //      the last 30 days as a draft item (Kind = Release, Status = Done).
 //   4. Gives an item with no Status one: Backlog if it is open, Done if not.
+//   5. Mirrors each ROADMAP entry that links no issue (a limit, an unverified claim,
+//      a non-goal, a plan with no issue yet) as a draft item (Kind = Roadmap, Section,
+//      Source = the file's URL with the entry's id as the fragment, Due = its
+//      `revisit:` date or the day an unverified claim goes stale). An entry that is
+//      gone, or that now links an issue, is set to Done. The entries come from
+//      `bin/lib/roadmap.mjs` and the repositories from `blueprint/projects.json`.
+//      Skipped, with a count line, while the Project lacks the Roadmap Kind option or
+//      the Section and Due fields, so merging this before `project-config.mjs --apply`
+//      breaks nothing.
 //
-// A Project holds only issues, pull requests and draft issues, so discussions and
-// releases can only appear as drafts. The 30 days match the Project's auto-archive.
+// A Project holds only issues, pull requests and draft issues, so discussions,
+// releases and roadmap entries can only appear as drafts. The 30 days match the
+// Project's auto-archive.
 //
 // Environment:
 //   GH_TOKEN   the monte3l-planning App token: Projects write; Issues, Pull
@@ -27,6 +37,7 @@
 //   PROJECT    the Project's number
 //   DISCUSSIONS_REPO   repository that holds the Ideas category (default .github)
 //   NOW        an ISO timestamp that replaces the clock (tests)
+//   PROJECTS_FILE   the registry of repositories (default blueprint/projects.json) (tests)
 //
 // The repository is public, so the output is counts only: never a repository
 // name, a title or a URL. With --dry-run nothing is written.
@@ -34,8 +45,13 @@
 // Exit codes: 0 done, 2 usage or a missing tool, 3 any failed call.
 
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { mirrorEntries } from "./lib/roadmap-mirror.mjs";
+import { roadmapPaths } from "./lib/roadmap.mjs";
 
 const WINDOW_DAYS = 30;
+const PROJECTS = process.env.PROJECTS_FILE ?? path.join(import.meta.dirname, "..", "blueprint", "projects.json");
 
 class Usage extends Error {}
 
@@ -77,6 +93,7 @@ const ITEMS_Q = `query($owner: String!, $number: Int!, $after: String) {
         source: fieldValueByName(name: "Source") { ... on ProjectV2ItemFieldTextValue { text } }
         status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
         kind: fieldValueByName(name: "Kind") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+        due: fieldValueByName(name: "Due") { ... on ProjectV2ItemFieldDateValue { date } }
       }
     }
   } }
@@ -100,6 +117,27 @@ function allItems(owner, number) {
     if (!page.pageInfo.hasNextPage) return items;
     after = page.pageInfo.endCursor;
   }
+}
+
+/**
+ * A repository's ROADMAP and where it was found, or null when it has none at any
+ * place the baseline looks. Any other failure throws: a ROADMAP that could not be
+ * read must not read as one with no entries, because the entries would all be set
+ * to Done.
+ */
+function fetchRoadmap(owner, project) {
+  for (const file of roadmapPaths(project)) {
+    try {
+      const encoded = gh(["api", `repos/${owner}/${project.repo}/contents/${file}`, "--jq", ".content"]);
+      // The contents API sends an empty `content` for a file over 1 MB. That is a roadmap that could not be read,
+      // not one with no entries: reading it as empty would set every entry of the repository to Done.
+      if (encoded.trim() === "") throw new Error("a ROADMAP came back empty");
+      return { path: file, text: Buffer.from(encoded.trim(), "base64").toString("utf8") };
+    } catch (error) {
+      if (!/HTTP 404/.test(String(error.stderr ?? ""))) throw error;
+    }
+  }
+  return null;
 }
 
 function allIdeas(owner, repo) {
@@ -137,6 +175,12 @@ async function main() {
   const done = option(status, "Done");
   if (!backlog || !done) throw new Error("the Project's Status has no Backlog and Done options: run project-config.mjs");
   if (!kind || !source) throw new Error("the Project has no Kind and Source fields: run project-config.mjs");
+  // The roadmap mirror needs a Kind option and two fields that project-config.mjs adds. Until it has, the mirror
+  // is skipped and says so, so this can be merged first without failing the hourly run.
+  const section = field("Section");
+  const due = field("Due");
+  const roadmapKind = option(kind, "Roadmap");
+  const mirror = Boolean(roadmapKind && section && due);
 
   const items = allItems(owner, Number(number));
   const onProject = new Map(); // content node id -> item
@@ -149,11 +193,26 @@ async function main() {
   // Each list is read into a variable first: a failed listing must throw, not read as "nothing".
   const repos = JSON.parse(gh(["repo", "list", owner, "--limit", "200", "--no-archived", "--json", "name"])).map((r) => r.name);
   const ideas = allIdeas(owner, discussionsRepo);
+  // Every roadmap is read before anything is written: one that cannot be read throws here, so a half-read
+  // organization never sets the entries of the rest to Done. A repository is read only if it is registered and
+  // not archived.
+  const roadmaps = [];
+  if (mirror) {
+    for (const project of JSON.parse(readFileSync(PROJECTS, "utf8"))) {
+      if (!repos.includes(project.repo)) continue;
+      const found = fetchRoadmap(owner, project);
+      if (found !== null) roadmaps.push(...mirrorEntries({ owner, repo: project.repo, path: found.path, text: found.text }));
+    }
+  }
 
-  const count = { issues: 0, prs: 0, ideas: 0, releases: 0, added: 0, updated: 0 };
+  const count = { issues: 0, prs: 0, ideas: 0, releases: 0, roadmap: 0, added: 0, updated: 0 };
   const setValue = (itemId, fieldId, value) => {
     if (dry) return;
     gql(`mutation($input: UpdateProjectV2ItemFieldValueInput!) { updateProjectV2ItemFieldValue(input: $input) { projectV2Item { id } } }`, { input: { projectId: project.id, itemId, fieldId, value } });
+  };
+  const clearValue = (itemId, fieldId) => {
+    if (dry) return;
+    gql(`mutation($input: ClearProjectV2ItemFieldValueInput!) { clearProjectV2ItemFieldValue(input: $input) { projectV2Item { id } } }`, { input: { projectId: project.id, itemId, fieldId } });
   };
   const addContent = (nodeId) => {
     if (dry) return "dry";
@@ -224,9 +283,47 @@ async function main() {
     }
   }
 
+  // 4. ROADMAP entries that link no issue, as drafts.
+  if (mirror) {
+    const live = new Set(); // Source of every entry that is mirrored now
+    for (const entry of roadmaps) {
+      if (live.has(entry.source)) continue; // two entries with one title: the first is the item
+      live.add(entry.source);
+      count.roadmap++;
+      const existing = bySource.get(entry.source);
+      if (!existing) {
+        const id = addDraft(entry.title, entry.file);
+        setValue(id, kind.id, { singleSelectOptionId: roadmapKind });
+        setValue(id, source.id, { text: entry.source });
+        setValue(id, section.id, { singleSelectOptionId: option(section, entry.section) });
+        setValue(id, status.id, { singleSelectOptionId: backlog });
+        if (entry.due) setValue(id, due.id, { date: entry.due });
+        count.added++;
+        continue;
+      }
+      // An entry that comes back after it went is open again, and its date follows the file.
+      if (existing.status?.name === "Done") {
+        setValue(existing.id, status.id, { singleSelectOptionId: backlog });
+        count.updated++;
+      }
+      if ((existing.due?.date ?? null) !== entry.due) {
+        if (entry.due) setValue(existing.id, due.id, { date: entry.due });
+        else clearValue(existing.id, due.id);
+        count.updated++;
+      }
+    }
+    for (const item of items) {
+      if (item.kind?.name === "Roadmap" && item.source?.text && !live.has(item.source.text) && item.status?.name !== "Done") {
+        setValue(item.id, status.id, { singleSelectOptionId: done });
+        count.updated++;
+      }
+    }
+  }
+
   const verb = dry ? "would be added" : "added";
   const upd = dry ? "would be updated" : "updated";
-  console.log(`${count.issues} open issues, ${count.prs} open pull requests, ${count.ideas} open ideas, ${count.releases} recent releases in ${repos.length} repositories: ${count.added} ${verb}, ${count.updated} ${upd}`);
+  const roadmap = mirror ? `${count.roadmap} roadmap entries` : "roadmap entries skipped (run project-config.mjs)";
+  console.log(`${count.issues} open issues, ${count.prs} open pull requests, ${count.ideas} open ideas, ${count.releases} recent releases, ${roadmap} in ${repos.length} repositories: ${count.added} ${verb}, ${count.updated} ${upd}`);
 }
 
 main().catch((err) => {

@@ -2,9 +2,10 @@ name: Project sync (Scheduled)
 
 # What this does: once an hour, keeps the org Project "monte3l planning" in step
 # with the organization (`bin/project-sync.mjs`). It adds every open issue and open
-# pull request, mirrors open Ideas discussions and the stable releases of the last
-# 30 days as draft items (a Project holds only issues, pull requests and drafts),
-# and gives an item with no Status one. It adds and updates, and never removes or
+# pull request, mirrors open Ideas discussions, the stable releases of the last
+# 30 days and the ROADMAP entries that link no issue as draft items (a Project
+# holds only issues, pull requests and drafts), and gives an item with no Status
+# one. It adds and updates, and never removes or
 # archives an item. An issue form adds a new issue only when its author can write
 # to the Project, and the Free plan's auto-add rule covers one repository, so this
 # fills in what both miss.

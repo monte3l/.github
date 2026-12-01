@@ -11,6 +11,11 @@ name: Verify
 # Add every lane to the `needs` list of `verify`, the only place lanes are
 # enumerated.
 #
+# A repository that runs Node also adds one lane per Node Maintenance line
+# (`node-version: lts/-1`, then `lts/-2`) beside its checks, each running the
+# same checks, and adds them to `needs`: see "Node LTS policy" in
+# blueprint/README.md. `blueprint/node.json` says which lines are still due.
+#
 # The DCO check is not a lane here: it comes from the `dco` template, whose
 # job name `DCO sign-off` the ruleset also requires. A repository that prefers
 # one workflow may paste that job in as a lane instead, with the same name and
