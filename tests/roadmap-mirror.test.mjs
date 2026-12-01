@@ -28,6 +28,11 @@ test("an entry that links an issue is not mirrored, and one that links nothing i
   assert.deepEqual(mirror(text).map((m) => m.title), ["m3l-x: Unlinked"]);
 });
 
+test("an entry that names a tracker item is not mirrored either: it is already followed in the tracker", () => {
+  const text = roadmap({ Now: "- **Tracked.** tracker: M3L-12\n- **Linked.** #12\n- **Unlinked.** nothing\n- **Prose.** the tracker: what it holds" });
+  assert.deepEqual(mirror(text).map((m) => m.title), ["m3l-x: Unlinked", "m3l-x: Prose"]);
+});
+
 test("the item's identity is the file's URL with the entry's id, so it survives a line moving", () => {
   const [one] = mirror(roadmap({ "Known limits": "- **A limit.** why" }));
   assert.equal(one.source, "https://github.com/monte3l/m3l-x/blob/main/ROADMAP.md#known-limits/a-limit");

@@ -176,7 +176,8 @@ const ONGOING = /\bongoing:\s*true\b/;
 // (`tracker: M3L-12, M3L-13`). Only the key is written here, never the item's title, because this file
 // is public. Like `ongoing`, the word alone is prose ("the tracker: what it holds"), so only a Jira-style
 // key right after the colon counts, and a code span is cut first so the syntax can be quoted.
-const TRACKER = /\btracker:\s*([A-Z][A-Z0-9]*-\d+(?:\s*,\s*[A-Z][A-Z0-9]*-\d+)*)/g;
+// The key must end the token: `M3L-12abc` and the longer `CVE-2026-1234` are not tracker keys.
+const TRACKER = /\btracker:\s*([A-Z][A-Z0-9]*-\d+(?:\s*,\s*[A-Z][A-Z0-9]*-\d+)*)(?![\w-])/g;
 
 /** @param {string} title @param {string} text @param {number} line @param {string} section @returns {RoadmapEntry & { badDates: string[] }} */
 function makeEntry(section, title, text, line) {

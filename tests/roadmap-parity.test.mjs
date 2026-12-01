@@ -68,9 +68,18 @@ test("now-unlinked: a tracker item is enough, so work tracked privately needs no
   assert.deepEqual(find(text).map((f) => [f.rule, f.ref]), [["now-unlinked", "Unlinked"]]);
 });
 
-test("a tracker marker needs a key: the word, an empty value, a lowercase key and a code span do not count", () => {
-  const text = roadmap({ Now: "- **Word.** the tracker: what it holds\n- **Empty.** tracker:\n- **Quoted.** the `tracker: M3L-12` key\n- **Lower.** tracker: m3l-12" });
-  assert.deepEqual(rules(find(text)), ["now-unlinked", "now-unlinked", "now-unlinked", "now-unlinked"]);
+test("a tracker marker needs a key: the word, an empty value, a lowercase key, a glued suffix and a code span do not count", () => {
+  const text = roadmap({
+    Now: [
+      "- **Word.** the tracker: what it holds",
+      "- **Empty.** tracker:",
+      "- **Quoted.** the `tracker: M3L-12` key",
+      "- **Lower.** tracker: m3l-12",
+      "- **Glued.** tracker: M3L-12abc",
+      "- **Longer.** tracker: CVE-2026-1234",
+    ].join("\n"),
+  });
+  assert.deepEqual(rules(find(text)), Array(6).fill("now-unlinked"));
 });
 
 test("link-closed: a closed issue beside a tracker item is not stale, a closed issue alone still is", () => {

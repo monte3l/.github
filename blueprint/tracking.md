@@ -93,12 +93,13 @@ the checks below read that as nothing under way.
 | Checked | `checked: YYYY-MM-DD` in the entry, or a table cell that is only a date | When a person last looked at a claim |
 | Revisit | `revisit: YYYY-MM-DD` in the entry | A date after which the entry should be looked at again, such as a clock that runs out |
 | Ongoing | `ongoing: true` in the entry | A standing duty that is never finished, such as keeping the gates green. It is not an issue, so it needs no link |
-| Tracker | `tracker: M3L-12` in the entry, or several keys separated by commas | Work the maintainers track in the [private tracker](#public-intake-and-internal-planning) instead of a public issue. Write the key only, never the item's title or anything else from it, because this file is public. A key is capital letters, a hyphen and a number: `tracker: soon` and a lowercase key are read as prose |
+| Tracker | `tracker: M3L-12` in the entry, or several keys separated by commas | Work the maintainers track in the [private tracker](#public-intake-and-internal-planning) instead of a public issue. Write the key only, never the item's title or anything else from it, because this file is public. A key is a capital letter, then capital letters or digits, a hyphen and a number, and nothing glued to the end: `tracker: soon`, a lowercase key and `M3L-12abc` are read as prose |
 
-An entry in **Now** needs a link, `ongoing: true` or a `tracker:` key, and a
-tracker key counts as an open issue for the rules below: the work is still being
-followed, so a closed GitHub issue beside it is the issue the work moved from,
-not a stale entry.
+An entry in **Now** needs a link, `ongoing: true` or a `tracker:` key. A tracker
+key counts as an open issue for `link-closed` and `claim-aged`: the work is still
+being followed, so a closed GitHub issue beside it is the issue the work moved
+from, not a stale entry. It is not an issue link, so `work-unlisted` still wants
+an open **Feature** or **Task** issue to be listed.
 
 Write `checked:`, `revisit:`, `ongoing: true` and `tracker:` as plain text in the
 entry, for example at the end of a bullet in brackets. The parser ignores a code
@@ -191,7 +192,7 @@ to know what is going on. It shows, for every repository:
 | Ideas | Open discussions in the **Ideas** category, mirrored as draft items with **Kind** = Idea discussion. Until the Project is retired, a member may also write a draft straight into it for an idea that is not for the public |
 | Releases | Stable releases of the last 30 days, mirrored as draft items with **Kind** = Release. Pre-releases and drafts are left out |
 | Roadmaps | Each repository's `ROADMAP.md`, linked from the Project README. The Roadmap view plots Start date and Target date |
-| Roadmap entries | Each entry of a `ROADMAP.md` that [links no issue](#entries) (a limit, an unverified claim, a non-goal, a plan with no issue yet, a standing duty), mirrored as a draft item with **Kind** = Roadmap, its **Section**, and a **Due** date. An entry that links an issue is not mirrored, because the issue is already an item |
+| Roadmap entries | Each entry of a `ROADMAP.md` that [links no issue](#entries) and names no `tracker:` item (a limit, an unverified claim, a non-goal, a plan with no issue yet, a standing duty), mirrored as a draft item with **Kind** = Roadmap, its **Section**, and a **Due** date. An entry that links an issue is not mirrored, because the issue is already an item |
 
 A Project can hold only issues, pull requests and draft issues. Discussions,
 milestones, releases and roadmap entries cannot be items, which is why those rows
