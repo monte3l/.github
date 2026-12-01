@@ -7,16 +7,21 @@
 # environment of every repository that has it, so no copy is left behind with the
 # old credential.
 #
-#   env-secrets.sh set NAME [--repo REPO] [--owner OWNER]
+#   env-secrets.sh set NAME [--repo REPO[,REPO...] ... | --all] [--owner OWNER]
 #   env-secrets.sh check [--owner OWNER]
 #
 #   set    reads the value from standard input (a hidden prompt on a terminal),
 #          never from an argument, so it does not reach a process list or the
 #          shell history. It sets NAME in the environment the JSON file maps it
-#          to, in REPO (a name, default: every repository of OWNER that has the
-#          environment). An environment that does not deploy from main only is
-#          refused, since a secret in it is readable from any branch. A refused
-#          write names the repository and never the value.
+#          to, in the repositories you select: --repo takes a name or a
+#          comma-separated list and may be repeated, and --all (also the default
+#          with no option) means every repository of OWNER that has the
+#          environment. One value is written to every selected repository in one
+#          run, so a rotation leaves no copy behind. A named repository that has
+#          no such environment is reported as a failure, never skipped. An
+#          environment that does not deploy from main only is refused, since a
+#          secret in it is readable from any branch. A refused write names the
+#          repository and never the value, and the run goes on to the others.
 #   check  prints each secret's name, repository and update time, and flags a
 #          copy that is missing from an environment that exists, or older than
 #          the newest copy of the same name by more than an hour (a rotation
@@ -33,7 +38,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../blueprint" && pwd)"
 map="$here/env-secrets.json"
 
 usage() {
-  sed -n '5,25p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '5,/^#   --owner/p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -44,7 +49,8 @@ done
 cmd="${1:-}"
 [[ "$cmd" == "set" || "$cmd" == "check" ]] || usage
 shift
-name="" repo_only="" owner="monte3l"
+name="" owner="monte3l" all=0
+selected=()
 if [[ "$cmd" == "set" ]]; then
   [[ $# -ge 1 && "$1" != -* ]] || usage
   name="$1"
@@ -52,17 +58,29 @@ if [[ "$cmd" == "set" ]]; then
 fi
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --repo) repo_only="${2:?--repo needs a name}"; shift 2 ;;
+    --repo)
+      list="${2:?--repo needs a name}"
+      shift 2
+      IFS=',' read -r -a parts <<<"$list"
+      for part in "${parts[@]}"; do
+        # A repository name is letters, digits, dots, hyphens and underscores, so an
+        # odd argument is a usage error before any call, not a path in an API call.
+        [[ "$part" =~ ^[A-Za-z0-9._-]+$ && "$part" != "." && "$part" != ".." ]] || { printf 'not a repository name: %s\n' "$part" >&2; exit 2; }
+        case " ${selected[*]-} " in *" $part "*) ;; *) selected+=("$part") ;; esac
+      done
+      ;;
+    --all) all=1; shift ;;
     --owner) owner="${2:?--owner needs a name}"; shift 2 ;;
     *) usage ;;
   esac
 done
-[[ "$cmd" == "set" || -z "$repo_only" ]] || usage
+[[ "$cmd" == "set" || ( ${#selected[@]} -eq 0 && "$all" -eq 0 ) ]] || usage
+[[ "$all" -eq 0 || ${#selected[@]} -eq 0 ]] || usage
 
-# The repositories to look at: one, or every live repository of the owner.
+# The repositories to look at: the ones named, or every live repository of the owner.
 repos() {
-  if [[ -n "$repo_only" ]]; then
-    printf '%s\n' "$repo_only"
+  if [[ ${#selected[@]} -gt 0 ]]; then
+    printf '%s\n' "${selected[@]}"
   else
     gh api --paginate "orgs/$owner/repos" --jq '.[] | select(.archived | not) | select(.fork | not) | .name'
   fi
@@ -108,7 +126,14 @@ if [[ "$cmd" == "set" ]]; then
   failed=0 done_count=0
   while IFS= read -r r; do
     [[ -n "$r" ]] || continue
-    if [[ -z "$repo_only" ]] && ! has_env "$r" "$env"; then
+    if ! has_env "$r" "$env"; then
+      # Over every repository a missing environment just means "not this one". A
+      # repository the person named is different: skipping it would leave a copy
+      # with the old credential, so it fails the run.
+      if [[ ${#selected[@]} -gt 0 ]]; then
+        printf 'FAIL   %s: has no %s environment, so %s was not written\n' "$r" "$env" "$name"
+        failed=$((failed + 1))
+      fi
       continue
     fi
     if ! env_locked "$r" "$env"; then

@@ -70,7 +70,8 @@ Done by hand, before merging the pull request that adds `docs.yml`.
    - Issue one token for the organization and rotate it with one command,
      `bin/env-secrets.sh set CLOUDFLARE_API_TOKEN`, which writes it to the
      environment of every repository that has one, rather than a token per
-     repository.
+     repository. `--repo a,b` (or `--repo a --repo b`) writes it to the
+     repositories named instead, and `--all` says "every repository" out loud.
 2. **Get the account ID** (dashboard sidebar, or the Workers & Pages overview).
 3. **Create the GitHub environment** that restricts the deploy to `main`, and
    set the two secrets in it (the value is read from a hidden prompt, never

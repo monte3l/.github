@@ -107,6 +107,73 @@ test("--repo writes one repository only, and does not list the organization", ()
   assert.doesNotMatch(r.log, /secret set .*monte3l\/alpha/);
 });
 
+const WORLD3 = { repos: ["alpha", "beta", "gamma"], envs: { "env-janitor": ["alpha", "beta", "gamma"], "docs-cloudflare": ["alpha"] } };
+
+test("--repo takes a comma-separated list: every named repository, no others, no organization listing", () => {
+  const r = run(WORLD3, ["set", "JANITOR_APP_PRIVATE_KEY", "--repo", "alpha,gamma"], VALUE);
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /OK     alpha: JANITOR_APP_PRIVATE_KEY set in env-janitor/);
+  assert.match(r.out, /OK     gamma: JANITOR_APP_PRIVATE_KEY set in env-janitor/);
+  assert.match(r.out, /2 set, 0 failed/);
+  assert.doesNotMatch(r.log, /secret set .*monte3l\/beta/);
+  assert.doesNotMatch(r.log, /orgs\/monte3l\/repos/);
+  assert.equal(readFileSync(path.join(r.dir, "stdin.gamma.JANITOR_APP_PRIVATE_KEY"), "utf8"), VALUE);
+});
+
+test("--repo may be repeated, and a repository named twice is written once", () => {
+  const r = run(WORLD3, ["set", "JANITOR_APP_CLIENT_ID", "--repo", "alpha", "--repo", "beta,alpha"], "id");
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /2 set, 0 failed/);
+  assert.equal(r.log.split("\n").filter((l) => /^gh secret set .*monte3l\/alpha/.test(l)).length, 1);
+  assert.doesNotMatch(r.log, /secret set .*monte3l\/gamma/);
+});
+
+test("--all is the same as no option: every repository that has the environment", () => {
+  const r = run(WORLD3, ["set", "JANITOR_APP_CLIENT_ID", "--all"], "id");
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /3 set, 0 failed/);
+  assert.match(r.log, /orgs\/monte3l\/repos/);
+});
+
+test("a named repository without the environment fails the run, is never written, and the others still are", () => {
+  const r = run({ envs: { "env-janitor": ["alpha", "beta"], "docs-cloudflare": [] } }, ["set", "JANITOR_APP_CLIENT_ID", "--repo", "alpha,gamma,beta"], "id");
+  assert.equal(r.status, 1);
+  assert.match(r.out, /FAIL   gamma: has no env-janitor environment, so JANITOR_APP_CLIENT_ID was not written/);
+  assert.match(r.out, /OK     alpha/);
+  assert.match(r.out, /OK     beta/);
+  assert.match(r.out, /2 set, 1 failed/);
+  assert.doesNotMatch(r.log, /secret set .*monte3l\/gamma/);
+});
+
+test("one refused or open repository in a named list does not stop the rest", () => {
+  const r = run({ ...WORLD3, open: ["beta"] }, ["set", "JANITOR_APP_CLIENT_ID", "--repo", "alpha,beta,gamma"], "id");
+  assert.equal(r.status, 1);
+  assert.match(r.out, /FAIL   beta: env-janitor is not limited to main/);
+  assert.match(r.out, /2 set, 1 failed/);
+  assert.doesNotMatch(r.log, /secret set .*monte3l\/beta/);
+});
+
+test("--repo and --all together, and --all or --repo with check, are usage errors raised before any call", () => {
+  for (const args of [
+    ["set", "JANITOR_APP_CLIENT_ID", "--all", "--repo", "alpha"],
+    ["check", "--all"],
+    ["check", "--repo", "alpha,beta"],
+  ]) {
+    const r = run(WORLD3, args, "id");
+    assert.equal(r.status, 2, args.join(" "));
+    assert.equal(r.log, "", "no gh call before a usage error");
+  }
+});
+
+test("a repository name that is not one is refused before any call", () => {
+  for (const bad of ["alpha,,beta", ",", "a b", "../x", "alpha/beta", "."]) {
+    const r = run(WORLD3, ["set", "JANITOR_APP_CLIENT_ID", "--repo", bad], "id");
+    assert.equal(r.status, 2, JSON.stringify(bad));
+    assert.match(r.err, /not a repository name/);
+    assert.equal(r.log, "", "no gh call before a usage error");
+  }
+});
+
 test("a refused write names the repository, fails the run, and still tries the others", () => {
   const r = run({ fail: ["alpha"] }, ["set", "JANITOR_APP_PRIVATE_KEY"], VALUE);
   assert.equal(r.status, 1);
