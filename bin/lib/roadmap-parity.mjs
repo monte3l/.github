@@ -21,7 +21,7 @@ export const RULES = {
   "work-unlisted": "an open Feature or Task issue that no Now or Next entry links",
   "claim-undated": "an Unverified entry with no checked date",
   "claim-aged": "an Unverified entry last checked long ago, with no open issue and no tracker item",
-  "revisit-passed": "an entry whose revisit date has passed",
+  "revisit-passed": "an entry whose revisit date has passed, with no tracker item",
 };
 
 /** How many days an Unverified claim may go without a check before `claim-aged` reports it. */
@@ -91,7 +91,9 @@ export function parityFindings({ repo, owner, roadmap, issues, stateOf, today, s
       else if (days(entry.checked, today) > staleDays && !hasOpenIssue) add("claim-aged", entry.title, entry.line);
     }
 
-    if (entry.revisit !== null && entry.revisit < today) add("revisit-passed", entry.title, entry.line);
+    // A tracked entry keeps its date in the tracker, where an owner can see it and be reminded, so the
+    // file's own `revisit:` date is not read for it.
+    if (entry.revisit !== null && entry.revisit < today && !tracked) add("revisit-passed", entry.title, entry.line);
   }
 
   for (const issue of issues) {

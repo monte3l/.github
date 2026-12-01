@@ -12,8 +12,8 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Next 12 months
 
-- **Put the Claude Code sandbox behind the managed settings.** The console policy matches Bash command text, so it does not stop `bash -c '...'` or an absolute path, and it is a client-side control on a machine without admin rights. The sandbox is the planned follow-up that closes both gaps. See [Claude Code managed settings](blueprint/README.md#claude-code-managed-settings). There is no date, and no issue until someone commits to it.
-- **Open "Docs pages need review" from the docs kit's freshness report.** The report is in m3l-design 1.5.0 and reaches a repository with its design re-sync. The weekly `docs-freshness` job in the docs workflow templates is built and turns it into an issue, and it ran on 2026-11-23. Its issue open and close path has never met a stale page. Until it does, the release re-read in [Tracking work](blueprint/tracking.md#the-roadmap-file) is the only check on a ROADMAP.
+- **Put the Claude Code sandbox behind the managed settings.** The console policy matches Bash command text, so it does not stop `bash -c '...'` or an absolute path, and it is a client-side control on a machine without admin rights. The sandbox is the planned follow-up that closes both gaps. See [Claude Code managed settings](blueprint/README.md#claude-code-managed-settings). There is no date, and no issue until someone commits to it. (tracker: M3L-45)
+- **Open "Docs pages need review" from the docs kit's freshness report.** The report is in m3l-design 1.5.0 and reaches a repository with its design re-sync. The weekly `docs-freshness` job in the docs workflow templates is built and turns it into an issue, and it ran on 2026-11-23. Its issue open and close path has never met a stale page. Until it does, the release re-read in [Tracking work](blueprint/tracking.md#the-roadmap-file) is the only check on a ROADMAP. (tracker: M3L-46)
 
 ## Known limits
 
@@ -27,10 +27,10 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 Each wiki page under `knowledge/wiki/` ends with what it could not verify, with the date it was last reviewed, and the harness tracker keeps its own list. The open ones that matter:
 
-- **Whether a custom property value can be set on the Free plan, and whether Copilot's suggested values work.** Defining a property works there (a schema request answered 200 on 2026-11-25). Setting a value and the Copilot feature were not tried. See [The weekly org audit](knowledge/wiki/org-audit-decisions.md). (checked: 2026-11-25)
-- **Whether any provider reads `llms.txt`.** None is confirmed. See [LLM wiki, llms.txt and RAG](knowledge/wiki/llm-wiki-and-llms-txt.md). (checked: 2026-11-19)
-- **How the dependency-review action's `config-file` behaves when the file is missing or its list is empty.** All seven repositories run it with a non-empty `allow-dependencies-licenses` list in hyphen form, and their runs succeed (checked on 2026-11-30). A missing file, a file with no key and an empty list were read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (checked: 2026-11-30)
-- **Whether NotebookEdit input uses `notebook_path`.** The permissions docs name it, and the hooks docs give no payload, so one logged payload would close it. See `docs/research/harness-refresh.md`. (checked: 2026-11-28)
+- **Whether a custom property value can be set on the Free plan, and whether Copilot's suggested values work.** Defining a property works there (a schema request answered 200 on 2026-11-25). Setting a value and the Copilot feature were not tried. See [The weekly org audit](knowledge/wiki/org-audit-decisions.md). (checked: 2026-11-25) (tracker: M3L-35)
+- **Whether any provider reads `llms.txt`.** None is confirmed. See [LLM wiki, llms.txt and RAG](knowledge/wiki/llm-wiki-and-llms-txt.md). (checked: 2026-11-19) (tracker: M3L-36)
+- **How the dependency-review action's `config-file` behaves when the file is missing or its list is empty.** All seven repositories run it with a non-empty `allow-dependencies-licenses` list in hyphen form, and their runs succeed (checked on 2026-11-30). A missing file, a file with no key and an empty list were read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (checked: 2026-11-30) (tracker: M3L-37)
+- **Whether NotebookEdit input uses `notebook_path`.** The permissions docs name it, and the hooks docs give no payload, so one logged payload would close it. See `docs/research/harness-refresh.md`. (checked: 2026-11-28) (tracker: M3L-38)
 
 ## What this project will not do
 
