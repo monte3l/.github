@@ -36,6 +36,7 @@ export default {
     { src: "CONTRIBUTING.md", out: "CONTRIBUTING.html", group: "Community", label: "Contributing", summary: "How to propose and make a change, and what the checks expect" },
     { src: "SECURITY.md", out: "SECURITY.html", group: "Community", label: "Security policy", summary: "How to report a vulnerability" },
     { src: "SUPPORT.md", out: "SUPPORT.html", group: "Community", label: "Support", summary: "Where to ask for help" },
+    { src: "PRIVACY.md", out: "PRIVACY.html", group: "Community", label: "Privacy", summary: "What personal data the projects hold, which of it is public, where else it goes, how long it is kept and how to ask about it" },
   ],
   exclude: [
     { glob: "README.md", reason: "describes this repository for GitHub readers; the profile README is the site home" },
