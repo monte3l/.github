@@ -91,7 +91,7 @@ the checks below read that as nothing under way.
 | Title | A bold lead (`- **Put the sandbox behind managed settings.** ...`), or the first sentence. The first cell of a table row | The entry's identity, with its section. Two entries in one section may not share a title |
 | Issue | A link, `#12`, or `owner/repo#12`, anywhere in the entry | **Now** links the open issue it tracks, or names its tracker item. A limit with a planned fix, and a claim someone means to check, link theirs |
 | Checked | `checked: YYYY-MM-DD` in the entry, or a table cell that is only a date | When a person last looked at a claim |
-| Revisit | `revisit: YYYY-MM-DD` in the entry | A date after which the entry should be looked at again, such as a clock that runs out |
+| Revisit | `revisit: YYYY-MM-DD` in the entry | A date after which the entry should be looked at again, such as a clock that runs out. An entry that names a `tracker:` item keeps its date on that item instead, and this field is not read for it |
 | Ongoing | `ongoing: true` in the entry | A standing duty that is never finished, such as keeping the gates green. It is not an issue, so it needs no link |
 | Tracker | `tracker: M3L-12` in the entry, or several keys separated by commas | Work the maintainers track in the [private tracker](#public-intake-and-internal-planning) instead of a public issue. Write the key only, never the item's title or anything else from it, because this file is public. A key is a capital letter, then capital letters or digits, a hyphen and a number, and nothing glued to the end: `tracker: soon`, a lowercase key and `M3L-12abc` are read as prose |
 
@@ -99,7 +99,10 @@ An entry in **Now** needs a link, `ongoing: true` or a `tracker:` key. A tracker
 key counts as an open issue for `link-closed` and `claim-aged`: the work is still
 being followed, so a closed GitHub issue beside it is the issue the work moved
 from, not a stale entry. It is not an issue link, so `work-unlisted` still wants
-an open **Feature** or **Task** issue to be listed.
+an open **Feature** or **Task** issue to be listed. It also turns off
+`revisit-passed`, for a different reason: the entry's date is kept as the due date
+of its tracker item, where an owner is reminded of it, so the file's `revisit:` is
+not read.
 
 Write `checked:`, `revisit:`, `ongoing: true` and `tracker:` as plain text in the
 entry, for example at the end of a bullet in brackets. The parser ignores a code
@@ -128,7 +131,7 @@ blocks a merge. It does not say which record is wrong: a closed issue under
 | `work-unlisted` | An open **Feature** or **Task** issue that no **Now** or **Next 12 months** entry links |
 | `claim-undated` | An **Unverified** entry has no `checked:` date |
 | `claim-aged` | An **Unverified** entry was last checked more than 90 days ago and links no open issue and names no `tracker:` item |
-| `revisit-passed` | An entry's `revisit:` date has passed |
+| `revisit-passed` | An entry's `revisit:` date has passed, and the entry names no `tracker:` item. A tracked entry keeps its date in the tracker |
 
 A link to a pull request, to an issue of another owner, or to an issue this run
 did not read is never a finding, because nothing says what state it is in. This
@@ -156,7 +159,7 @@ and one link join the two.
 | ---- | --- | ----- |
 | 1. Report or ask | Anyone | An issue form, or a Discussion |
 | 2. Triage. An accepted item gets the `accepted` label | An owner | The GitHub issue |
-| 3. Record it in the tracker, with the repository as its component and a link back to the issue, then comment the tracker's key on the issue | An owner | The private tracker, then the issue |
+| 3. Record it in the tracker, with the repository as its component and a link back to the issue, and set a due date if there is a date to look at it again. Then comment the tracker's key on the issue | An owner | The private tracker, then the issue |
 | 4. Public progress shows in `ROADMAP.md` and in pull requests. The schedule, the assignee and the discussion stay in the tracker | The owners | `ROADMAP.md`, pull requests |
 | 5. When the work merges, close the issue as completed and move the tracker item to Done | An owner | Both |
 

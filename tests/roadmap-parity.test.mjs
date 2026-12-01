@@ -161,6 +161,11 @@ test("revisit-passed: a revisit date before today, in any section", () => {
   assert.deepEqual(find(text).map((f) => [f.rule, f.ref]), [["revisit-passed", "Clock"]]);
 });
 
+test("revisit-passed: an entry that names a tracker item is not read, its date lives in the tracker", () => {
+  const text = roadmap({ "Known limits": "- **Tracked.** revisit: 2026-11-01 (tracker: M3L-12)\n- **Plain.** revisit: 2026-11-01" });
+  assert.deepEqual(find(text).map((f) => [f.rule, f.ref]), [["revisit-passed", "Plain"]]);
+});
+
 test("a finding carries the line of its entry", () => {
   const text = roadmap({ Now: "- **Unlinked.** nothing" });
   const [finding] = find(text);
