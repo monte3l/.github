@@ -46,9 +46,8 @@ Examples of unacceptable behavior:
 | An owner | **[reviewer address: to be set]**. It reaches a reviewer outside the organization, so the owner concerned never sees it |
 
 Do not use a repository's **Security** tab for a conduct report. That route is
-for vulnerabilities, and the maintainers read it as such. A report about
-behaviour that happened in public and that you do not need to keep private can
-also be raised in the open, but an issue is visible to everyone.
+for vulnerabilities, and the maintainers read it as such. Do not open an issue
+either: it is visible to everyone, and a report stays private.
 
 ### What happens next
 
@@ -59,8 +58,11 @@ also be raised in the open, but an issue is visible to everyone.
 3. **Response.** The responder chooses the mildest step that works, in this
    order: a private warning, a temporary limit on activity, a temporary
    suspension, a permanent ban. A serious case may skip steps.
-4. **Appeal.** The person concerned may appeal once, within 14 days. The appeal
-   goes to someone who did not decide the case, and its outcome is final.
+4. **Appeal.** The person concerned may appeal once, within 14 days. The
+   outside reviewer hears an appeal against a decision the owners made. An
+   appeal against a response the reviewer recommended is heard by the owner who
+   was not concerned, who may ask the reviewer to explain it. The outcome of an
+   appeal is final.
 
 ### Privacy
 

@@ -21,7 +21,7 @@ This is the organization-wide document. GitHub does not give a repository this f
 | A shared default: the files in this repository that other repositories inherit, the `main` ruleset, the required checks, the baseline, the scope of a secret | **Both owners.** If they disagree, the change does not merge | The pull request, which carries the reasoning. A decision that shapes the project is also a record in `docs/decisions/` or a page of the `knowledge/` wiki |
 | A repository-local matter | That repository's maintainer | The pull request, or a record in that repository's `docs/decisions/` |
 | A security finding | Both owners, as the security contacts | [`SECURITY.md`](SECURITY.md), and a GitHub security advisory |
-| A conduct report | Not the owners alone: see the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | Nowhere public. Reports are never recorded in the organization's shared tools |
+| A conduct report | Both owners, or the outside reviewer for a report about an owner: see the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | Not recorded. A report stays with the responders and is deleted 12 months after the case closes |
 | A change to this document | Both owners | The pull request |
 
 A person who disagrees with a decision can reopen it in the issue or Discussion where it was made.
@@ -40,18 +40,18 @@ It is never for convenience, or to merge something the other owner declined.
 | ---- | ---- |
 | The owner who acts tells the other owner | At once, by any channel |
 | The ruleset is switched back on | Within **24 hours** |
-| The owner records what was done, why and for how long | Within **24 hours**, in the maintainers' private log, and in the pull request if there was one |
+| The owner records what was done, why and for how long | Within **24 hours**, in the owners' private records, and in the pull request if there was one |
 | The other owner confirms the ruleset is on | Within one business day |
-| An owner confirms it again | In the next monthly admin check |
+| An owner confirms it again | In the next admin check, which the owners run every month |
 
 ## Access
 
 Access covers membership of the organization, a repository role, an environment reviewer, a GitHub App installation, and any credential.
 
-- **Two-factor authentication is required** for every account with write access: an authenticator app, a passkey or a hardware key. SMS alone is not accepted.
+- **Two-factor authentication is required** for every account with write access: an authenticator app, a passkey or a hardware key. SMS alone is not accepted. This is the rule, and an owner checks the organization's setting for it every quarter.
 - **Granting.** Only an owner grants access, and the other owner agrees first. Access starts at `triage`, moves to `write` after accepted contributions, and to `admin` or ownership only for a co-maintainer. Write access counts as access to secrets, because a workflow run from a branch can reach them.
 - **Review.** Access is reviewed every year, and at once when a role changes. A collaborator inactive for 12 months is reduced to `triage` or removed.
-- **Leaving.** When someone leaves or loses a role, an owner works through a checklist that covers the organization, repositories, environments, Apps, secrets, signing keys, `CODEOWNERS` entries and their copy of the emergency kit. The secrets they could read are rotated.
+- **Leaving.** When someone leaves or loses a role, an owner works through a private checklist that covers the organization, repositories, environments, Apps, secrets, signing keys, `CODEOWNERS` entries and their copy of the emergency kit. The secrets they could read are rotated.
 - **Credentials** are never shared in a message or a file.
 
 ## Continuity
