@@ -11,7 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 const root = path.join(import.meta.dirname, "..");
-const FILES = ["CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "SUPPORT.md"];
+const FILES = ["CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "PRIVACY.md", "SECURITY.md", "SUPPORT.md"];
 
 /** A bracketed placeholder that says it is still to be set, on one line. */
 const PLACEHOLDER = /\[[^\]\n]*\bto be set\b[^\]\n]*\]/i;
