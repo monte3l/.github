@@ -111,8 +111,8 @@ export function roadmapProblems(text, { today } = {}) {
  */
 
 /**
- * One entry of a ROADMAP section: a top-level bullet, or a table row (the
- * Unverified table). This is what the parity check and the Project sync follow.
+ * One entry of a ROADMAP section: a top-level bullet or numbered item, or a table
+ * row (the Unverified table). This is what the parity check and the Project sync follow.
  * @typedef {object} RoadmapEntry
  * @property {string} section one of SECTIONS
  * @property {string} title the bold lead of a bullet, else its first sentence; the first cell of a row
@@ -193,8 +193,9 @@ function bulletTitle(text) {
 }
 
 /**
- * Splits a ROADMAP into its entries. A top-level `-` or `*` bullet is one entry,
- * with its indented and lazy continuation lines. A table row is one entry, and a
+ * Splits a ROADMAP into its entries. A top-level `-` or `*` bullet, or a numbered
+ * item (`1.` or `1)`, for a plan written in the order it will be done), is one
+ * entry, with its indented and lazy continuation lines. A table row is one entry, and a
  * table's header row is not. Code fences are skipped, and so is anything before
  * the first policy section or under a heading the policy does not name.
  *
@@ -248,7 +249,7 @@ function parseEntries(text) {
     }
     lastRow = null;
 
-    const bullet = /^[-*] +(.*)$/.exec(line);
+    const bullet = /^(?:[-*]|\d+[.)]) +(.*)$/.exec(line);
     if (bullet) {
       flush();
       open = { section, title: bulletTitle(bullet[1]), text: bullet[1], line: index + 1 };

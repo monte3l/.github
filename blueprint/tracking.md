@@ -81,9 +81,10 @@ claim names who said it and when. Neither is an issue until someone means to act
 
 Each section is a list of **entries**, so a script can follow one from run to
 run and a person can find it in the Project without opening the file. An entry
-is one top-level bullet, or one row of the Unverified table. Prose between
-entries is fine, but a paragraph is not an entry: a **Now** written as prose has
-none, and the checks below read that as nothing under way.
+is one top-level bullet, one numbered item (for a plan written in the order it
+will be done), or one row of the Unverified table. Prose between entries is
+fine, but a paragraph is not an entry: a **Now** written as prose has none, and
+the checks below read that as nothing under way.
 
 | Part | Written as | Used for |
 | ---- | ---------- | -------- |
@@ -92,6 +93,10 @@ none, and the checks below read that as nothing under way.
 | Checked | `checked: YYYY-MM-DD` in the entry, or a table cell that is only a date | When a person last looked at a claim |
 | Revisit | `revisit: YYYY-MM-DD` in the entry | A date after which the entry should be looked at again, such as a clock that runs out |
 | Ongoing | `ongoing: true` in the entry | A standing duty that is never finished, such as keeping the gates green. It is not an issue, so it is the one kind of **Now** entry that needs no link |
+
+Write `checked:`, `revisit:` and `ongoing: true` as plain text in the entry, for
+example at the end of a bullet in brackets. The parser ignores a code span, so
+that a document can quote the syntax, and a marker inside backticks does nothing.
 
 Rename a title and it is a new entry to anything that follows it, so change one
 only when the entry itself changed. `bin/lib/roadmap.mjs` is the one parser
