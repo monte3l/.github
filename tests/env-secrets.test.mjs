@@ -174,12 +174,18 @@ test("a repository name that is not one is refused before any call", () => {
   }
 });
 
-const CENTRAL = { "template-sync": [".github"], "bestpractices-sync": [".github"], "org-audit": [".github"] };
-const CENTRAL_WORLD = { repos: ["alpha", ".github"], envs: { "env-janitor": ["alpha"], "docs-cloudflare": [], ...CENTRAL } };
+const CENTRAL = {
+  "template-sync": [".github"],
+  "bestpractices-sync": [".github"],
+  "org-audit": [".github"],
+  "npm-publish": ["m3l-groundwork"],
+};
+const CENTRAL_WORLD = { repos: ["alpha", ".github", "m3l-groundwork"], envs: { "env-janitor": ["alpha"], "docs-cloudflare": [], ...CENTRAL } };
 const sync = (ts) => [`SYNC_APP_CLIENT_ID ${ts}`, `SYNC_APP_PRIVATE_KEY ${ts}`];
 const audit = (ts) => [`AUDIT_APP_CLIENT_ID ${ts}`, `AUDIT_APP_PRIVATE_KEY ${ts}`];
+const release = (ts) => [`RELEASE_APP_CLIENT_ID ${ts}`, `RELEASE_APP_PRIVATE_KEY ${ts}`];
 
-test("a central App secret goes to every environment that lists it, in the central repository only, without listing the organization", () => {
+test("a scoped App secret goes to every environment that lists it, in its repository only, without listing the organization", () => {
   const r = run(CENTRAL_WORLD, ["set", "SYNC_APP_PRIVATE_KEY"], VALUE);
   assert.equal(r.status, 0, r.err);
   assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY set in bestpractices-sync/);
@@ -199,7 +205,7 @@ test("the audit App secret goes to the audit environment alone", () => {
   assert.doesNotMatch(r.log, /template-sync|bestpractices-sync/);
 });
 
-test("a central App secret accepts the central repository by name and refuses any other before any call", () => {
+test("a scoped secret accepts its repository by name and refuses any other before any call", () => {
   assert.equal(run(CENTRAL_WORLD, ["set", "SYNC_APP_CLIENT_ID", "--repo", ".github"], "id").status, 0);
   for (const args of [["--repo", "alpha"], ["--repo", ".github,alpha"]]) {
     const r = run(CENTRAL_WORLD, ["set", "SYNC_APP_CLIENT_ID", ...args], "id");
@@ -209,7 +215,7 @@ test("a central App secret accepts the central repository by name and refuses an
   }
 });
 
-test("a central environment that does not exist fails the run, and the other one is still written", () => {
+test("a scoped environment that does not exist fails the run, and the other one is still written", () => {
   const world = { ...CENTRAL_WORLD, envs: { ...CENTRAL_WORLD.envs, "template-sync": [] } };
   const r = run(world, ["set", "SYNC_APP_PRIVATE_KEY"], VALUE);
   assert.equal(r.status, 1);
@@ -218,7 +224,7 @@ test("a central environment that does not exist fails the run, and the other one
   assert.match(r.out, /1 set, 1 failed/);
 });
 
-test("check reads the central environments too: clean when present and from one rotation", () => {
+test("check reads the scoped environments too: clean when present and from one rotation", () => {
   const r = run(
     {
       ...CENTRAL_WORLD,
@@ -227,16 +233,18 @@ test("check reads the central environments too: clean when present and from one 
         ".github-template-sync": sync(FRESH),
         ".github-bestpractices-sync": sync("2026-11-27T10:00:30Z"),
         ".github-org-audit": audit(FRESH),
+        "m3l-groundwork-npm-publish": release(FRESH),
       },
     },
     ["check"],
   );
   assert.equal(r.status, 0, r.out + r.err);
+  assert.match(r.out, /OK     m3l-groundwork: RELEASE_APP_PRIVATE_KEY in npm-publish/);
   assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY in template-sync/);
   assert.match(r.out, /OK     \.github: AUDIT_APP_PRIVATE_KEY in org-audit/);
 });
 
-test("check flags a sync key that one environment missed, a missing secret and a missing central environment", () => {
+test("check flags a sync key that one environment missed, a missing secret and a missing scoped environment", () => {
   const world = {
     ...CENTRAL_WORLD,
     envs: { ...CENTRAL_WORLD.envs, "org-audit": [] },
@@ -250,6 +258,28 @@ test("check flags a sync key that one environment missed, a missing secret and a
   assert.match(r.out, /DRIFT  \.github: SYNC_APP_PRIVATE_KEY is missing from bestpractices-sync/);
   assert.match(r.out, /DRIFT  \.github: SYNC_APP_CLIENT_ID is stale/);
   assert.match(r.out, /DRIFT  \.github: the org-audit environment is missing/);
+  assert.match(r.out, /DRIFT  m3l-groundwork: RELEASE_APP_PRIVATE_KEY is missing from npm-publish/);
+});
+
+test("the release App keys go to m3l-groundwork's npm-publish only, and no other repository may be named for them", () => {
+  const r = run(CENTRAL_WORLD, ["set", "RELEASE_APP_PRIVATE_KEY"], VALUE);
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /OK     m3l-groundwork: RELEASE_APP_PRIVATE_KEY set in npm-publish/);
+  assert.match(r.out, /1 set, 0 failed/);
+  assert.doesNotMatch(r.log, /orgs\/monte3l\/repos/);
+  assert.doesNotMatch(r.log, /monte3l\/\.github|monte3l\/alpha/);
+  assert.equal(run(CENTRAL_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "m3l-groundwork"], "id").status, 0);
+  const bad = run(CENTRAL_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "m3l-mentor"], "id");
+  assert.equal(bad.status, 2);
+  assert.match(bad.err, /RELEASE_APP_CLIENT_ID is a secret of m3l-groundwork only, not of m3l-mentor/);
+  assert.equal(bad.log, "");
+});
+
+test("an environment of a scoped repository that is not limited to main is refused", () => {
+  const r = run({ ...CENTRAL_WORLD, open: ["m3l-groundwork"] }, ["set", "RELEASE_APP_PRIVATE_KEY"], VALUE);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /FAIL   m3l-groundwork: npm-publish is not limited to main, so RELEASE_APP_PRIVATE_KEY was not written/);
+  assert.doesNotMatch(r.log, /secret set/);
 });
 
 test("a refused write names the repository, fails the run, and still tries the others", () => {
@@ -330,6 +360,7 @@ test("check is clean when every copy is present and from the same rotation", () 
         ".github-template-sync": sync(FRESH),
         ".github-bestpractices-sync": sync(FRESH),
         ".github-org-audit": audit(FRESH),
+        "m3l-groundwork-npm-publish": release(FRESH),
       },
     },
     ["check"],
