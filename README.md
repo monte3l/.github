@@ -90,6 +90,7 @@ repository holds:
 | --- | --- | --- |
 | `LICENSE` | GitHub: "You cannot create a default license file." | Keeps its own |
 | `CODEOWNERS` | Not in GitHub's list of supported default files | Keeps its own at `.github/CODEOWNERS` |
+| `GOVERNANCE.md` | Not in that list either. This repository's copy is the organization-wide document, and no repository inherits it | Keeps its own `GOVERNANCE.md`, which links to this one and says what is particular to the repository |
 | `dependabot.yml` | Not in that list | Keeps its own. This organization's convention is a `cooldown` on every entry |
 | Workflows already copied from `workflow-templates/` | A template is copied once, so an edit here never reaches the copy by itself | Merges the pull request the template sync opens for a stale managed copy, and keeps any copy it changed on purpose |
 | Secrets (`GITLEAKS_LICENSE`, the release and Cloudflare ones, `ANTHROPIC_API_KEY`) | Organization secrets have their own visibility list; repository secrets are per repository | An owner shares or sets them. `bin/new-repo.sh` shares them with a repository it creates |
@@ -533,6 +534,8 @@ The rules for edits are under [Changing a default](#changing-a-default). See
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) -- how to contribute. Its wording is
   written for other repositories.
 - [`SECURITY.md`](SECURITY.md) -- reporting a vulnerability.
+- [`PRIVACY.md`](PRIVACY.md) -- the organization's privacy notice. It is
+  published on the docs site, but other repositories do not inherit it.
 - [`knowledge/README.md`](knowledge/README.md) -- the index of the knowledge
   base: decisions and research, each page with its sources and review date.
 - [`SUPPORT.md`](SUPPORT.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) --
