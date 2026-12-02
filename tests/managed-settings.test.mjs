@@ -169,6 +169,8 @@ describe("managed settings: sandbox", () => {
       "git rebase \"-x\" evil main",
       "git rebase \\-x evil main",
       "git rebase main '-qxevil'",
+      // ANSI-C quoting: the quote rule matches because its star absorbs the dollar sign
+      "git rebase $'-x' evil main",
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
