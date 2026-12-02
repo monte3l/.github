@@ -241,12 +241,16 @@ export function parse(src, depth = 0) {
     words = [];
   };
   const nested = (body) => commands.push(...parse(body, depth + 1));
-  /** The index of the `)` that ends the arithmetic command `(( ... ))` at `at`, or -1 when it is not one (`((a); b)`). */
+  /**
+   * The index of the last `)` of the arithmetic command `(( ... ))` at `at`, or -1 when it is not one. Bash's
+   * rule: it is arithmetic only when the `)` that closes the second `(` is at once followed by another `)`.
+   * `((git x); (true))` is two nested subshells, and they run.
+   */
   let arithmeticEnd = -1;
   const endOfArithmeticCommand = (at) => {
     try {
-      const close = matchParen(src, at, true);
-      return src[close - 1] === ")" ? close : -1;
+      const inner = matchParen(src, at + 1, true);
+      return src[inner + 1] === ")" ? inner + 1 : -1;
     } catch {
       return -1;
     }
@@ -272,11 +276,25 @@ export function parse(src, depth = 0) {
   const expansion = (i) => {
     const next = src[i + 1];
     if (next === "(") {
-      const arithmetic = src[i + 2] === "(";
-      const close = matchParen(src, i + 1, arithmetic);
-      // `$(( ))` is arithmetic, but the shell still runs a `$( )` or backtick inside it
-      if (arithmetic) substitutions(src.slice(i + 2, close));
-      else nested(src.slice(i + 2, close));
+      let close = -1;
+      if (src[i + 2] === "(") {
+        // `$(( ))` is arithmetic only when the `)` closing the second `(` is at once followed by `)`;
+        // otherwise it is a substitution that holds a subshell: `$((git x); true)`
+        try {
+          const inner = matchParen(src, i + 2, true);
+          if (src[inner + 1] === ")") {
+            close = inner + 1;
+            // the text is not commands, but the shell still runs a `$( )` or backtick in it
+            substitutions(src.slice(i + 3, inner));
+          }
+        } catch {
+          close = -1;
+        }
+      }
+      if (close < 0) {
+        close = matchParen(src, i + 1);
+        nested(src.slice(i + 2, close));
+      }
       dyn(src.slice(i, close + 1));
       return close + 1;
     }
@@ -391,8 +409,9 @@ export function parse(src, depth = 0) {
     } else if (ch === "&" && (src[i - 1] === ">" || src[i - 1] === "<" || next === ">")) {
       lit(ch);
       i++;
-    } else if (ch === "(" && next === "(" && (arithmeticEnd = endOfArithmeticCommand(i)) > 0) {
-      // `(( ))` is arithmetic: `<<` is a shift there and the text is not commands, but a substitution in it runs
+    } else if (ch === "(" && next === "(" && !w && (arithmeticEnd = endOfArithmeticCommand(i)) > 0) {
+      // `(( ))` where a command can start (not `<((`, which is a process substitution) is arithmetic: `<<` is
+      // a shift there and the text is not commands, but a substitution in it runs
       endCommand();
       substitutions(src.slice(i + 2, arithmeticEnd - 1));
       i = arithmeticEnd + 1;

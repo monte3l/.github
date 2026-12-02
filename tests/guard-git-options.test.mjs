@@ -226,8 +226,18 @@ describe("guard-git-options: what a text match cannot see", () => {
       "echo $(( $(git rebase -x evil main) + 1 ))",
       "((x = $(git rebase -x evil main)))",
       "echo $(( `git rebase -x evil main` ))",
+      // not arithmetic by bash's rule (the paren closing the second ( is not at once followed by )): subshells that run
+      "((git rebase -x evil main); (true))",
+      "((git rebase -x evil main) )",
+      "((true); git rebase -x evil main)",
+      "echo $((git rebase -x evil main); true)",
+      "echo $((git rebase -x evil main) )",
+      "cat <((git rebase -x evil main))", // a process substitution, not arithmetic
+      "cat <<<x <((git rebase -x evil main))",
     ]) denied(cmd);
     for (const cmd of [
+      "((n = (1 + 2) << 3))\ngit status",
+      "echo $(( (1 + 2) << 3 )) && git status",
       "echo $((1 << 2)) && git status",
       "((n = 1 << 3))\ngit status",
       'git commit -s -m "$(( 1 << 2 ))"',
