@@ -45,6 +45,16 @@ Include the affected version, the steps to reproduce and the impact you think it
 
 Dependency Review fails a pull request that adds a dependency with a high or critical known vulnerability or a license outside the allow-list. CodeQL fails it on a new alert of error severity or critical or high security severity. Gitleaks scans for secrets.
 
+## Secrets
+
+A secret this repository uses is listed here, so a reader can see what a leaked copy would reach and when it expires. Keep a secret in an environment limited to `main`, not in the repository's or the organization's secrets: only a job running on `main` can then read it. Only `GITLEAKS_LICENSE` is shared from the organization. The release App's keys are secrets of the `release` environment, set with `bin/env-secrets.sh set NAME` in `monte3l/.github`, and each repository holds its own copy.
+
+| Secret | Scope | Reaches | Expiry | Next rotation | Owner |
+| --- | --- | --- | --- | --- | --- |
+| None yet | | | | | |
+
+Name each secret as it appears in the workflow. Give the environment as the scope, say what an attacker holding it could do, and record a date for the next rotation: a key that cannot expire is rotated at least once a year. An identifier such as an App's client id is not a credential and needs no expiry. If a secret is exposed, revoke or rotate it first, read its **Reaches** entry to see what it could have done, and write a short private record within 14 days.
+
 ## Accepted OpenSSF Scorecard findings
 
 Background, not policy: this explains the Scorecard results for anyone who looks them up. `scorecard.yml` runs weekly and surfaces its findings as Code Scanning alerts. A new repository gets several on its first run (Maintained, Fuzzing and others it cannot satisfy yet). One that is dismissed instead of fixed is listed here with the reason, and the dismissal cites this section. Do not turn a dismissed finding into a standing bypass.
