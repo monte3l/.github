@@ -22,7 +22,7 @@ deploy wiring.
 | Config | `docs.config.mjs` at the repository root. Skeleton: `files/docs.config.mjs` |
 | Hostname | `<project>.monte3l.com`. One Worker and one Custom Domain per project, never path-based routing on a shared host |
 | Deploy tools | `tools/deploy/` holds `package.json`, a committed `package-lock.json` and `wrangler.jsonc`. Skeleton: `files/deploy-tools/`. Never under the root `.github/`: Dependabot cannot open pull requests there (see "Tool pins" in `README.md`) |
-| Workflows | `docs.yml` (build, deploy, smoke), `docs-live.yml` (daily) and `docs-freshness.yml` (weekly). Templates: `workflow-templates/docs.yml`, `workflow-templates/docs-live.yml`, `workflow-templates/docs-freshness.yml` |
+| Workflows | `docs.yml` (build, deploy, smoke), `docs-live.yml` (daily) and `docs-freshness.yml` (weekly; a manual run with `max_age` set to a few days opens the "Docs pages need review" issue on purpose, and the next run without it closes it). Templates: `workflow-templates/docs.yml`, `workflow-templates/docs-live.yml`, `workflow-templates/docs-freshness.yml` |
 | Gate | The repository's `verify` workflow runs `node design/source/docs-kit/build.mjs --check` on every pull request |
 | Homepage | The GitHub repository `homepage`, and the manifest `homepage` if there is one, equal the site URL |
 | Parity | Anything the docs state that code defines is checked by a module listed in `parity`. The kit's `lib/parity.mjs` has the helpers |
