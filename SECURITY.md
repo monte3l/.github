@@ -92,17 +92,15 @@ it is forgotten.
 > [!NOTE]
 > This section describes the `monte3l/.github` repository itself.
 
-`GITLEAKS_LICENSE`, `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY` are
-organization secrets, shared with seven repositories: this one, `m3l-design`,
-`m3l-groundwork`, `m3l-mentor`, `m3l-output-governor`, `m3l-plugins` and
-`m3l-prompt-optimizer`. An organization secret reaches every workflow in those
+`GITLEAKS_LICENSE` is the one organization secret, shared with every repository
+of the organization. An organization secret reaches every workflow in those
 repositories, on any branch a collaborator pushes. The risk is accepted, and
 the control is review: `.github/CODEOWNERS` assigns every path to both owners,
 and the `main` ruleset requires a code-owner approval, so a workflow change
 cannot merge unreviewed. A secret that can do more than release is kept out of
-the organization's secrets. The Cloudflare and janitor secrets are environment
-secrets limited to `main` (see `blueprint/env-secrets.json` and
-`.github/environments.json`). Those files record the names and scopes of this
-repository's secrets, and the owners' private secrets register tracks the next
-rotation of each. Both owners review this risk each year, and the next review is
-due 2027-12-01.
+the organization's secrets. The Cloudflare, janitor and release App keys are
+environment secrets limited to `main`, held per repository (see
+`blueprint/env-secrets.json` and `.github/environments.json`). Those files
+record the names and scopes of this repository's secrets, and the owners'
+private secrets register tracks the next rotation of each. Both owners review
+this risk each year, and the next review is due 2027-12-01.

@@ -26,10 +26,10 @@ on:
         default: .release-please-manifest.json
     secrets:
       RELEASE_APP_CLIENT_ID:
-        description: Client ID of the release App
+        description: Client ID of the release App. Pass it by name; the value is read from the calling repository's `release` environment
         required: true
       RELEASE_APP_PRIVATE_KEY:
-        description: Private key of the release App
+        description: Private key of the release App. Pass it by name; the value is read from the calling repository's `release` environment
         required: true
     outputs:
       releases_created:
@@ -55,6 +55,11 @@ jobs:
     name: Release PR and draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The App keys are secrets of the calling repository's `release` environment,
+    # limited to `main`, like the janitor App's: not organization secrets. A job
+    # that calls a reusable workflow cannot declare an environment, so it is here,
+    # and the caller still passes both secrets by name (see the template).
+    environment: release
     # Two runs on the same repository must not race over one release PR.
     concurrency:
       group: release-prepare-${{ github.repository }}

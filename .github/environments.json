@@ -25,6 +25,12 @@
         "branches": ["main"]
       }
     },
+    "release": {
+      "retain": 0,
+      "expect": {
+        "branches": ["main"]
+      }
+    },
     "template-sync": {
       "retain": 0,
       "expect": {

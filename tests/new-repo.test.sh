@@ -68,6 +68,8 @@ case "$*" in
   "api -X POST repos/monte3l/zz-test-repo/environments/docs-cloudflare/deployment-branch-policies"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
   "api -X PUT repos/monte3l/zz-test-repo/environments/env-janitor"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
   "api -X POST repos/monte3l/zz-test-repo/environments/env-janitor/deployment-branch-policies"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
+  "api -X PUT repos/monte3l/zz-test-repo/environments/release"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
+  "api -X POST repos/monte3l/zz-test-repo/environments/release/deployment-branch-policies"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
   *) echo "unexpected gh call: $*" >&2; exit 9 ;;
 esac
 STUB
@@ -115,6 +117,9 @@ run() { # run ARGS... ; env passes through; sets OUT, RC, LOG
   LOG="$T/log.$RANDOM"; : > "$LOG"; export LOG
   OUT="$(PATH="$T/stubs:$PATH" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_SYSTEM=/dev/null NEW_REPO_ROOT="$PROJECTS" NEW_REPO_POLL_SECONDS=0 NEW_REPO_BASELINE="$T/stubs/baseline" NEW_REPO_DESIGN_SYNC="${DESIGN_SYNC_OVERRIDE-$T/stubs/design-sync}" NEW_REPO_REMOTE_BASE="${REMOTE_BASE_OVERRIDE:-file://$T/remotes}" "${BASH_BIN:-bash}" "$SCRIPT" "$@" 2>&1 </dev/null)"; RC=$?
 }
+# rc_ok: the run is clean (0), or its only MANUAL lines are the release App keys, which a run without a terminal
+# leaves for a person to set in the release environment (exit 1).
+rc_ok() { [[ $RC == 0 ]] || { [[ $RC == 1 ]] && ! grep '^MANUAL' <<<"$OUT" | grep -qv 'RELEASE_APP'; }; }
 reset_remote() { rm -rf "$T/remotes/monte3l/zz-test-repo.git"; git init -q --bare -b main "$T/remotes/monte3l/zz-test-repo.git"; }
 # fill: the owner writes the five gated documents. Only the absence of a placeholder matters to the script.
 fill() {
@@ -288,7 +293,7 @@ check "a bad kind is refused before GitHub is asked (2)" '[[ $RC == 2 ]] && grep
 # ---- apply
 prep --kind simple
 run zz-test-repo --kind simple --apply --yes
-check "apply: exit 0 when the check is clean, with the documents written" '[[ $RC == 0 ]]'
+check "apply: exit 0 when the check is clean (only the release keys are left for a person), with the documents written" 'rc_ok'
 check "apply: a document the owner wrote is not reported as unfilled" '! grep -q "fill in README.md" <<<"$OUT" && ! grep -q "fill in ROADMAP.md" <<<"$OUT" && ! grep -q "fill in docs/design.md" <<<"$OUT"'
 check "apply: public repo created with description and site" 'grep -q "^gh repo create monte3l/zz-test-repo --public --description=A test repository --homepage=https://zz-test-repo.monte3l.com" "$LOG"'
 check "apply: both topics set" 'grep -q "add-topic testing" "$LOG" && grep -q "add-topic bootstrap" "$LOG"'
@@ -321,7 +326,7 @@ STUB_CREATE_FAIL=1 run zz-test-repo --kind simple --apply --yes
 check "create failure is 3 with no recovery text" '[[ $RC == 3 ]] && ! grep -q "was created before that" <<<"$OUT"'
 check "...and the .git this run made is gone, so --apply can run again" '[[ ! -e "$FOLDER/.git" && -f "$FOLDER/README.md" && "$(cat "$FOLDER/docs/design.md")" == *"It exists."* ]]'
 run zz-test-repo --kind simple --apply --yes
-check "...which it then does: the same folder applies cleanly (0)" '[[ $RC == 0 ]] && grep -q "^gh repo create" "$LOG"'
+check "...which it then does: the same folder applies cleanly (0)" 'rc_ok && grep -q "^gh repo create" "$LOG"'
 prep --kind simple
 STUB_APPLY_RC=3 run zz-test-repo --kind simple --apply --yes
 check "baseline failure after create is 3 with recovery text" '[[ $RC == 3 ]] && grep -q "was created before that" <<<"$OUT" && grep -q -- "--apply" <<<"$OUT"'
@@ -334,7 +339,7 @@ check "a failing final check gets the recovery text too" 'grep -q "was created b
 # ---- the reviewer's findings
 prep --kind simple
 run zz-test-repo --apply --yes --kind simple
-check "apply passes the scopes check with a full token" '[[ $RC == 0 ]]'
+check "apply passes the scopes check with a full token" 'rc_ok'
 prep --kind simple
 REMOTE_BASE_OVERRIDE="file://$T/nowhere" run zz-test-repo --kind simple --apply --yes
 check "a failed push is 3 and the recovery text names the push" '[[ $RC == 3 ]] && grep -q "was created before that" <<<"$OUT" && grep -q "push -u origin main" <<<"$OUT"'
@@ -362,13 +367,13 @@ check "--help names --prepare" 'grep -q "^#   --prepare\|--prepare   creates the
 # ---- second review
 prep --kind simple
 STUB_SCOPES="admin:org, repo, workflow" run zz-test-repo --kind simple --apply --yes
-check "unquoted scopes (an older gh) are accepted" '[[ $RC == 0 ]]'
+check "unquoted scopes (an older gh) are accepted" 'rc_ok'
 prep --kind simple
 STUB_SCOPES="none" run zz-test-repo --kind simple --apply --yes
-check "scopes: none is not a refusal (a fine-grained token lists none)" '[[ $RC == 0 ]]'
+check "scopes: none is not a refusal (a fine-grained token lists none)" 'rc_ok'
 prep --kind simple
 STUB_AUTH_FAIL=1 run zz-test-repo --kind simple --apply --yes
-check "a failing gh auth status (another account) does not stop the run" '[[ $RC == 0 ]]'
+check "a failing gh auth status (another account) does not stop the run" 'rc_ok'
 check "no false error line on a normal run" '! grep -q "a call failed" <<<"$OUT"'
 run zz-test-repo --kind simple
 check "no false error line in plan mode" '! grep -q "a call failed" <<<"$OUT"'
@@ -376,12 +381,14 @@ check "no false error line in plan mode" '! grep -q "a call failed" <<<"$OUT"'
 # ---- the first real run's findings
 prep --kind simple
 run zz-test-repo --kind simple --apply --yes
-check "secrets: GITLEAKS_LICENSE and both release secrets are shared with the repo" 'grep -q "^gh api -X PUT orgs/monte3l/actions/secrets/GITLEAKS_LICENSE/repositories/4242" "$LOG" && grep -q "secrets/RELEASE_APP_CLIENT_ID/repositories/4242" "$LOG" && grep -q "secrets/RELEASE_APP_PRIVATE_KEY/repositories/4242" "$LOG"'
+check "secrets: GITLEAKS_LICENSE is shared with the repo, the release keys are not (they live in its release environment)" 'grep -q "^gh api -X PUT orgs/monte3l/actions/secrets/GITLEAKS_LICENSE/repositories/4242" "$LOG" && ! grep -q "secrets/RELEASE_APP_CLIENT_ID/repositories" "$LOG" && ! grep -q "secrets/RELEASE_APP_PRIVATE_KEY/repositories" "$LOG"'
+check "a repo with a kind gets a release environment limited to main, and its two keys are left for a person" 'grep -q "^gh api -X PUT repos/monte3l/zz-test-repo/environments/release" "$LOG" && grep -q "environments/release/deployment-branch-policies -f name=main" "$LOG" && grep -q "MANUAL RELEASE_APP_CLIENT_ID: set it in release" <<<"$OUT" && grep -q "bin/env-secrets.sh set RELEASE_APP_PRIVATE_KEY --repo zz-test-repo --owner monte3l" <<<"$OUT" && [[ $RC == 1 ]]'
+check "the release environment is created after the repo and before the Apps" 'awk "/^gh repo create/{a=NR} /environments\/release\/deployment/{b=NR} /^gh api -X PUT user/{c=NR} END{exit !(a<b && b<c)}" "$LOG"'
 check "immutable releases are turned on for a repo with a kind" 'grep -q "^gh api -X PUT repos/monte3l/zz-test-repo/immutable-releases" "$LOG"'
 check "the verify placeholder is listed for a person" 'grep -q "verify.yml: replace the placeholder step" <<<"$OUT"'
 prep
 run zz-test-repo --apply --yes
-check "no kind: only GITLEAKS_LICENSE is shared, and releases are not touched" 'grep -q "secrets/GITLEAKS_LICENSE" "$LOG" && ! grep -q "RELEASE_APP" "$LOG" && ! grep -q "immutable-releases" "$LOG"'
+check "no kind: only GITLEAKS_LICENSE is shared, and releases are not touched" 'grep -q "secrets/GITLEAKS_LICENSE" "$LOG" && ! grep -q "RELEASE_APP" "$LOG" && ! grep -q "immutable-releases" "$LOG" && ! grep -q "environments/release" "$LOG"'
 prep --kind simple
 STUB_SECRET_FAIL=1 run zz-test-repo --kind simple --apply --yes
 check "a refused secret share is MANUAL with the command, and exit 1" 'grep -q "MANUAL GITLEAKS_LICENSE" <<<"$OUT" && grep -q "gh api -X PUT orgs/monte3l/actions/secrets/GITLEAKS_LICENSE/repositories/4242" <<<"$OUT" && [[ $RC == 1 ]]'
@@ -412,7 +419,7 @@ check "plan order: apps and secrets before the push" 'awk "/add the repository t
 run zz-test-repo --kind simple --docs
 check "docs plan lists the docs files" 'miss=0; for f in docs.config.mjs tools/deploy/wrangler.jsonc tools/deploy/package.json .github/workflows/docs.yml .github/workflows/docs-live.yml .github/workflows/environments.yml .node-version .github/environments.json LICENSES/OFL-1.1.txt design/README.md; do grep -q "+ $f" <<<"$OUT" || miss=1; done; [[ $miss == 0 ]]'
 check "docs plan says the lockfile and the docs gate are checked before anything is created" 'grep -q "check the deploy lockfile starter with npm ci --dry-run, and run the docs gate" <<<"$OUT" && grep -q "nothing is created if either fails" <<<"$OUT"'
-check "docs plan lists both environments and the four environment secrets" 'grep -q "create the docs-cloudflare env-janitor environments" <<<"$OUT" && grep -q "set the environment secrets" <<<"$OUT" && for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID JANITOR_APP_CLIENT_ID JANITOR_APP_PRIVATE_KEY; do grep -q "$n" <<<"$OUT" || exit 1; done'
+check "docs plan lists the environments (with a kind, the release one too) and the environment secrets" 'grep -q "create the docs-cloudflare env-janitor release environments" <<<"$OUT" && grep -q "set the environment secrets" <<<"$OUT" && for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID JANITOR_APP_CLIENT_ID JANITOR_APP_PRIVATE_KEY; do grep -q "$n" <<<"$OUT" || exit 1; done'
 check "docs plan lists the three todos for a person" 'grep -q "dig zz-test-repo.monte3l.com" <<<"$OUT" && grep -q "add .node-version\|.node-version, so a pull request" <<<"$OUT" && grep -q "\"consumers\" in blueprint/design-system.json" <<<"$OUT"'
 check "docs plan runs nothing: no npm, no design sync" '! grep -q "^npm\|^design-sync" "$LOG"'
 run zz-test-repo --kind simple

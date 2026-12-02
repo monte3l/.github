@@ -5,6 +5,7 @@
     "monte3l/.github/.github/workflows/release-publish.yml"
   ],
   "app": "monte3l-release",
+  "environment": "release",
   "secrets": [
     "RELEASE_APP_CLIENT_ID",
     "RELEASE_APP_PRIVATE_KEY"

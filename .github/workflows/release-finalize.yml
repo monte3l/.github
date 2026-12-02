@@ -38,10 +38,10 @@ on:
         default: "[]"
     secrets:
       RELEASE_APP_CLIENT_ID:
-        description: Client ID of the release App. Needed only when `notify` is not empty
+        description: Client ID of the release App. Needed only when `notify` is not empty. Pass it by name; the value is read from the calling repository's `release` environment
         required: false
       RELEASE_APP_PRIVATE_KEY:
-        description: Private key of the release App. Needed only when `notify` is not empty
+        description: Private key of the release App. Needed only when `notify` is not empty. Pass it by name; the value is read from the calling repository's `release` environment
         required: false
 
 permissions: {}
@@ -158,6 +158,8 @@ jobs:
     if: inputs.notify != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The App keys are secrets of the calling repository's `release` environment.
+    environment: release
     permissions: {}
     strategy:
       fail-fast: false

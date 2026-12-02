@@ -216,8 +216,9 @@ With `--apply`, in this order, the script:
    and creates the repository.
 4. Adds the repository to the `monte3l-release`, `monte3l-env-janitor`,
    `monte3l-audit` and `monte3l-sync` Apps.
-5. Shares the organization secrets with it, and turns on immutable releases when
-   there is a kind.
+5. Shares the organization secret with it, creates the `release` environment
+   (limited to `main`) and turns on immutable releases when there is a kind. The
+   release App's two keys are then yours to set in that environment.
 6. Pushes `main`. The ruleset does not exist yet, so this is the one direct push
    the repository ever gets, and it carries your documents.
 7. Sets the topics from `projects.json`.

@@ -14,8 +14,9 @@ name: Release
 # Adopting:
 #   1. Copy a starter from blueprint/files/release-please/ to
 #      `release-please-config.json` and `.release-please-manifest.json`.
-#   2. The organization secrets RELEASE_APP_CLIENT_ID and
-#      RELEASE_APP_PRIVATE_KEY must be shared with this repository.
+#   2. This repository needs a `release` environment, limited to `main`, that
+#      holds the secrets RELEASE_APP_CLIENT_ID and RELEASE_APP_PRIVATE_KEY
+#      (`bin/env-secrets.sh set NAME --repo REPO` in monte3l/.github).
 #   3. Set `notify` to the repositories that consume this one's releases
 #      (for example `["m3l-plugins"]`), or leave it empty.
 #
@@ -28,8 +29,11 @@ name: Release
 # stops the whole run at startup.
 #
 # The two App secrets are passed by name, never `secrets: inherit`: inheriting
-# would hand the shared workflows every secret this repository can read (a docs
-# site holds a Cloudflare token), and a later change to them could use it.
+# would hand the shared workflows every secret this repository can read, and a
+# later change to them could use it. Naming them satisfies the shared workflows'
+# declaration. The values come from this repository's `release` environment,
+# which the called jobs declare (a job that calls a reusable workflow cannot),
+# and which takes precedence over the empty value the caller passes.
 #
 # A package published to npm registers THIS file's name (`release.yml`) as its
 # trusted publisher: npm checks the calling workflow, not the shared one.

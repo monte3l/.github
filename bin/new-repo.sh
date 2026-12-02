@@ -269,16 +269,18 @@ vendor_design() {
 mkdir -p "$work/preview"
 render "$work/preview"
 project="$(jq -c .project "$work/result.json")"
-# The organization secrets this repository must be shared: from the data (by the options given), plus the release App's.
+# The organization secrets this repository must be shared: from the data (by the options given). The release
+# App's keys are not among them: they are secrets of the repository's own release environment.
 org_secrets=()
-# The environments a docs repository creates, and the secrets each holds (blueprint/env-secrets.json).
-docs_envs=(docs-cloudflare env-janitor)
-# The same names as JSON: blueprint/env-secrets.json also lists environments a docs repository does not get.
-docs_env_json="$(printf '%s\n' "${docs_envs[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')"
+# The environments this run creates, and the secrets each holds (blueprint/env-secrets.json): a docs repository
+# gets the Cloudflare and janitor ones, a repository with a kind the environment the release workflows read the
+# App keys from.
+new_envs=()
+((docs)) && new_envs+=(docs-cloudflare env-janitor)
+[[ -z "$kind" ]] || new_envs+=("$(jq -r .environment "$here/../blueprint/release.json")")
+# The same names as JSON: blueprint/env-secrets.json also lists environments a new repository does not get.
+new_env_json="$(printf '%s\n' ${new_envs[@]+"${new_envs[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')"
 while IFS= read -r secret; do org_secrets+=("$secret"); done < <(jq -r '.orgSecrets[]?' "$work/result.json")
-if [[ -n "$kind" ]]; then
-  while IFS= read -r secret; do org_secrets+=("$secret"); done < <(jq -r '.secrets[]?' "$here/../blueprint/release.json")
-fi
 description="$(jq -er .description <<<"$project")"
 site="$(jq -er .site <<<"$project")"
 visibility="public"
@@ -369,10 +371,10 @@ if [[ "$mode" == plan ]]; then
     printf '  - check the deploy lockfile starter with npm ci --dry-run, and run the docs gate (build.mjs --check) on the folder: nothing is created if either fails\n'
   fi
   printf '  - make one signed-off commit and create %s/%s (%s: "%s")\n' "$owner" "$name" "$visibility" "$description"
-  ((docs)) && printf '  - create the %s environments, each limited to main\n' "${docs_envs[*]}"
+  ((${#new_envs[@]})) && printf '  - create the %s environments, each limited to main\n' "${new_envs[*]}"
   printf '  - add the repository to the Apps: %s\n' "${apps[*]}"
   printf '  - share the organization secrets with it: %s (organization-level writes)\n' "$(printf '%s ' "${org_secrets[@]}")"
-  ((docs)) && printf '  - set the environment secrets (bin/env-secrets.sh: a hidden prompt on a terminal, otherwise listed for you): %s\n' "$(jq -r --argjson d "$docs_env_json" '[.environments | to_entries[] | select(.key as $k | $d | index($k)) | .value[]] | join(", ")' "$here/../blueprint/env-secrets.json")"
+  ((${#new_envs[@]})) && printf '  - set the environment secrets (bin/env-secrets.sh: a hidden prompt on a terminal, otherwise listed for you): %s\n' "$(jq -r --argjson d "$new_env_json" '[.environments | to_entries[] | select(.key as $k | $d | index($k)) | .value[]] | join(", ")' "$here/../blueprint/env-secrets.json")"
   [[ -z "$kind" ]] || printf '  - turn on immutable releases for it, which the release workflow needs\n'
   printf '  - push main, which starts Gitleaks and Release: the Apps and secrets come first for that reason\n'
   printf '  - set the topics: %s\n' "$(jq -r '.topics | join(", ")' <<<"$project")"
@@ -451,11 +453,11 @@ stage=1
 printf 'created: %s/%s\n' "$owner" "$name"
 manual=()
 repo_id="$(gh api "repos/$owner/$name" --jq .id)"
-if ((docs)); then
-  # The deploy job and the weekly cleanup each run in an environment limited to main. The four secrets
-  # they use are set in those environments, not shared from the organization (see "Environment secrets").
+if ((${#new_envs[@]})); then
+  # The deploy job, the weekly cleanup and the release jobs each run in an environment limited to main. The
+  # secrets they use are set in those environments, not shared from the organization (see "Environment secrets").
   printf '\n== environments ==\n'
-  for env_name in "${docs_envs[@]}"; do
+  for env_name in "${new_envs[@]}"; do
     # The branch policy flags are JSON booleans, which gh api -f would send as strings.
     if env_error="$(printf '%s' '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
       gh api -X PUT "repos/$owner/$name/environments/$env_name" --input - 2>&1 >/dev/null)" &&
@@ -499,12 +501,12 @@ for secret in "${org_secrets[@]}"; do
     printf 'MANUAL %s: the call was refused\n' "$secret"
   fi
 done
-# Environment secrets: the Cloudflare and janitor credentials are read only by a job in their environment.
+# Environment secrets: the Cloudflare, janitor and release credentials are read only by a job in their environment.
 # The values are typed here or later by a person, never passed to this script or read from the organization.
-if ((docs)); then
+if ((${#new_envs[@]})); then
   printf '\n== Environment secrets ==\n'
   # The list comes in on fd 3, so standard input stays the terminal for the prompt and the -t test.
-  env_secret_pairs="$(jq -r --argjson d "$docs_env_json" '.environments | to_entries[] | select(.key as $k | $d | index($k)) | .key as $e | .value[] | "\($e) \(.)"' "$here/../blueprint/env-secrets.json")"
+  env_secret_pairs="$(jq -r --argjson d "$new_env_json" '.environments | to_entries[] | select(.key as $k | $d | index($k)) | .key as $e | .value[] | "\($e) \(.)"' "$here/../blueprint/env-secrets.json")"
   while IFS=' ' read -r -u 3 env_name secret; do
     if [[ -t 0 ]]; then
       if "$here/env-secrets.sh" set "$secret" --repo "$name" --owner "$owner" >/dev/null; then

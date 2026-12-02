@@ -178,7 +178,6 @@ const CENTRAL = {
   "template-sync": [".github"],
   "bestpractices-sync": [".github"],
   "org-audit": [".github"],
-  "npm-publish": ["m3l-groundwork"],
 };
 const CENTRAL_WORLD = { repos: ["alpha", ".github", "m3l-groundwork"], envs: { "env-janitor": ["alpha"], "docs-cloudflare": [], ...CENTRAL } };
 const sync = (ts) => [`SYNC_APP_CLIENT_ID ${ts}`, `SYNC_APP_PRIVATE_KEY ${ts}`];
@@ -233,13 +232,11 @@ test("check reads the scoped environments too: clean when present and from one r
         ".github-template-sync": sync(FRESH),
         ".github-bestpractices-sync": sync("2026-11-27T10:00:30Z"),
         ".github-org-audit": audit(FRESH),
-        "m3l-groundwork-npm-publish": release(FRESH),
       },
     },
     ["check"],
   );
   assert.equal(r.status, 0, r.out + r.err);
-  assert.match(r.out, /OK     m3l-groundwork: RELEASE_APP_PRIVATE_KEY in npm-publish/);
   assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY in template-sync/);
   assert.match(r.out, /OK     \.github: AUDIT_APP_PRIVATE_KEY in org-audit/);
 });
@@ -250,35 +247,34 @@ test("check flags a sync key that one environment missed, a missing secret and a
     envs: { ...CENTRAL_WORLD.envs, "org-audit": [] },
     secrets: {
       ".github-template-sync": sync(FRESH),
-      ".github-bestpractices-sync": ["SYNC_APP_CLIENT_ID " + OLD],
+      ".github-bestpractices-sync": ["SYNC_APP_PRIVATE_KEY " + OLD],
     },
   };
   const r = run(world, ["check"]);
   assert.equal(r.status, 1);
-  assert.match(r.out, /DRIFT  \.github: SYNC_APP_PRIVATE_KEY is missing from bestpractices-sync/);
-  assert.match(r.out, /DRIFT  \.github: SYNC_APP_CLIENT_ID is stale/);
+  assert.match(r.out, /DRIFT  \.github: SYNC_APP_CLIENT_ID is missing from bestpractices-sync/);
+  assert.match(r.out, /DRIFT  \.github: SYNC_APP_PRIVATE_KEY is stale/);
   assert.match(r.out, /DRIFT  \.github: the org-audit environment is missing/);
-  assert.match(r.out, /DRIFT  m3l-groundwork: RELEASE_APP_PRIVATE_KEY is missing from npm-publish/);
 });
 
-const RELEASE_WORLD = { ...CENTRAL_WORLD, envs: { ...CENTRAL_WORLD.envs, release: ["alpha", ".github"] } };
+const RELEASE_WORLD = { ...CENTRAL_WORLD, envs: { ...CENTRAL_WORLD.envs, release: ["alpha", ".github", "m3l-groundwork"] } };
 
-test("the release App keys go to each repository's release environment, and to npm-publish where m3l-groundwork keeps them", () => {
+test("the release App keys go to the release environment of every repository that has one", () => {
   const r = run(RELEASE_WORLD, ["set", "RELEASE_APP_PRIVATE_KEY"], VALUE);
   assert.equal(r.status, 0, r.err);
   assert.match(r.out, /OK     alpha: RELEASE_APP_PRIVATE_KEY set in release/);
   assert.match(r.out, /OK     \.github: RELEASE_APP_PRIVATE_KEY set in release/);
-  assert.match(r.out, /OK     m3l-groundwork: RELEASE_APP_PRIVATE_KEY set in npm-publish/);
+  assert.match(r.out, /OK     m3l-groundwork: RELEASE_APP_PRIVATE_KEY set in release/);
   assert.match(r.out, /3 set, 0 failed/);
-  assert.doesNotMatch(r.log, /--env release --repo monte3l\/m3l-groundwork/, "its scoped environment holds the key, not the shared one");
+  assert.doesNotMatch(r.log, /npm-publish/, "npm-publish holds no keys");
   for (const text of [r.log, r.out, r.err]) assert.ok(!text.includes(VALUE), "the value leaked");
 });
 
-test("the release App keys can be written to named repositories, groundwork's through its npm-publish", () => {
+test("the release App keys can be written to named repositories", () => {
   const one = run(RELEASE_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "m3l-groundwork"], "id");
   assert.equal(one.status, 0, one.err);
   assert.match(one.out, /1 set, 0 failed/);
-  assert.match(one.log, /--env npm-publish --repo monte3l\/m3l-groundwork/);
+  assert.match(one.log, /--env release --repo monte3l\/m3l-groundwork/);
   const two = run(RELEASE_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "alpha,m3l-groundwork"], "id");
   assert.equal(two.status, 0, two.err);
   assert.match(two.out, /2 set, 0 failed/);
@@ -298,7 +294,7 @@ test("check reads a release environment where a repository has one, and flags a 
       secrets: {
         "alpha-release": release(FRESH),
         ".github-release": release(OLD),
-        "m3l-groundwork-npm-publish": release(FRESH),
+        "m3l-groundwork-release": release(FRESH),
       },
     },
     ["check"],
@@ -307,12 +303,14 @@ test("check reads a release environment where a repository has one, and flags a 
   assert.match(r.out, /OK     alpha: RELEASE_APP_PRIVATE_KEY in release/);
   assert.match(r.out, /DRIFT  \.github: RELEASE_APP_PRIVATE_KEY is stale/);
   assert.doesNotMatch(r.out, /DRIFT  alpha: RELEASE/);
+  assert.doesNotMatch(r.out, /RELEASE_APP_CLIENT_ID is stale/, "an identifier never rotates, so its dates are not compared");
 });
 
-test("an environment of a scoped repository that is not limited to main is refused", () => {
-  const r = run({ ...CENTRAL_WORLD, open: ["m3l-groundwork"] }, ["set", "RELEASE_APP_PRIVATE_KEY"], VALUE);
+test("a scoped environment that is not limited to main is refused", () => {
+  const r = run({ ...CENTRAL_WORLD, open: [".github"] }, ["set", "SYNC_APP_PRIVATE_KEY"], VALUE);
   assert.equal(r.status, 1);
-  assert.match(r.out, /FAIL   m3l-groundwork: npm-publish is not limited to main, so RELEASE_APP_PRIVATE_KEY was not written/);
+  assert.match(r.out, /FAIL   \.github: template-sync is not limited to main, so SYNC_APP_PRIVATE_KEY was not written/);
+  assert.match(r.out, /0 set, 2 failed/);
   assert.doesNotMatch(r.log, /secret set/);
 });
 
@@ -407,13 +405,13 @@ test("check flags a copy that a rotation missed, and a copy that is missing", ()
   const r = run(
     {
       envs: { "env-janitor": ["alpha", "beta"], "docs-cloudflare": [] },
-      secrets: { "alpha-env-janitor": both(FRESH), "beta-env-janitor": ["JANITOR_APP_CLIENT_ID " + OLD] },
+      secrets: { "alpha-env-janitor": both(FRESH), "beta-env-janitor": ["JANITOR_APP_PRIVATE_KEY " + OLD] },
     },
     ["check"],
   );
   assert.equal(r.status, 1);
-  assert.match(r.out, /DRIFT  beta: JANITOR_APP_PRIVATE_KEY is missing from env-janitor/);
-  assert.match(r.out, /DRIFT  beta: JANITOR_APP_CLIENT_ID is stale/);
+  assert.match(r.out, /DRIFT  beta: JANITOR_APP_CLIENT_ID is missing from env-janitor/);
+  assert.match(r.out, /DRIFT  beta: JANITOR_APP_PRIVATE_KEY is stale/);
   assert.doesNotMatch(r.out, /DRIFT  alpha/);
 });
 

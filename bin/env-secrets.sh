@@ -23,17 +23,14 @@
 #          secret in it is readable from any branch. A refused write names the
 #          repository and never the value, and the run goes on to the others.
 #          A secret of one repository only (the "scoped" part of the JSON file:
-#          the SYNC_APP_* and AUDIT_APP_* keys of .github, the release App keys
-#          of m3l-groundwork's npm-publish) is written to the environments that
-#          list it in that repository, all in one run; naming another repository
-#          for it is a usage error. A name that is both (the release App keys: a
-#          release environment in each repository, and m3l-groundwork's
-#          npm-publish) goes to the shared environment of every repository that
-#          has it, except one whose scoped environment holds it instead.
+#          the SYNC_APP_* and AUDIT_APP_* keys of .github) is written to the
+#          environments that list it in that repository, all in one run; naming
+#          another repository for it is a usage error.
 #   check  prints each secret's name, repository and update time, and flags a
 #          copy that is missing from an environment that exists, or older than
 #          the newest copy of the same name by more than an hour (a rotation
-#          that stopped halfway). It reads names and dates only.
+#          that stopped halfway). An identifier (a name ending in _ID) never
+#          rotates, so its dates are not compared. It reads names and dates only.
 #   --owner the organization (default monte3l)
 #
 # Exit codes: 0 done, 1 a write failed or check found drift, 2 usage or a missing
@@ -153,9 +150,6 @@ if [[ "$cmd" == "set" ]]; then
       [[ -n "$env" ]] || continue
       while IFS= read -r r; do
         [[ -n "$r" ]] || continue
-        # A repository that keeps this secret in a scoped environment (the release App
-        # keys of m3l-groundwork's npm-publish) is written there, not in the shared one.
-        case $'\n'"$scoped_pairs" in *$'\n'"$r "*) continue ;; esac
         targets+="$r $env $strict"$'\n'
       done <<<"$repo_list"
     done <<<"$envs"
@@ -219,7 +213,8 @@ check_copy() {
     else
       stamp="${line#* }"
       epoch="$(jq -nr --arg t "$stamp" '$t | fromdateiso8601')"
-      printf '%s %s %s %s\n' "$secret" "$epoch" "$r" "$stamp" >>"$rows"
+      # An identifier never rotates, so only a credential's dates are compared.
+      case "$secret" in *_ID) ;; *) printf '%s %s %s %s\n' "$secret" "$epoch" "$r" "$stamp" >>"$rows" ;; esac
       printf 'OK     %s: %s in %s, updated %s\n' "$r" "$secret" "$env" "$stamp"
     fi
   done <<<"$wanted"

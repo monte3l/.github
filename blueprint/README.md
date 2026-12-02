@@ -142,7 +142,7 @@ With `--apply`, in this order:
 | Ask once | Nothing has been created yet |
 | `git init` in the folder, the lockfile check and the docs gate (`--docs`), one signed-off commit, then create the repository | Nothing is pushed yet. The folder is the working tree that gets pushed, so there is no later clone. A run that stops before the repository exists removes the `.git` it made, so `--apply` can run again |
 | Add the repository to the four Apps | They are installed on selected repositories, so a new one is not covered until it is added. The first real run showed gh's OAuth token is accepted; GitHub documents the call for a classic token, so another kind may be refused: that is listed for a person (organization settings, GitHub Apps, Configure, repositories), never a failure |
-| Share the organization secrets (`GITLEAKS_LICENSE`, and the release App's when there is a kind) and turn on immutable releases | A new repository is shared no organization secret by default, and the baseline reports a missing release secret but does not share it. This comes **before the push**, because the push starts Gitleaks and Release at once, and a secret shared afterwards does not rescue those first runs. Both are organization or repository writes, covered by the confirmation |
+| Share the organization secret (`GITLEAKS_LICENSE`), create the `release` environment when there is a kind, and turn on immutable releases | A new repository is shared no organization secret by default. The release App's two keys are not organization secrets: they are secrets of the repository's own `release` environment, limited to `main`, which the script creates and whose keys it leaves for a person (a hidden prompt on a terminal, otherwise listed with the command). The baseline reports a missing key but does not set it. This comes **before the push**, because the push starts Gitleaks and Release at once, and a secret set afterwards does not rescue those first runs. These are organization or repository writes, covered by the confirmation |
 | Push `main` | The ruleset does not exist yet, so this is the one direct push the repository ever gets |
 | Set the topics | They come from `projects.json` |
 | `apply-repo-baseline.sh --apply` | Settings, ruleset and labels |
@@ -856,18 +856,23 @@ gh attestation verify <file> -R monte3l/<repo> --signer-repo monte3l/.github
 | What | Value |
 | ---- | ----- |
 | The `monte3l-release` GitHub App, owned by the organization and installed on selected repositories (every repository today; add a new one) | Contents and Pull requests write. Metadata read. Nothing else |
-| Organization secret `RELEASE_APP_CLIENT_ID` | The App's client ID, shared with the repositories that release. A secret, like `JANITOR_APP_CLIENT_ID`, so both Apps are set up the same way |
-| Organization secret `RELEASE_APP_PRIVATE_KEY` | The App's private key, shared with the repositories that release. Rotate it yearly like any other secret |
+| Secret `RELEASE_APP_CLIENT_ID` of each repository's `release` environment | The App's client ID. Per repository, like `JANITOR_APP_CLIENT_ID`: an environment limited to `main`, which the shared release workflows declare on the jobs that make the token (a job that calls a reusable workflow cannot). `bin/env-secrets.sh set` writes it to every repository that has the environment. It is not an organization secret |
+| Secret `RELEASE_APP_PRIVATE_KEY` of each repository's `release` environment | The App's private key, per repository like the client ID. Rotate it yearly like any other secret, with one `bin/env-secrets.sh set RELEASE_APP_PRIVATE_KEY` for all of them |
 | Allowed actions | `googleapis/release-please-action@*` in the organization's allowed-actions list. Actions the shared workflows use that GitHub owns need nothing. Without the entry every `Release` run fails at startup with "is not allowed", and a run that failed that way cannot be re-run |
 | Immutable releases | Organization settings, Repository, General, Releases. It affects future releases only. Every repository that releases publishes draft-first, so it is safe to turn on for all of them. A repository whose `release.yml` uploads an asset after publishing must not have it on, because an immutable release does not allow that |
 
 For every **new** repository, an Owner also adds it to the `monte3l-release`
-App's installation and shares the two secrets with it. Both are checked and
+App's installation, and sets the two keys in its `release` environment
+(`bin/new-repo.sh --kind` creates the environment). Both are checked and
 neither is applied, because the App's private key can mint a token for every
 repository in the installation: a repository whose workflows can read it can
-act as the App across all of them, so sharing it is a decision, not a default.
-Without them the first release fails at the step that makes the token, with an
-error that names neither.
+act as the App across all of them, so giving it the key is a decision, not a
+default. Without them the first release fails at the step that makes the
+token, with an error that names neither. The order matters for a repository
+that already releases: the shared workflows declare the environment only from the
+pin that carries that change (`release: workflow pin age` reports a pin that
+predates it), so move the pin first, set the keys in the environment, and only
+then drop an organization secret of the same name.
 
 ### Adopting in a repository
 
@@ -976,7 +981,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Release workflow | `release: workflow` | `release.yml` calls `release-prepare.yml` and one of `release-finalize.yml` or `release-publish.yml`, each pinned to a full commit SHA | `workflow-templates/release.yml` |
 | Release workflow pin | `release: workflow pin` | Each pinned SHA is a commit on `.github`'s default branch. A commit that lived only on a pull request branch, which a squash merge drops, fails every release that copied it | `workflow-templates/release.yml` |
 | Release workflow pin age | `release: workflow pin age` | Each pinned SHA already contains the newest change to `release-prepare.yml`, `release-finalize.yml` and `release-publish.yml` on `.github`'s default branch. Nothing moves a pin: this repository has no tags for Dependabot to follow, so a pin that is behind stays behind until a person reviews the compare link the script prints and moves it. Skipped when the pin is not on the default branch, which `release: workflow pin` reports | `workflow-templates/release.yml` |
-| Release App | `release: app installation`, `release: app secrets` | The repository is in the `monte3l-release` App's installation, and can read the org secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`. Checked for every repository that releases and for each one `release.json` lists under `appUsers` (`m3l-plugins`, which opens pin pull requests as the App). Never applied: see [Releases](#releases) | Installation settings of the App, and `gh api -X PUT orgs/OWNER/actions/secrets/NAME/repositories/ID` |
+| Release App | `release: app installation`, `release: app secrets` | The repository is in the `monte3l-release` App's installation, and its own `release` environment, limited to `main`, holds `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`, with no organization secret of those names still reaching it. Checked for every repository that releases and for each one `release.json` lists under `appUsers` (`m3l-plugins`, which opens pin pull requests as the App). Never applied: see [Releases](#releases) | Installation settings of the App, and `bin/env-secrets.sh set NAME --repo REPO` |
 | Immutable releases | `release: immutable releases` | Publishing a release locks its tag and assets. Turn it on for the whole organization | See [Releases](#releases) |
 | Dependabot | `Dependabot` | `.github/dependabot.yml` with the `github-actions` ecosystem, a 7-day cooldown, and one `npm` entry per lockfile directory, none under the root `.github/` (1-day cooldown) | `files/dependabot.yml` |
 | Dependabot lockfiles | `Dependabot: lockfile folders` | Every folder that holds a `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml` or `yarn.lock` has an `npm` entry in `dependabot.yml`, by `directory` or a `directories` glob, or is listed with its reason in `dependabot-exemptions.json`. Security updates cover every lockfile either way; version updates need an entry, because `directory` is required. The `npm` ecosystem also covers pnpm and yarn. Skipped when the file list is too large to read. See [Audit scope](#audit-scope) | `files/dependabot.yml` |
