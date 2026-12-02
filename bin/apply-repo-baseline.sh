@@ -475,6 +475,8 @@ report_workflow "commit lint" "copy workflow-templates/commit-lint.yml, or check
   'name: Commit lint'
 report_workflow "PR labeler" "copy workflow-templates/labeler.yml and start .github/labeler.yml from blueprint/files/labeler.yml" \
   'actions/labeler'
+report_workflow "failure notice" "copy workflow-templates/failure-notice.yml, or post a failed default-branch run to Slack from a workflow that already runs, see Failure notice in blueprint/README.md" \
+  'workflow_run' 'SLACK_ALERTS_WEBHOOK_URL'
 
 # ScanCode is not a required check (the action is beta), so a red run on main
 # blocks no merge and nobody reads it: main stayed red for days that way. Report

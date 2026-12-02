@@ -12,6 +12,7 @@
     "docs-freshness": "managed",
     "docs-live": "managed",
     "environments": "managed",
+    "failure-notice": "managed",
     "gitleaks": "managed",
     "labeler": "managed",
     "release": "unmanaged",
