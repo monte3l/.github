@@ -116,7 +116,22 @@ describe("managed settings: sandbox", () => {
   });
 
   it("excludes exactly the documented commands, so the hole cannot widen quietly", () => {
-    assert.deepEqual(sandbox.excludedCommands, ["git push *", "git fetch *", "git pull *", "gh *", "docker *"]);
+    assert.deepEqual(sandbox.excludedCommands, [
+      "git push *", "git fetch *", "git pull *", "git commit *",
+      "git add *", "git checkout *", "git switch *", "git merge *", "git rebase *", "git reset *",
+      "git restore *", "git stash *", "git branch *", "git tag *", "git rm *", "git mv *",
+      "git cherry-pick *", "git revert *",
+      "gh *", "docker *",
+    ]);
+  });
+
+  it("never excludes git config: an unsandboxed one would write .git/config past denyWrite", () => {
+    assert.ok(!sandbox.excludedCommands.some((c) => /^git (config|remote|submodule|clone|init)\b/.test(c)));
+  });
+
+  it("asks before any retry outside the sandbox, so the escape is a human decision in auto mode", () => {
+    assert.ok(settings.permissions.ask.includes("Bash(dangerouslyDisableSandbox:true)"));
+    assert.ok(!settings.permissions.allow.includes("Bash(dangerouslyDisableSandbox:true)"));
   });
 
   it("keeps the unsandboxed git commands from running a helper the caller names", () => {
@@ -133,10 +148,33 @@ describe("managed settings: sandbox", () => {
       "git push --ex=evil origin main",
       "git push --e=evil origin main",
       "git push origin main --e evil",
+      // rebase runs a shell command after each replayed commit
+      "git rebase --exec evil main",
+      "git rebase --exe=evil main",
+      "git rebase main --exec=evil",
+      "git rebase -x evil main",
+      "git rebase -i -x evil main",
+      "git rebase -ix evil main",
+      "git rebase main -xevil",
+      // --ex is the shortest abbreviation of --exec, and a short flag may sit in a cluster
+      "git rebase --ex=evil main",
+      "git rebase -qxevil main",
+      "git rebase -fx evil main",
+      "git rebase main -ix evil",
+      "git rebase -qx evil main",
+      "git rebase -iqx evil main",
+      "git rebase main --ex evil",
+      // a quoted or escaped flag reaches git unquoted
+      "git rebase '-x' evil main",
+      "git rebase \"-x\" evil main",
+      "git rebase \\-x evil main",
+      "git rebase main '-qxevil'",
+      // ANSI-C quoting: the quote rule matches because its star absorbs the dollar sign
+      "git rebase $'-x' evil main",
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
-    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature", "git diff --exit-code", "git commit --edit", "git pull --edit"]) {
+    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature", "git diff --exit-code", "git commit --edit", "git pull --edit", "git rebase main", "git rebase --onto main A B", "git rebase --continue", "git rebase origin/fix-x"]) {
       assert.ok(!matches(deny, cmd), `deny must not match: ${cmd}`);
     }
   });
@@ -152,6 +190,12 @@ describe("managed settings: sandbox", () => {
       "~/**/.git/modules/**/hooks/**",
       "~/**/.git/hooks/**",
       "~/.config/git/**",
+      // the todo of a rebase or a cherry-pick can hold an exec line that an excluded git runs:
+      // in the main git dir, in a linked worktree's and in a submodule's, and the bare
+      // directory too, so it cannot be replaced by a symlink
+      ...["~/**/.git", "~/**/.git/worktrees/*", "~/**/.git/modules/**"].flatMap((base) =>
+        ["rebase-merge", "rebase-apply", "sequencer"].flatMap((d) => [`${base}/${d}`, `${base}/${d}/**`]),
+      ),
     ]) {
       assert.ok(sandbox.filesystem.denyWrite.includes(p), `denyWrite should list ${p}`);
     }
