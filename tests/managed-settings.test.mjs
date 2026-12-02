@@ -116,7 +116,7 @@ describe("managed settings: sandbox", () => {
   });
 
   it("excludes exactly the documented commands, so the hole cannot widen quietly", () => {
-    assert.deepEqual(sandbox.excludedCommands, ["git push *", "git fetch *", "git pull *", "gh *", "docker *"]);
+    assert.deepEqual(sandbox.excludedCommands, ["git push *", "git fetch *", "git pull *", "git commit *", "gh *", "docker *"]);
   });
 
   it("keeps the unsandboxed git commands from running a helper the caller names", () => {
