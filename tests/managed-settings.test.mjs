@@ -147,7 +147,9 @@ describe("managed settings: sandbox", () => {
       "~/**/.git/config.worktree",
       "~/**/.git/worktrees/*/config.worktree",
       "~/**/.git/commondir",
-      "~/**/.git/modules/*/config",
+      "~/**/.git/modules/**/config",
+      "~/**/.git/modules/**/config.worktree",
+      "~/**/.git/modules/**/hooks/**",
       "~/**/.git/hooks/**",
       "~/.config/git/**",
     ]) {
