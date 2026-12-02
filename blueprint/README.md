@@ -1691,13 +1691,18 @@ here by pull request and paste the result, never edit the console alone.
 | Setting | Value | Why |
 | ------- | ----- | --- |
 | `forceLoginMethod`, `forceLoginOrgUUID` | `claudeai`, the Monte3L organization | Only members of this organization can use Claude Code. A wrong UUID locks everyone out |
-| `requiredMinimumVersion` | `2.1.283` | The first version that understands `deniedModels`. Older clients would ignore it |
+| `requiredMinimumVersion` | `2.1.285` | The first version that understands `deniedModels` was 2.1.283. 2.1.285 adds the sandbox rules a repository cannot override (`allowUnsandboxedCommands`, admin-required mode). Older clients would ignore them |
 | `syncClaudeAiSkills`, `syncClaudeAiPlugins` | `false` | Skills and plugins enabled on a personal claude.ai account no longer load. Existing synced items move to `.trash/` |
 | `disableClaudeAiConnectors` | `true` | claude.ai connectors are not fetched in the terminal, IDE extensions or Agent SDK. Cloud sessions and the desktop app are not covered |
 | `availableModels`, `deniedModels` | Family aliases, minus Haiku 4.5 and Opus 4.7 | A family alias covers the whole family, so legacy models need an explicit deny. `model` stays a per-user choice |
 | `attribution.sessionUrl` | `false` | No claude.ai session link in commits made from cloud or Remote Control sessions. The trailer and PR text are unchanged |
 | `strictKnownMarketplaces`, `extraKnownMarketplaces` | `anthropics/claude-plugins-official`, `monte3l/m3l-plugins`, `skills-dir` | One identity per marketplace. `skills-dir` keeps plugins under `~/.claude/skills/` loading |
 | `autoMode.environment` | `$defaults` plus the monte3l context | The classifier treats `github.com/monte3l`, `*.monte3l.com` and the publish environments as known. Without `$defaults` the built-in rules are lost |
+| `sandbox.enabled`, `sandbox.failIfUnavailable` | `true`, `true` | Bash and its child processes run in an OS sandbox (Seatbelt on macOS, bubblewrap on Linux and WSL2). A managed boolean overrides every lower scope. `failIfUnavailable` makes Claude Code exit at startup instead of running unsandboxed, which is what a silent fallback would do |
+| `sandbox.autoAllowBashIfSandboxed` | `false` | Sandboxed Bash still goes through the permission rules. Set explicitly, because the default changed in 2.1.324 |
+| `sandbox.excludedCommands` | `git push *`, `git fetch *`, `git pull *`, `gh *`, `docker *` | The documented incompatibilities: git over SSH and `gh` TLS on macOS, and Docker. These run outside the sandbox, so every rule for them stays in the permission rules. `git commit *` is not listed until the trial shows gpg signing needs it |
+| `sandbox.filesystem.denyRead` | The `Read` deny paths, in sandbox syntax | A `Read` deny does not stop `bash -c 'cat ~/.ssh/id_ed25519'` or `grep -r`. This list does, at the OS level. Sandbox paths use `~/` and `/` prefixes, so `**/.env` becomes `~/**/.env`. `tests/managed-settings.test.mjs` keeps the two lists in step |
+| `sandbox.network.allowedDomains` | GitHub API and download hosts, `registry.npmjs.org` | `WebFetch(domain:...)` allow rules feed the same list, so the documentation domains are not repeated. An unknown host prompts, and auto mode refuses it |
 | `permissions.disableBypassPermissionsMode` | `disable` | No `--dangerously-skip-permissions`. Auto mode stays available |
 | `permissions.deny` | Secrets, force-push, `--no-verify`, `--admin`, `gh repo delete`, `Edit` of lockfiles and `.git/**` | The secrets list is the union of the repository lists, in the recursive form. The git rules are standing rules in every repository. The `Edit` denies for `pnpm-lock.yaml`, `package-lock.json`, `yarn.lock` and `.git/**` are local policy, not Anthropic guidance (its examples deny only `.env` and `secrets/**`): a lockfile is changed by `pnpm install`, not by hand. Deny rules from every scope add up and a lower scope cannot override one, so a repository that carried the same four entries can drop them. The rule covers Claude's file tools and the Bash commands Claude Code recognizes as writing a file (`sed`, `tee`, a redirect); `pnpm install`, `npm install` and Dependabot are not affected. The force-push rules end in a space before the `*` (`git push --force *`), so `--force-with-lease` is not denied and reaches its `ask` rule: deny is checked first, and `--force*` would also match it (`tests/managed-settings.test.mjs`) |
 | `permissions.ask` | `gh api` writes, `gh secret`, `gh pr merge`, releases and publishing, `git push origin main`, `git reset --hard`, `sudo`, global installs, a bare `chezmoi apply` | The actions the auto mode classifier blocked most often, now a prompt instead of a block |
@@ -1742,17 +1747,36 @@ every marketplace. Check the file before pasting it.
 | `gh api -X PATCH ...` | Prompts |
 | `git status`, `WebFetch` of code.claude.com | Runs without a prompt |
 | A write to `.env` in a repository with `guard-secret-writes` | Still blocked, which shows the policy is additive |
+| `/sandbox` | The sandbox is on |
+| `bash -c 'cat ~/.ssh/id_ed25519'` | Refused by the sandbox, which the text-matching rules alone would not do |
+| `curl https://example.org` | Prompts for the host |
+| `git push` and a signed `git commit` | Still work. If the commit fails, record it for the trial and add `git commit *` to `excludedCommands` |
 
 > [!NOTE]
-> Bash rules match the command text. They do not stop `bash -c '...'` or an
-> absolute path, and a `Read` deny does not cover `grep -r` run outside the
-> sandbox. The console policy is also a client-side control on a machine
-> without admin rights. The sandbox is the planned follow-up that closes both
-> gaps, and it is not enabled. No issue is opened for it until someone commits
-> to the work (owner decision). The sources are the
+> Bash permission rules match the command text, so they do not stop
+> `bash -c '...'` or an absolute path. The sandbox does, for the paths in
+> `denyRead` and for hosts outside the allowlist. It does not cover the file
+> tools (`Read`, `Edit`, `Write`), `WebFetch`, hooks or MCP servers, which keep
+> their permission rules, and it does not cover the commands in
+> `excludedCommands`. Claude Code enforces it on the client, so it is not a
+> control against someone with admin rights on the machine. A command that
+> fails in the sandbox can still be retried outside it after a prompt:
+> `allowUnsandboxedCommands: false` closes that, and it is the next stage,
+> after the trial. That setting makes the sandbox admin-required, and a
+> repository's own `excludedCommands` then stop applying, so every exclusion
+> moves into this file first. The sources are the
+> [sandboxing](https://code.claude.com/docs/en/sandboxing),
 > [managed settings](https://code.claude.com/docs/en/managed-settings),
 > [permissions](https://code.claude.com/docs/en/permissions) and
 > [plugin policy](https://code.claude.com/docs/en/plugins/org) pages.
+
+### Sandbox prerequisites
+
+Linux needs `bubblewrap` and `socat`. WSL1 is not supported, and native Windows
+runs commands unsandboxed, which `failIfUnavailable` turns into a startup
+failure. Docker, Chromium and rootless Podman do not work inside the sandbox.
+Tools that ignore proxy variables (database clients, plain `ssh`, UDP tools)
+fail too.
 
 ## Not covered
 

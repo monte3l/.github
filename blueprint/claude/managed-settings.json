@@ -1,7 +1,7 @@
 {
   "forceLoginMethod": "claudeai",
   "forceLoginOrgUUID": "5ad368a6-ed17-4276-8823-ef54caa2b547",
-  "requiredMinimumVersion": "2.1.283",
+  "requiredMinimumVersion": "2.1.285",
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
   "disableClaudeAiConnectors": true,
@@ -21,6 +21,38 @@
     },
     "monte3l": {
       "source": { "source": "github", "repo": "monte3l/m3l-plugins" }
+    }
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": false,
+    "excludedCommands": [
+      "git push *",
+      "git fetch *",
+      "git pull *",
+      "gh *",
+      "docker *"
+    ],
+    "filesystem": {
+      "denyRead": [
+        "~/.ssh",
+        "~/.oci",
+        "~/.aws",
+        "~/.zsh/secrets*",
+        "~/**/.env",
+        "~/**/.env.*",
+        "~/**/secrets/**",
+        "~/**/*.pem"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "api.github.com",
+        "codeload.github.com",
+        "*.githubusercontent.com",
+        "registry.npmjs.org"
+      ]
     }
   },
   "autoMode": {

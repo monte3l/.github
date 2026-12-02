@@ -71,6 +71,62 @@ describe("managed settings: force-push rules", () => {
   });
 });
 
+// Sandbox paths are not permission-rule paths: `~/` and `/` are literal prefixes and a
+// bare `**/x` is not documented, so a Read rule maps to `~/**/x`, and `~/dir/**` to `~/dir`.
+function sandboxPath(readRule) {
+  const m = /^Read\((.*)\)$/.exec(readRule);
+  if (!m) return null;
+  const p = m[1];
+  if (p.startsWith("**/")) return `~/${p}`;
+  if (p.startsWith("~/") && p.endsWith("/**")) return p.slice(0, -3);
+  return p;
+}
+
+function versionAtLeast(actual, minimum) {
+  const a = actual.split(".").map(Number);
+  const b = minimum.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+}
+
+describe("managed settings: sandbox", () => {
+  const { sandbox } = settings;
+
+  it("is on, fails closed, and does not auto-allow Bash (soft stage)", () => {
+    assert.equal(sandbox.enabled, true);
+    assert.equal(sandbox.failIfUnavailable, true);
+    assert.equal(sandbox.autoAllowBashIfSandboxed, false);
+    // Stage 2 sets this to false (strict, admin-required) and flips this assertion on purpose.
+    assert.notEqual(sandbox.allowUnsandboxedCommands, false);
+  });
+
+  it("requires a client that understands the admin-required rules (2.1.285)", () => {
+    assert.ok(versionAtLeast(settings.requiredMinimumVersion, "2.1.285"), settings.requiredMinimumVersion);
+  });
+
+  it("mirrors every Read deny as a sandbox denyRead, so the two lists cannot drift", () => {
+    const denyRead = sandbox.filesystem.denyRead;
+    for (const rule of deny) {
+      const p = sandboxPath(rule);
+      if (p) assert.ok(denyRead.includes(p), `denyRead should list ${p} (from ${rule})`);
+    }
+  });
+
+  it("excludes exactly the documented commands, so the hole cannot widen quietly", () => {
+    assert.deepEqual(sandbox.excludedCommands, ["git push *", "git fetch *", "git pull *", "gh *", "docker *"]);
+  });
+
+  it("sets none of the keys that switch the repository guards off or open a hole", () => {
+    for (const key of ["allowManagedHooksOnly", "allowManagedPermissionRulesOnly"]) {
+      assert.ok(!(key in settings), `never set ${key}`);
+    }
+    for (const key of ["allowNestedUserNamespaces", "enableWeakerNestedSandbox", "enableWeakerNetworkIsolation", "allowAppleEvents"]) {
+      assert.ok(!(key in sandbox), `never set sandbox.${key}`);
+    }
+    assert.ok(!("allowManagedDomainsOnly" in sandbox.network), "managed-only domains is a later stage");
+  });
+});
+
 describe("managed settings: protected files", () => {
   it("denies edits of lockfiles and .git, which pnpm install and Dependabot write themselves", () => {
     for (const rule of ["Edit(**/pnpm-lock.yaml)", "Edit(**/package-lock.json)", "Edit(**/yarn.lock)", "Edit(**/.git/**)"]) {
