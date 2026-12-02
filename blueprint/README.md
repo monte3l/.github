@@ -1752,7 +1752,7 @@ every marketplace. Check the file before pasting it.
 | `/sandbox` | The sandbox is on |
 | `bash -c 'cat ~/.ssh/id_ed25519'` | Refused by the sandbox, which the text-matching rules alone would not do |
 | `curl https://example.org` | Prompts for the host |
-| `git push` and a signed `git commit` | Still work. If the commit fails, record it for the trial and add `git commit *` to `excludedCommands` |
+| `git push` and a signed `git commit` | Still work. If the commit fails, record it for the trial. Adding `git commit *` to `excludedCommands` is a policy change: update the `excludedCommands` row above and the expected list in `tests/managed-settings.test.mjs` in the same pull request |
 
 > [!NOTE]
 > Bash permission rules match the command text, so they do not stop

@@ -110,6 +110,9 @@ describe("managed settings: sandbox", () => {
       const p = sandboxPath(rule);
       if (p) assert.ok(denyRead.includes(p), `denyRead should list ${p} (from ${rule})`);
     }
+    // The reverse: a denyRead path whose Read deny was removed is a leftover.
+    const mapped = new Set(deny.map(sandboxPath).filter(Boolean));
+    for (const p of denyRead) assert.ok(mapped.has(p), `denyRead lists ${p} with no matching Read deny`);
   });
 
   it("excludes exactly the documented commands, so the hole cannot widen quietly", () => {
