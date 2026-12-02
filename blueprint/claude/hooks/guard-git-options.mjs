@@ -288,10 +288,25 @@ export function parse(src, depth = 0) {
         if (end < 0) throw new Error("unterminated backtick");
         nested(body.slice(k + 1, end));
         k = end;
-      } else if (body[k] === "$" && body[k + 1] === "(" && body[k + 2] !== "(") {
-        const close = matchParen(body, k + 1);
-        nested(body.slice(k + 2, close));
-        k = close;
+      } else if (body[k] === "$" && body[k + 1] === "(") {
+        // the same rule as in expansion(): `$(( ))` is arithmetic only when the paren closing the second `(`
+        // is at once followed by `)`; otherwise it is a substitution that holds a subshell, and that runs
+        let inner = -1;
+        if (body[k + 2] === "(") {
+          try {
+            inner = matchParen(body, k + 2, true);
+          } catch {
+            inner = -1;
+          }
+        }
+        if (inner >= 0 && body[inner + 1] === ")") {
+          arithmeticBody(body.slice(k + 3, inner));
+          k = inner + 1;
+        } else {
+          const close = matchParen(body, k + 1);
+          nested(body.slice(k + 2, close));
+          k = close;
+        }
       }
     }
   };

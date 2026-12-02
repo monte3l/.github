@@ -259,6 +259,19 @@ describe("guard-git-options: what a text match cannot see", () => {
     denied("echo $(echo `echo ')'`); git rebase -x evil main");
   });
 
+  it("applies the arithmetic rule inside here-document bodies and arithmetic too (security review)", () => {
+    for (const cmd of [
+      "cat <<EOF\n$((git rebase -x evil main); true)\nEOF",
+      "cat <<EOF\n$((git rebase -x evil main) )\nEOF",
+      "cat <<EOF\n$(( $(git rebase -x evil main) ))\nEOF",
+      "cat <<EOF\n$(git rebase -x evil main)\nEOF",
+      "echo $(( 1 + $((git rebase -x evil main); echo 1) ))",
+      "echo $(( 1 + $(( $(git rebase -x evil main) )) ))",
+    ]) denied(cmd);
+    allowed("cat <<EOF\n$((1 << 2)) and $(( (1 + 2) * 3 ))\nEOF\ngit status");
+    allowed("echo $(( 1 + $((2 << 1)) )) && git status");
+  });
+
   it("refuses a quote inside arithmetic, where parser and shell could disagree, when git is in the call (security review)", () => {
     for (const cmd of ["echo $((1 + 'x')) && git status", 'echo $((1 + "x"))\ngit status', "((n = 1 + 'x'))\ngit status"]) denied(cmd);
     allowed("echo $((1 + 'x'))");
