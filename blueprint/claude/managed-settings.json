@@ -59,6 +59,9 @@
         "~/**/.git/modules/**/config.worktree",
         "~/**/.git/modules/**/hooks/**",
         "~/**/.git/hooks/**",
+        "~/**/.git/rebase-merge/**",
+        "~/**/.git/rebase-apply/**",
+        "~/**/.git/sequencer/**",
         "~/.config/git/**"
       ],
       "denyRead": [
@@ -118,6 +121,9 @@
       "Bash(git rebase *--ex*)",
       "Bash(git rebase -*x*)",
       "Bash(git rebase * -*x*)",
+      "Bash(git rebase *'-*x*)",
+      "Bash(git rebase *\"-*x*)",
+      "Bash(git rebase *\\-*x*)",
       "Bash(git push *--e*)",
       "Bash(gh pr merge * --admin*)",
       "Bash(gh repo delete*)",

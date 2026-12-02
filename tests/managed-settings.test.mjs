@@ -164,6 +164,11 @@ describe("managed settings: sandbox", () => {
       "git rebase -qx evil main",
       "git rebase -iqx evil main",
       "git rebase main --ex evil",
+      // a quoted or escaped flag reaches git unquoted
+      "git rebase '-x' evil main",
+      "git rebase \"-x\" evil main",
+      "git rebase \\-x evil main",
+      "git rebase main '-qxevil'",
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
@@ -182,6 +187,10 @@ describe("managed settings: sandbox", () => {
       "~/**/.git/modules/**/config.worktree",
       "~/**/.git/modules/**/hooks/**",
       "~/**/.git/hooks/**",
+      // the todo of a rebase or a cherry-pick can hold an exec line that an excluded git runs
+      "~/**/.git/rebase-merge/**",
+      "~/**/.git/rebase-apply/**",
+      "~/**/.git/sequencer/**",
       "~/.config/git/**",
     ]) {
       assert.ok(sandbox.filesystem.denyWrite.includes(p), `denyWrite should list ${p}`);
