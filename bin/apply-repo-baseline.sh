@@ -918,6 +918,56 @@ else
   fi
 fi
 
+# env_secret_state ENV SECRET...: reads names and sharing, never values. Sets
+#   es_missing        secrets the environment does not hold (a 404 means it has none)
+#   es_shared         organization secrets shared with this repository
+#   es_all            organization secrets whose visibility is not "selected"
+#   es_unreadable     the environment's secrets could not be read
+#   es_org_unreadable an organization secret could not be read (not a 404)
+# Each is a space-separated list or empty. It reads $repo, $owner and $repo_id. It is defined here, ahead of
+# the release items, because they use it as the env-janitor and docs-cloudflare items further down do.
+env_secret_state() {
+  local env="$1" secret out ids held=""
+  shift
+  es_missing="" es_shared="" es_all="" es_unreadable="" es_org_unreadable=""
+  if out="$(gh api "repos/$repo/environments/$env/secrets" --jq '.secrets[].name' 2>&1)"; then
+    held="$out"
+  elif ! grep -q 'HTTP 404' <<<"$out"; then
+    es_unreadable=1
+  fi
+  for secret in "$@"; do
+    grep -Fxq -- "$secret" <<<"$held" || es_missing+="$secret "
+    if out="$(gh api "orgs/$owner/actions/secrets/$secret" --jq .visibility 2>&1)"; then
+      # Only "selected" has a repository list. "all" and "private" reach this repository without being on
+      # one, and a value this script does not know is not safe to assume narrow: all three are drift.
+      if [[ "$out" != "selected" ]]; then
+        es_all+="$secret "
+      elif ! ids="$(gh api --paginate "orgs/$owner/actions/secrets/$secret/repositories" --jq '.repositories[].id' 2>/dev/null)"; then
+        es_org_unreadable=1
+      elif grep -Fxq -- "$repo_id" <<<"$ids"; then
+        es_shared+="$secret "
+      fi
+    elif ! grep -q 'HTTP 404' <<<"$out"; then
+      es_org_unreadable=1
+    fi
+  done
+}
+
+# drop_org_shares SECRET...: removes this repository from each organization
+# secret's list (an org-level write), or says it would.
+drop_org_shares() {
+  local secret
+  for secret in "$@"; do
+    case "$mode" in
+      dry-run) printf '         would run: gh api -X DELETE orgs/%s/actions/secrets/%s/repositories/%s\n' "$owner" "$secret" "$repo_id" ;;
+      apply)
+        gh api -X DELETE "orgs/$owner/actions/secrets/$secret/repositories/$repo_id" >/dev/null
+        printf '         applied: %s\n' "$secret"
+        ;;
+    esac
+  done
+}
+
 # --- release (report only; applies to every repository not exempt in release.json) ---
 # The standard is the shared release workflows, so a repository either calls
 # them from its own release.yml or is listed as exempt with a reason. The
@@ -929,11 +979,11 @@ fi
 # that publishes no release but still opens pull requests as the App.
 report_release_app() {
   # The release App makes the release pull request and the tag, so a repository
-  # needs to be in its installation and to be able to read its two secrets. A
-  # repository that is not fails its first release at "make a token", with an
-  # error that names neither. Report only, never applied: the private key can
-  # mint a token for every repository in the installation, so sharing it with a
-  # repository is an Owner's decision, unlike the env-janitor key.
+  # needs to be in its installation and to hold its two keys in its own release
+  # environment. A repository that does not fails its first release at "make a
+  # token", with an error that names neither. Report only, never applied: the
+  # private key can mint a token for every repository in the installation, so
+  # setting it in a repository is an Owner's decision.
   release_app="$(jq -r .app "$here/release.json")"
   release_owner="${repo%%/*}"
   release_repo_id="$(jq -r .id <<<"$live_repo")"
@@ -951,32 +1001,49 @@ report_release_app() {
   else
     skip "release: app installation" "cannot read the $release_app installation (needs admin:org and a token that may list it)"
   fi
+  # The two keys are secrets of the repository's own release environment, limited to main, like the
+  # janitor App's: an organization secret would reach every workflow on every branch. Report only: the
+  # private key can mint a token for every repository in the installation, so setting it is an Owner's
+  # decision (bin/env-secrets.sh does it). Names are read, never values.
+  release_env="$(jq -r .environment "$here/release.json")"
+  IFS=' ' read -r -a release_secrets <<<"$(jq -r '.secrets | join(" ")' "$here/release.json")"
+  owner="$release_owner"
+  repo_id="$release_repo_id"
   release_secret_problems=""
-  release_unshared=()
-  while IFS= read -r secret; do
-    if ! visibility="$(gh api "orgs/$release_owner/actions/secrets/$secret" --jq .visibility 2>/dev/null)"; then
-      release_secret_problems+="$secret cannot be read (missing, or the token lacks admin:org); "
-    elif [[ "$visibility" == "selected" ]]; then
-      if ! shared_ids="$(gh api --paginate "orgs/$release_owner/actions/secrets/$secret/repositories" --jq '.repositories[].id' 2>/dev/null)"; then
-        release_secret_problems+="$secret's repository list cannot be read; "
-      elif ! grep -Fxq -- "$release_repo_id" <<<"$shared_ids"; then
-        release_secret_problems+="$secret is not shared with $repo; "
-        release_unshared+=("$secret")
+  release_env_there="" release_unreadable=""
+  if release_out="$(gh api "repos/$repo/environments/$release_env" 2>&1)"; then
+    release_env_there=1
+    if release_branches="$(gh api "repos/$repo/environments/$release_env/deployment-branch-policies" --jq '[.branch_policies[] | "\(.type // "branch"):\(.name)"] | join(",")' 2>/dev/null)"; then
+      if [[ "$(jq -r '.deployment_branch_policy | (.custom_branch_policies == true and .protected_branches == false)' <<<"$release_out")" != "true" || "$release_branches" != "branch:main" ]]; then
+        release_secret_problems+="the $release_env environment is not limited to main; "
       fi
-    elif [[ "$visibility" == "private" && "$private" != "true" ]]; then
-      release_secret_problems+="$secret is visible to private repositories only; "
+    else
+      release_unreadable=1
     fi
-  done < <(jq -r '.secrets[]' "$here/release.json")
-  if [[ -z "$release_secret_problems" ]]; then
-    printf 'OK     release: app secrets: readable by this repository\n'
-    ok=$((ok + 1))
+  elif grep -q 'HTTP 404' <<<"$release_out"; then
+    release_secret_problems+="there is no $release_env environment; "
   else
-    drift=$((drift + 1))
-    printf 'DRIFT  release: app secrets: %s\n' "${release_secret_problems%; }"
-    if [[ "$mode" != "check" ]]; then
-      for secret in ${release_unshared[@]+"${release_unshared[@]}"}; do
-        printf '         an Owner shares it: gh api -X PUT orgs/%s/actions/secrets/%s/repositories/%s\n' "$release_owner" "$secret" "$release_repo_id"
-      done
+    release_unreadable=1
+  fi
+  env_secret_state "$release_env" "${release_secrets[@]}"
+  if [[ -n "$release_unreadable$es_unreadable" ]]; then
+    skip "release: app secrets" "cannot read the $release_env environment (the token needs Environments read)"
+  elif [[ -n "$es_org_unreadable" ]]; then
+    skip "release: app secrets" "cannot read the organization secrets (the token needs admin:org)"
+  else
+    [[ -z "$release_env_there" || -z "$es_missing" ]] || release_secret_problems+="${es_missing}not set in the $release_env environment; "
+    [[ -z "$es_shared$es_all" ]] || release_secret_problems+="${es_shared}${es_all}still reach this repository as organization secrets; "
+    if [[ -z "$release_secret_problems" ]]; then
+      printf 'OK     release: app secrets: held in the %s environment\n' "$release_env"
+      ok=$((ok + 1))
+    else
+      drift=$((drift + 1))
+      printf 'DRIFT  release: app secrets: %s\n' "${release_secret_problems%; }"
+      if [[ "$mode" != "check" && -n "$release_env_there" ]]; then
+        for secret in $es_missing; do
+          printf '         bin/env-secrets.sh set %s --repo %s\n' "$secret" "${repo##*/}"
+        done
+      fi
     fi
   fi
 }
@@ -1091,55 +1158,6 @@ janitor_env="env-janitor"
 planner_repo="monte3l/m3l-groundwork"
 owner="${repo%%/*}"
 repo_id="$(jq -r .id <<<"$live_repo")"
-
-# env_secret_state ENV SECRET...: reads names and sharing, never values. Sets
-#   es_missing        secrets the environment does not hold (a 404 means it has none)
-#   es_shared         organization secrets shared with this repository
-#   es_all            organization secrets whose visibility is not "selected"
-#   es_unreadable     the environment's secrets could not be read
-#   es_org_unreadable an organization secret could not be read (not a 404)
-# Each is a space-separated list or empty.
-env_secret_state() {
-  local env="$1" secret out ids held=""
-  shift
-  es_missing="" es_shared="" es_all="" es_unreadable="" es_org_unreadable=""
-  if out="$(gh api "repos/$repo/environments/$env/secrets" --jq '.secrets[].name' 2>&1)"; then
-    held="$out"
-  elif ! grep -q 'HTTP 404' <<<"$out"; then
-    es_unreadable=1
-  fi
-  for secret in "$@"; do
-    grep -Fxq -- "$secret" <<<"$held" || es_missing+="$secret "
-    if out="$(gh api "orgs/$owner/actions/secrets/$secret" --jq .visibility 2>&1)"; then
-      # Only "selected" has a repository list. "all" and "private" reach this repository without being on
-      # one, and a value this script does not know is not safe to assume narrow: all three are drift.
-      if [[ "$out" != "selected" ]]; then
-        es_all+="$secret "
-      elif ! ids="$(gh api --paginate "orgs/$owner/actions/secrets/$secret/repositories" --jq '.repositories[].id' 2>/dev/null)"; then
-        es_org_unreadable=1
-      elif grep -Fxq -- "$repo_id" <<<"$ids"; then
-        es_shared+="$secret "
-      fi
-    elif ! grep -q 'HTTP 404' <<<"$out"; then
-      es_org_unreadable=1
-    fi
-  done
-}
-
-# drop_org_shares SECRET...: removes this repository from each organization
-# secret's list (an org-level write), or says it would.
-drop_org_shares() {
-  local secret
-  for secret in "$@"; do
-    case "$mode" in
-      dry-run) printf '         would run: gh api -X DELETE orgs/%s/actions/secrets/%s/repositories/%s\n' "$owner" "$secret" "$repo_id" ;;
-      apply)
-        gh api -X DELETE "orgs/$owner/actions/secrets/$secret/repositories/$repo_id" >/dev/null
-        printf '         applied: %s\n' "$secret"
-        ;;
-    esac
-  done
-}
 
 if [[ -z "$(file_content .github/environments.json)" ]]; then
   skip "env-janitor" "no .github/environments.json"

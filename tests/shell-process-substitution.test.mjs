@@ -15,9 +15,9 @@ const root = path.join(import.meta.dirname, "..");
 
 /** Unguarded sites allowed per script. A guarded site ends its substitution in `|| true)`. */
 const ALLOWED = {
-  "bin/apply-repo-baseline.sh": 2,
+  "bin/apply-repo-baseline.sh": 1,
   "bin/design-resync-pr.sh": 2,
-  "bin/new-repo.sh": 3,
+  "bin/new-repo.sh": 2,
   "bin/pin-freshness.sh": 1,
   "bin/template-sync-pr.sh": 3,
   "bin/upstream-watch.sh": 1,
