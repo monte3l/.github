@@ -16,11 +16,21 @@ name: Docs Freshness (Scheduled)
 # A page's age is the newer of the date of the last commit that changed its
 # file and the `reviewed: YYYY-MM-DD` line in its frontmatter. The limit is 180
 # days; `freshness` in docs.config.mjs changes it or skips a page.
+#
+# To prove the issue path without waiting for a page to age, run it by hand with
+# `max_age` set (for example 1): nearly every page is then reported and the issue
+# opens. The next run without it closes the issue again.
 on:
   schedule:
     # Monday 07:00 UTC, after the weekly freshness and template-sync runs of monte3l/.github.
     - cron: "0 7 * * 1"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      max_age:
+        description: "Days past which a page is reported (empty: the config's limit, else 180). A short limit opens the issue to prove the path; the next run without it closes the issue."
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -54,10 +64,17 @@ jobs:
       - name: Report the pages nobody has touched or reviewed lately
         env:
           GH_TOKEN: ${{ github.token }}
+          MAX_AGE: ${{ inputs.max_age }}
         run: |
           title="Docs pages need review"
           code=0
-          node design/source/docs-kit/freshness.mjs >"$RUNNER_TEMP/report.md" || code=$?
+          args=()
+          # An input is data: it reaches the script through the environment, and
+          # freshness.mjs refuses a value that is not a whole number of days (exit 2).
+          if [ -n "$MAX_AGE" ]; then
+            args+=(--max-age "$MAX_AGE")
+          fi
+          node design/source/docs-kit/freshness.mjs "${args[@]}" >"$RUNNER_TEMP/report.md" || code=$?
           cat "$RUNNER_TEMP/report.md" >>"$GITHUB_STEP_SUMMARY"
           # 0 every page is fresh, 1 some need a look. Anything else (2 usage or
           # config, 3 no history) means no report was made: fail the run, and
@@ -77,7 +94,8 @@ jobs:
           gh label create freshness --color b77610 --description "A scheduled check found something to update" 2>/dev/null || true
           gh label create area:docs --color 692746 --description "Documentation and the docs site" 2>/dev/null || true
           if [ -n "$existing" ]; then
-            # Only when the report changed, so a week with the same findings is quiet.
+            # Only when the report text changed. It names today's date and each page's
+            # age in days, so a later run usually does edit; an edit sends no notice.
             if [ "$(gh issue view "$existing" --json body --jq .body)" != "$(cat "$RUNNER_TEMP/report.md")" ]; then
               gh issue edit "$existing" --body-file "$RUNNER_TEMP/report.md" --add-label freshness --add-label area:docs
             fi
