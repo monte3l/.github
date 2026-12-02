@@ -131,10 +131,12 @@ describe("managed settings: sandbox", () => {
       "git fetch --uploa evil",
       "git push --rece=evil origin main",
       "git push --ex=evil origin main",
+      "git push --e=evil origin main",
+      "git push origin main --e evil",
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
-    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature"]) {
+    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature", "git diff --exit-code", "git commit --edit", "git pull --edit"]) {
       assert.ok(!matches(deny, cmd), `deny must not match: ${cmd}`);
     }
   });
@@ -145,6 +147,7 @@ describe("managed settings: sandbox", () => {
       "~/**/.git/config.worktree",
       "~/**/.git/worktrees/*/config.worktree",
       "~/**/.git/commondir",
+      "~/**/.git/modules/*/config",
       "~/**/.git/hooks/**",
       "~/.config/git/**",
     ]) {
