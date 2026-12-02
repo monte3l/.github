@@ -17,6 +17,8 @@ const HOME = path.join(fixture, "home");
 const OUT = path.join(fixture, "outside/x");
 for (const d of ["home/work/repo", "home/work/other", "outside/x"]) fs.mkdirSync(path.join(fixture, d), { recursive: true });
 fs.symlinkSync(OUT, path.join(HOME, "work/link"));
+// a link outside home that points into it: `cd outside/tohome/..` goes to the parent of the link on paper
+fs.symlinkSync(path.join(HOME, "work/other"), path.join(fixture, "outside/tohome"));
 after(() => fs.rmSync(fixture, { recursive: true, force: true }));
 const WHERE = { cwd: path.join(HOME, "work/repo"), home: HOME };
 const denied = (cmd) => assert.ok(evaluate(cmd, WHERE).deny, `should deny: ${cmd}`);
@@ -193,6 +195,32 @@ describe("guard-git-options: what a text match cannot see", () => {
     ]) denied(cmd);
     allowed(`git -C ${HOME}/work/other/../repo add f`);
     allowed(`git -C ${HOME}/work/repo -C ${HOME}/work/other add f`);
+  });
+
+  it("judges a cd both ways: bash collapses .. on paper, the kernel follows the link first (security review)", () => {
+    for (const cmd of [
+      `cd ${fixture}/outside/tohome/.. && git add f`, // on paper: outside. Followed: inside home
+      `cd ${HOME}/work/link/.. && git add f`, // on paper: inside home. Followed: outside
+      `pushd ${fixture}/outside/tohome/..; git commit -m y`,
+    ]) denied(cmd);
+    allowed(`git -C ${fixture}/outside/tohome/.. add f`); // git -C is followed: ~/work/other/.. is ~/work, inside home
+    allowed(`cd ${HOME}/work/other/.. && git add f`);
+  });
+
+  it("reads a here-document tag and body the way bash does (security review)", () => {
+    // a backslash in a double-quoted tag stays unless it comes before $ ` " \ or a newline
+    denied('cat <<"E\\OF"\nhi\nEOF\ngit rebase -x evil main');
+    denied('cat <<"E\\OF"\nhi\nE\\OF\ngit rebase -x evil main');
+    allowed('cat <<"E\\OF"\nhi\nE\\OF\ngit status'); // it closed on E\OF, so git status follows the body
+    // an unquoted body joins a line ending in a backslash with the next, and that joined line is the delimiter
+    denied("cat <<EOF\nhi\nE\\\nOF\ngit rebase -x evil main");
+    allowed("cat <<EOF\nhi\nE\\\nOF\ngit status");
+    allowed("cat <<'EOF'\nhi\nE\\\nOF\nEOF\ngit status"); // quoted: no joining, so it closes on the second EOF
+  });
+
+  it("treats env -P as setting PATH (security review)", () => {
+    for (const cmd of ["env -P /tmp/x git fetch", "env -P/tmp/x git fetch", "env --path=/tmp/x git fetch"]) denied(cmd);
+    allowed("env -u FOO git fetch origin");
   });
 
   it("reads the options of env the way getopt does, and fails closed on one it does not know (security review)", () => {

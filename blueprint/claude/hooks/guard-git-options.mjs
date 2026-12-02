@@ -93,7 +93,8 @@ function heredocTag(src, at) {
     } else if (c === '"') {
       let k = j + 1;
       for (; k < src.length && src[k] !== '"'; k++) {
-        if (src[k] === "\\" && k + 1 < src.length) k++;
+        // in double quotes a backslash goes only before $ ` " \ and a newline: `<<"E\OF"` ends at a line `E\OF`
+        if (src[k] === "\\" && k + 1 < src.length && "$`\"\\\n".includes(src[k + 1])) k++;
         delim += src[k];
       }
       if (k >= src.length) throw new Error("unterminated here-document tag");
@@ -122,10 +123,17 @@ function heredocTag(src, at) {
 function heredocBody(src, from, tag) {
   let pos = from;
   let body = "";
-  while (pos < src.length) {
+  const next = () => {
     const stop = src.indexOf("\n", pos);
-    const line = src.slice(pos, stop < 0 ? src.length : stop);
+    const text = src.slice(pos, stop < 0 ? src.length : stop);
     pos = stop < 0 ? src.length : stop + 1;
+    return text;
+  };
+  while (pos < src.length) {
+    let line = next();
+    // an unquoted body joins a line that ends in an odd number of backslashes with the next one, and
+    // that joined line is what is compared with the delimiter (`E\` then `OF` closes a `<<EOF`)
+    while (!tag.quoted && (line.length - line.replace(/\\+$/, "").length) % 2 === 1 && pos < src.length) line = line.slice(0, -1) + next();
     if ((tag.strip ? line.replace(/^\t+/, "") : line) === tag.delim) return { body, pos };
     body += `${line}\n`;
   }
@@ -496,9 +504,13 @@ function directoryProblem(dir, ctx) {
   if (!(v.startsWith("/") || v === "~" || v.startsWith("~/")) && (dir.cd || ctx.moved)) {
     return `the relative directory ${v} in a call that changes directory (cd, pushd, popd, env -C): write an absolute path`;
   }
-  let resolved;
+  const written = v === "~" || v.startsWith("~/") ? ctx.home + v.slice(1) : v;
+  const resolved = [];
   try {
-    resolved = physicalPath(ctx.cwd, v === "~" || v.startsWith("~/") ? ctx.home + v.slice(1) : v);
+    resolved.push(physicalPath(ctx.cwd, written));
+    // bash's cd collapses `..` on paper before it calls chdir, so `cd /tmp/s/..` goes to /tmp even when s
+    // points into home. git -C and env -C hand the path to the kernel, which follows the link first.
+    if (dir.cd) resolved.push(realpathSync(path.resolve(ctx.cwd, written)));
   } catch {
     return `the directory ${v}, which does not exist, so it cannot be judged (it may be made earlier in the call)`;
   }
@@ -508,7 +520,8 @@ function directoryProblem(dir, ctx) {
   } catch {
     // an unreadable home is compared as written
   }
-  return resolved === home || resolved.startsWith(home + path.sep) ? null : `the directory ${v}, which is outside the home directory, where the sandbox does not protect its .git/config`;
+  const outside = resolved.some((p) => p !== home && !p.startsWith(home + path.sep));
+  return outside ? `the directory ${v}, which is outside the home directory, where the sandbox does not protect its .git/config` : null;
 }
 
 function checkGit(args, ctx) {
@@ -621,6 +634,8 @@ function leading(words) {
         } else if (x.value.startsWith("-")) {
           const option = envOption(words, i);
           if (option.kind === "chdir") dirs.push({ value: option.value });
+          // env -P ALTPATH looks the command up there: the same as setting PATH
+          if (option.kind === "path") env.push({ name: "PATH", value: option.value });
           if (option.kind === "split-string") return { env, dirs, i: words.length, script: option.value ?? "" };
           i = option.next;
         } else break;
