@@ -21,8 +21,10 @@
  *
  * Denied, for an excluded subcommand only:
  *   - global `-c`, `--config-env`, `--exec-path`, `--git-dir` (they name a config or a program)
- *   - global `-C DIR`, and `cd`/`pushd` in the same call, into a directory outside the home directory
- *     or from an expansion: its `.git/config` is not protected there and would run unsandboxed
+ *   - global `-C DIR`, `env -C DIR` and `cd`/`pushd`/`popd` in the same call, into a directory that does
+ *     not exist, lies outside the home directory, or comes from an expansion: its `.git/config` is not
+ *     protected there and would run unsandboxed. Once the call changes directory, only an absolute path
+ *     is accepted (a relative one depends on the earlier cd and on CDPATH, which is refused too)
  *   - a variable set anywhere in the call (a prefix, `env`, `export`, also with an expansion in its value)
  *     that makes git or a program it starts run something else: `PATH`, `LD_*`, `DYLD_*`, `GIT_DIR`,
  *     `GIT_CONFIG*`, `GIT_SSH_COMMAND`, `GIT_PAGER`, ..., and an editor (`GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`,
@@ -371,7 +373,7 @@ function assignment(w) {
 // Variables that make an excluded git command, or a program it starts, run something of the caller's
 // choosing outside the sandbox: the program git is (PATH, LD_*, DYLD_*), its config and repository
 // (GIT_DIR, GIT_CONFIG*), the transport, helpers and pager it starts, and the editors it opens.
-const RISKY_NAME = /^(?:PATH|LD_[A-Z_]+|DYLD_[A-Z_]+|GIT_DIR|GIT_COMMON_DIR|GIT_TEMPLATE_DIR|GIT_SSH|GIT_SSH_COMMAND|GIT_PROXY_COMMAND|GIT_EXEC_PATH|GIT_ASKPASS|SSH_ASKPASS|SSH_ASKPASS_REQUIRE|GIT_EXTERNAL_DIFF|GIT_CONFIG[A-Z_0-9]*|GIT_PAGER|PAGER)$/;
+const RISKY_NAME = /^(?:PATH|CDPATH|LD_[A-Z_]+|DYLD_[A-Z_]+|GIT_DIR|GIT_COMMON_DIR|GIT_TEMPLATE_DIR|GIT_SSH|GIT_SSH_COMMAND|GIT_PROXY_COMMAND|GIT_EXEC_PATH|GIT_ASKPASS|SSH_ASKPASS|SSH_ASKPASS_REQUIRE|GIT_EXTERNAL_DIFF|GIT_CONFIG[A-Z_0-9]*|GIT_PAGER|PAGER)$/;
 const EDITOR_NAME = /^(?:GIT_SEQUENCE_EDITOR|GIT_EDITOR|EDITOR|VISUAL)$/;
 // An editor that does nothing: `GIT_EDITOR=true git rebase --continue` is the usual way to avoid a prompt.
 const HARMLESS_EDITOR = new Set(["true", ":", "false"]);
@@ -393,21 +395,29 @@ function environmentProblem(env) {
  * command made in `/tmp` could carry its own. A directory from an expansion cannot be judged.
  */
 function directoryProblem(dir, ctx) {
-  if (dir.value === null || (dir.value.startsWith("~") && dir.value !== "~" && !dir.value.startsWith("~/"))) {
+  const v = dir.value;
+  if (v === null || (v.startsWith("~") && v !== "~" && !v.startsWith("~/"))) {
     return "a directory that comes from an expansion (a variable, a substitution, or ~user): write the path out";
   }
-  let target = dir.value === "~" || dir.value.startsWith("~/") ? ctx.home + dir.value.slice(1) : dir.value;
-  target = path.resolve(ctx.cwd, target);
-  const real = (p) => {
-    try {
-      return realpathSync(p);
-    } catch {
-      return p;
-    }
-  };
-  const home = real(ctx.home);
-  const resolved = real(target);
-  return resolved === home || resolved.startsWith(home + path.sep) ? null : `the directory ${dir.value}, which is outside the home directory, where the sandbox does not protect its .git/config`;
+  // Once the call changes directory, a relative path no longer means what it does from the working
+  // directory the hook sees (`cd a && cd ../../tmp/x`), and CDPATH changes where a relative cd goes.
+  if (!(v.startsWith("/") || v === "~" || v.startsWith("~/")) && (dir.cd || ctx.moved)) {
+    return `the relative directory ${v} in a call that changes directory (cd, pushd, popd, env -C): write an absolute path`;
+  }
+  const target = path.resolve(ctx.cwd, v === "~" || v.startsWith("~/") ? ctx.home + v.slice(1) : v);
+  let resolved;
+  try {
+    resolved = realpathSync(target);
+  } catch {
+    return `the directory ${v}, which does not exist, so it cannot be judged (it may be made earlier in the call)`;
+  }
+  let home = ctx.home;
+  try {
+    home = realpathSync(ctx.home);
+  } catch {
+    // an unreadable home is compared as written
+  }
+  return resolved === home || resolved.startsWith(home + path.sep) ? null : `the directory ${v}, which is outside the home directory, where the sandbox does not protect its .git/config`;
 }
 
 function checkGit(args, ctx) {
@@ -452,6 +462,7 @@ function checkGit(args, ctx) {
  */
 function leading(words) {
   const env = [];
+  const dirs = [];
   let script = null;
   let i = 0;
   while (i < words.length) {
@@ -476,8 +487,14 @@ function leading(words) {
         } else if (!x.dynamic && /^(?:-[A-Za-z]*S|--split-string)/.test(x.value)) {
           const attached = x.value.replace(/^(?:-[A-Za-z]*S|--split-string=?)/, "");
           script = attached || words[i + 1]?.value || "";
-          return { env, i: words.length, script };
-        } else if (!x.dynamic && x.value.startsWith("-")) i += ["-u", "-C", "-P"].includes(x.value) ? 2 : 1;
+          return { env, dirs, i: words.length, script };
+        } else if (!x.dynamic && (x.value === "-C" || x.value === "--chdir" || /^-C./.test(x.value) || x.value.startsWith("--chdir="))) {
+          // env changes directory before it runs the command
+          const attached = x.value.replace(/^(?:-C|--chdir=?)/, "");
+          const target = attached ? { dynamic: false, value: attached } : words[i + 1];
+          dirs.push({ value: !target || target.dynamic ? null : target.value });
+          i += attached ? 1 : 2;
+        } else if (!x.dynamic && x.value.startsWith("-")) i += ["-u", "-P"].includes(x.value) ? 2 : 1;
         else break;
       }
     } else if (v === "nice" || v === "stdbuf") {
@@ -489,15 +506,19 @@ function leading(words) {
       i++;
     } else break;
   }
-  return { env, i, script };
+  return { env, dirs, i, script };
 }
 
 const EXPORTERS = new Set(["export", "declare", "typeset", "readonly", "local"]);
 
 /** First pass: the variables a command sets, for the whole call. An `export` in one command reaches a git in the next. */
 function collect(words, ctx) {
-  const { env, i } = leading(words);
+  const { env, dirs, i } = leading(words);
   ctx.env.push(...env);
+  if (dirs.length > 0) {
+    ctx.moved = true;
+    ctx.dirs.push(...dirs);
+  }
   const head = words[i];
   if (head && !head.dynamic && EXPORTERS.has(head.value)) {
     for (const w of words.slice(i + 1)) {
@@ -505,9 +526,11 @@ function collect(words, ctx) {
       if (a) ctx.env.push(a);
     }
   }
-  if (head && !head.dynamic && (head.value === "cd" || head.value === "pushd")) {
+  if (head && !head.dynamic && ["cd", "pushd", "popd"].includes(head.value)) {
+    ctx.moved = true;
     const target = words.slice(i + 1).find((w) => w.dynamic || !w.value.startsWith("-") || w.value === "-");
-    if (target) ctx.dirs.push({ value: target.dynamic || target.value === "-" ? null : target.value });
+    if (target) ctx.dirs.push({ value: target.dynamic || target.value === "-" ? null : target.value, cd: true });
+    else if (head.value === "popd") ctx.dirs.push({ value: null, cd: true }); // back to a directory the hook cannot see
   }
 }
 
@@ -546,7 +569,7 @@ function inspectScript(script, ctx, depth) {
  */
 export function evaluate(command, where = {}) {
   try {
-    const ctx = { env: [], dirs: [], cwd: where.cwd || process.cwd(), home: where.home || process.env.HOME || homedir() };
+    const ctx = { env: [], dirs: [], moved: false, cwd: where.cwd || process.cwd(), home: where.home || process.env.HOME || homedir() };
     return { deny: inspectScript(command, ctx, 0) };
   } catch {
     return { deny: /\bgit\b/.test(command) ? "git is in a command this hook cannot read completely, so it cannot judge it" : null };

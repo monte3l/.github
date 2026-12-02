@@ -1,16 +1,24 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { EXCLUDED_SUBCOMMANDS, evaluate } from "../blueprint/claude/hooks/guard-git-options.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const settings = JSON.parse(fs.readFileSync(path.join(root, "blueprint/claude/managed-settings.json"), "utf8"));
 
-// A fixed place, so the result does not depend on the machine: nothing here exists, and a path is judged as text.
-const WHERE = { cwd: "/home/u/work/repo", home: "/home/u" };
+// A home of its own, with a directory outside it and a symlink from inside it to outside, so the result
+// does not depend on the machine. The hook resolves real paths, so they have to exist.
+const fixture = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "git-options-")));
+const HOME = path.join(fixture, "home");
+const OUT = path.join(fixture, "outside/x");
+for (const d of ["home/work/repo", "home/work/other", "outside/x"]) fs.mkdirSync(path.join(fixture, d), { recursive: true });
+fs.symlinkSync(OUT, path.join(HOME, "work/link"));
+after(() => fs.rmSync(fixture, { recursive: true, force: true }));
+const WHERE = { cwd: path.join(HOME, "work/repo"), home: HOME };
 const denied = (cmd) => assert.ok(evaluate(cmd, WHERE).deny, `should deny: ${cmd}`);
 const allowed = (cmd) => assert.equal(evaluate(cmd, WHERE).deny, null, `should allow: ${cmd} (${evaluate(cmd, WHERE).deny})`);
 
@@ -138,34 +146,55 @@ describe("guard-git-options: what a text match cannot see", () => {
 
   it("denies a directory outside home, or from an expansion, for an excluded git (security review)", () => {
     for (const cmd of [
-      "git -C /tmp/x add f",
-      "git -C /private/tmp/claude/x commit -m y",
-      "git -C ../../../../tmp/x fetch",
-      "git -C /home/other/x push origin main",
-      "git -C /home/ufoo/x add f",
+      `git -C ${OUT} add f`,
+      `git -C ${OUT} commit -m y`,
+      "git -C ../../../outside/x fetch",
+      `git -C ${HOME}/work/link add f`, // a symlink inside home that points outside
+      `git -C ${HOME}/../outside/x push origin main`,
+      `git -C ${HOME}/work/missing add f`, // may be made earlier in the call
       "git -C ~root/x add f",
       'git -C "$dir" rebase main',
       "git -C $(mktemp -d) add f",
-      "cd /tmp/x && git add f",
-      "pushd /tmp/x; git commit -m y",
+      `cd ${OUT} && git add f`,
+      `pushd ${OUT}; git commit -m y`,
       'cd "$d"; git push',
       "cd -; git add f",
-      "git -C /home/u/../../tmp/x add f",
+      "popd; git add f",
+    ]) denied(cmd);
+  });
+
+  it("does not trust a relative path once the call changes directory, nor CDPATH, nor env -C (security review)", () => {
+    for (const cmd of [
+      // the second cd is relative to the first, not to the directory the hook sees
+      `cd ${HOME}/work/other && cd ../../../outside/x && git add f`,
+      `cd ${HOME}/work/other && git -C ../repo add f`,
+      `cd ${HOME}/work/other && cd ../repo && git commit -m y`,
+      "cd other && git add f",
+      `CDPATH=${OUT} cd . && git add f`,
+      "export CDPATH=/tmp; git add f",
+      `env -C ${OUT} git add f`,
+      `env --chdir=${OUT} git add f`,
+      `env -C${OUT} git add f`,
+      `env --chdir ${OUT} git commit -m y`,
+      "env -C ../../../outside/x git add f",
+      'env -C "$d" git add f',
     ]) denied(cmd);
   });
 
   it("allows a directory under home, and one that only a sandboxed command uses", () => {
     for (const cmd of [
-      "git -C /home/u/work/other add f",
+      `git -C ${HOME}/work/other add f`,
       "git -C ../other commit -m y",
-      "git -C ~/workspaces/monte3l/m3l-x rebase main",
+      "git -C ~/work/other rebase main",
       "git -C . fetch",
-      "cd /home/u/work/other && git add f",
+      `cd ${HOME}/work/other && git add f`,
+      `cd ${HOME}/work/other && cd ${HOME}/work/repo && git add f`,
       "cd && git add f",
-      "git -C /tmp/x status",
-      "git -C /tmp/x log",
-      "cd /tmp/x && git diff",
-      "cd /tmp/x && ls",
+      `env -C ${HOME}/work/other git add f`,
+      `git -C ${OUT} status`,
+      `git -C ${OUT} log`,
+      `cd ${OUT} && git diff`,
+      `cd ${OUT} && ls`,
     ]) allowed(cmd);
   });
 
