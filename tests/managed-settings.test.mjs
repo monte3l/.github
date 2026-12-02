@@ -126,16 +126,30 @@ describe("managed settings: sandbox", () => {
       "git pull --upload-pack=evil",
       "git push --receive-pack=evil origin main",
       "git push origin main --exec=evil",
+      // git accepts any unambiguous prefix of a long option
+      "git fetch --upl=evil origin",
+      "git fetch --uploa evil",
+      "git push --rece=evil origin main",
+      "git push --ex=evil origin main",
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
-    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature"]) {
+    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature"]) {
       assert.ok(!matches(deny, cmd), `deny must not match: ${cmd}`);
     }
   });
 
   it("stops a sandboxed command from planting a config an excluded git command would run", () => {
-    assert.ok(sandbox.filesystem.denyWrite.includes("~/**/.git/config"));
+    for (const p of [
+      "~/**/.git/config",
+      "~/**/.git/config.worktree",
+      "~/**/.git/worktrees/*/config.worktree",
+      "~/**/.git/commondir",
+      "~/**/.git/hooks/**",
+      "~/.config/git/**",
+    ]) {
+      assert.ok(sandbox.filesystem.denyWrite.includes(p), `denyWrite should list ${p}`);
+    }
   });
 
   it("sets none of the keys that switch the repository guards off or open a hole", () => {

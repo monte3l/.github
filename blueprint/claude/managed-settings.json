@@ -36,7 +36,12 @@
     ],
     "filesystem": {
       "denyWrite": [
-        "~/**/.git/config"
+        "~/**/.git/config",
+        "~/**/.git/config.worktree",
+        "~/**/.git/worktrees/*/config.worktree",
+        "~/**/.git/commondir",
+        "~/**/.git/hooks/**",
+        "~/.config/git/**"
       ],
       "denyRead": [
         "~/.ssh",
@@ -89,9 +94,9 @@
       "Bash(git push -f*)",
       "Bash(git push * -f*)",
       "Bash(git * --no-verify*)",
-      "Bash(git * --upload-pack*)",
-      "Bash(git * --receive-pack*)",
-      "Bash(git * --exec*)",
+      "Bash(git * --upl*)",
+      "Bash(git * --rece*)",
+      "Bash(git * --ex*)",
       "Bash(gh pr merge * --admin*)",
       "Bash(gh repo delete*)",
       "Bash(find * -delete*)",
