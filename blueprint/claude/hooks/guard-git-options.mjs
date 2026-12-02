@@ -58,8 +58,8 @@ const BUILTIN_STRATEGIES = new Set(["ort", "recursive", "resolve", "octopus", "o
 const NONE = { deny: "", strategy: "", arg: "" };
 const SPEC = {
   rebase: { long: ["exec", "strategy"], value: ["onto", "strategy-option"], short: { deny: "x", strategy: "s", arg: "sXC" } },
-  fetch: { long: ["upload-pack"], value: ["jobs", "depth", "deepen", "server-option", "negotiation-tip"], short: { ...NONE, arg: "jo" } },
-  pull: { long: ["upload-pack", "strategy"], value: ["strategy-option", "jobs", "depth", "cleanup"], short: { ...NONE, strategy: "s", arg: "sXjo" } },
+  fetch: { long: ["upload-pack"], value: ["depth", "deepen", "server-option", "negotiation-tip"], short: { ...NONE, arg: "o" } },
+  pull: { long: ["upload-pack", "strategy"], value: ["strategy-option", "depth", "cleanup"], short: { ...NONE, strategy: "s", arg: "sXo" } },
   push: { long: ["receive-pack", "exec"], value: ["push-option", "repo"], short: { ...NONE, arg: "o" } },
   merge: { long: ["strategy"], value: ["message", "file", "strategy-option", "cleanup", "into-name"], short: { ...NONE, strategy: "s", arg: "sXmF" } },
   "cherry-pick": { long: ["strategy"], value: ["mainline", "strategy-option", "cleanup"], short: { ...NONE, arg: "mX" } },
@@ -70,15 +70,86 @@ const RESERVED = new Set(["do", "then", "else", "elif", "if", "while", "until", 
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 const MAX_DEPTH = 8;
 
-/** Index of the `)` that closes the `(` at `open`, skipping quotes. Throws if none. */
+/**
+ * The tag of the here-document whose `<<` is at `at`: the delimiter with its quoting removed the way a
+ * word's is (`<<\\EOF`, `<<"E"OF` and `<<EOF` all end at a line `EOF`), whether any of it was quoted (a
+ * quoted tag makes the body literal), and where the tag ends. Throws on a tag it cannot read.
+ */
+function heredocTag(src, at) {
+  let j = at + 2;
+  const strip = src[j] === "-";
+  if (strip) j++;
+  while (src[j] === " " || src[j] === "\t") j++;
+  let delim = "";
+  let quoted = false;
+  while (j < src.length && !/[\s;&|()<>]/.test(src[j])) {
+    const c = src[j];
+    if (c === "'") {
+      const end = src.indexOf("'", j + 1);
+      if (end < 0) throw new Error("unterminated here-document tag");
+      delim += src.slice(j + 1, end);
+      j = end + 1;
+      quoted = true;
+    } else if (c === '"') {
+      let k = j + 1;
+      for (; k < src.length && src[k] !== '"'; k++) {
+        if (src[k] === "\\" && k + 1 < src.length) k++;
+        delim += src[k];
+      }
+      if (k >= src.length) throw new Error("unterminated here-document tag");
+      j = k + 1;
+      quoted = true;
+    } else if (c === "\\") {
+      if (j + 1 >= src.length) throw new Error("unterminated here-document tag");
+      delim += src[j + 1];
+      j += 2;
+      quoted = true;
+    } else if (c === "$" && src[j + 1] === "'") {
+      const [text, after] = ansiC(src, j);
+      delim += text;
+      j = after;
+      quoted = true;
+    } else {
+      delim += c;
+      j++;
+    }
+  }
+  if (delim === "") throw new Error("empty here-document tag");
+  return { delim, strip, quoted, end: j };
+}
+
+/** The body of a here-document that starts at `from`, and the index after its closing line. Throws when it never closes. */
+function heredocBody(src, from, tag) {
+  let pos = from;
+  let body = "";
+  while (pos < src.length) {
+    const stop = src.indexOf("\n", pos);
+    const line = src.slice(pos, stop < 0 ? src.length : stop);
+    pos = stop < 0 ? src.length : stop + 1;
+    if ((tag.strip ? line.replace(/^\t+/, "") : line) === tag.delim) return { body, pos };
+    body += `${line}\n`;
+  }
+  throw new Error("unterminated here-document");
+}
+
+/** Index of the `)` that closes the `(` at `open`, skipping quotes and here-document bodies. Throws if none. */
 function matchParen(src, open) {
   let depth = 0;
+  const pending = [];
   for (let i = open; i < src.length; i++) {
     const ch = src[i];
     if (ch === "\\") i++;
     else if (ch === "'") i = src.indexOf("'", i + 1);
     else if (ch === '"') {
       for (i++; i < src.length && src[i] !== '"'; i++) if (src[i] === "\\") i++;
+    } else if (ch === "<" && src[i + 1] === "<" && src[i + 2] !== "<" && src[i + 2] !== "(") {
+      const tag = heredocTag(src, i);
+      pending.push(tag);
+      i = tag.end - 1;
+    } else if (ch === "\n" && pending.length > 0) {
+      // the bodies start on the next line: a quote or a parenthesis in one is text, not shell
+      for (const tag of pending) i = heredocBody(src, i + 1, tag).pos - 1;
+      pending.length = 0;
     } else if (ch === "(") depth++;
     else if (ch === ")" && --depth === 0) return i;
     if (i < 0 || i >= src.length) break;
@@ -159,6 +230,22 @@ export function parse(src, depth = 0) {
     words = [];
   };
   const nested = (body) => commands.push(...parse(body, depth + 1));
+  /** The body of an unquoted here-document is text, except that the shell runs a `$( )` or backtick in it. */
+  const substitutions = (body) => {
+    for (let k = 0; k < body.length; k++) {
+      if (body[k] === "\\") k++;
+      else if (body[k] === "`") {
+        const end = body.indexOf("`", k + 1);
+        if (end < 0) throw new Error("unterminated backtick");
+        nested(body.slice(k + 1, end));
+        k = end;
+      } else if (body[k] === "$" && body[k + 1] === "(" && body[k + 2] !== "(") {
+        const close = matchParen(body, k + 1);
+        nested(body.slice(k + 2, close));
+        k = close;
+      }
+    }
+  };
 
   /** A `$...` expansion at `i` (not `$'`): consume it, return the index after it, or -1 when the `$` is a plain character. */
   const expansion = (i) => {
@@ -265,26 +352,17 @@ export function parse(src, depth = 0) {
     } else if (ch === "\n") {
       endCommand();
       let pos = i + 1;
-      for (const hd of heredocs) {
-        while (pos < src.length) {
-          const stop = src.indexOf("\n", pos);
-          const line = src.slice(pos, stop < 0 ? src.length : stop);
-          pos = stop < 0 ? src.length : stop + 1;
-          if ((hd.strip ? line.replace(/^\t+/, "") : line) === hd.delim) break;
-        }
+      for (const tag of heredocs) {
+        const { body, pos: after } = heredocBody(src, pos, tag);
+        pos = after;
+        if (!tag.quoted) substitutions(body);
       }
       heredocs.length = 0;
       i = pos;
     } else if (ch === "<" && next === "<" && src[i + 2] !== "<" && src[i + 2] !== "(") {
-      let j = i + 2;
-      const strip = src[j] === "-";
-      if (strip) j++;
-      while (src[j] === " " || src[j] === "\t") j++;
-      const quote = src[j] === "'" || src[j] === '"' ? src[j] : "";
-      const stop = quote ? src.indexOf(quote, j + 1) : j + src.slice(j).search(/[\s;&|()<>]|$/);
-      if (stop < 0) throw new Error("unterminated here-document tag");
-      heredocs.push({ delim: src.slice(quote ? j + 1 : j, stop), strip });
-      i = quote ? stop + 1 : stop;
+      const tag = heredocTag(src, i);
+      heredocs.push(tag);
+      i = tag.end;
       endWord();
     } else if (ch === "&" && (src[i - 1] === ">" || src[i - 1] === "<" || next === ">")) {
       lit(ch);
@@ -366,14 +444,14 @@ const GLOBAL_DENIED = ["--git-dir", "--config-env", "--exec-path"];
 
 /** An assignment word `NAME=value`: the name, and the value (null when an expansion makes part of it). */
 function assignment(w) {
-  const m = /^([A-Za-z_][A-Za-z0-9_]*)=/.exec(w.dynamic ? w.prefix : w.value);
+  const m = /^([A-Za-z_][A-Za-z0-9_]*)\+?=/.exec(w.dynamic ? w.prefix : w.value); // NAME=v and NAME+=v
   return m ? { name: m[1], value: w.dynamic ? null : w.value.slice(m[0].length) } : null;
 }
 
 // Variables that make an excluded git command, or a program it starts, run something of the caller's
 // choosing outside the sandbox: the program git is (PATH, LD_*, DYLD_*), its config and repository
 // (GIT_DIR, GIT_CONFIG*), the transport, helpers and pager it starts, and the editors it opens.
-const RISKY_NAME = /^(?:PATH|CDPATH|LD_[A-Z_]+|DYLD_[A-Z_]+|GIT_DIR|GIT_COMMON_DIR|GIT_TEMPLATE_DIR|GIT_SSH|GIT_SSH_COMMAND|GIT_PROXY_COMMAND|GIT_EXEC_PATH|GIT_ASKPASS|SSH_ASKPASS|SSH_ASKPASS_REQUIRE|GIT_EXTERNAL_DIFF|GIT_CONFIG[A-Z_0-9]*|GIT_PAGER|PAGER)$/;
+const RISKY_NAME = /^(?:PATH|CDPATH|HOME|XDG_CONFIG_HOME|LD_[A-Z_]+|DYLD_[A-Z_]+|GIT_DIR|GIT_COMMON_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|GIT_OBJECT_DIRECTORY|GIT_ALTERNATE_OBJECT_DIRECTORIES|GIT_CEILING_DIRECTORIES|GIT_REDIRECT_STDERR|GIT_TRACE[A-Z_0-9]*|GIT_TEMPLATE_DIR|GIT_SSH|GIT_SSH_COMMAND|GIT_PROXY_COMMAND|GIT_EXEC_PATH|GIT_ASKPASS|SSH_ASKPASS|SSH_ASKPASS_REQUIRE|GIT_EXTERNAL_DIFF|GIT_CONFIG[A-Z_0-9]*|GIT_PAGER|PAGER)$/;
 const EDITOR_NAME = /^(?:GIT_SEQUENCE_EDITOR|GIT_EDITOR|EDITOR|VISUAL)$/;
 // An editor that does nothing: `GIT_EDITOR=true git rebase --continue` is the usual way to avoid a prompt.
 const HARMLESS_EDITOR = new Set(["true", ":", "false"]);
@@ -386,6 +464,20 @@ function environmentProblem(env) {
     }
   }
   return null;
+}
+
+/**
+ * Where `target` leads from `base`, the way the kernel resolves it: each part is followed through its
+ * symlinks before the next `..` is applied. `path.resolve` collapses `link/..` on paper, to the parent of
+ * `link`, where the kernel goes to the parent of what `link` points at. Throws when a part does not exist.
+ */
+function physicalPath(base, target) {
+  let current = realpathSync(path.isAbsolute(target) ? path.parse(target).root : base);
+  for (const part of target.split(path.sep)) {
+    if (part === "" || part === ".") continue;
+    current = part === ".." ? path.dirname(current) : realpathSync(path.join(current, part));
+  }
+  return current;
 }
 
 /**
@@ -404,10 +496,9 @@ function directoryProblem(dir, ctx) {
   if (!(v.startsWith("/") || v === "~" || v.startsWith("~/")) && (dir.cd || ctx.moved)) {
     return `the relative directory ${v} in a call that changes directory (cd, pushd, popd, env -C): write an absolute path`;
   }
-  const target = path.resolve(ctx.cwd, v === "~" || v.startsWith("~/") ? ctx.home + v.slice(1) : v);
   let resolved;
   try {
-    resolved = realpathSync(target);
+    resolved = physicalPath(ctx.cwd, v === "~" || v.startsWith("~/") ? ctx.home + v.slice(1) : v);
   } catch {
     return `the directory ${v}, which does not exist, so it cannot be judged (it may be made earlier in the call)`;
   }
@@ -430,7 +521,8 @@ function checkGit(args, ctx) {
     const v = w.value;
     if (v === "-C") {
       const target = args[j + 1];
-      if (target) dirs.push({ value: target.dynamic ? null : target.value });
+      // each -C is relative to the one before it, so a second relative one is judged like a path after a cd
+      if (target) dirs.push({ value: target.dynamic ? null : target.value, cd: dirs.length > 0 });
       j++;
     } else if (v === "-c") {
       denied.push("-c");
@@ -455,6 +547,37 @@ function checkGit(args, ctx) {
   return problem ? `git ${sub}: ${problem}` : null;
 }
 
+// GNU and BSD env options: 1 takes a value. A long option may be abbreviated (`--ch`), a short one sits in a cluster (`-iC`).
+const ENV_LONG = { "ignore-environment": 0, null: 0, debug: 0, "list-signal-handling": 0, chdir: 1, unset: 1, "split-string": 1, argv0: 1, "block-signal": 1, "default-signal": 1, "ignore-signal": 1 };
+const ENV_SHORT_FLAGS = "i0v";
+const ENV_SHORT_VALUE = { C: "chdir", S: "split-string", u: "unset", P: "path", a: "argv0" };
+
+/**
+ * One option of `env` at `words[i]`, read the way getopt does. Returns its kind (`chdir`, `split-string` or
+ * another), its value (null when it is not there or comes from an expansion) and the index after it.
+ * Throws on an option it does not know, because `env -X git fetch` might be `-C` in a spelling it missed.
+ */
+function envOption(words, i) {
+  const text = words[i].value;
+  const following = (attached) =>
+    attached ? { value: attached, next: i + 1 } : { value: words[i + 1] && !words[i + 1].dynamic ? words[i + 1].value : null, next: i + 2 };
+  if (text.startsWith("--")) {
+    const eq = text.indexOf("=");
+    const name = eq < 0 ? text.slice(2) : text.slice(2, eq);
+    const matches = Object.keys(ENV_LONG).filter((o) => o.startsWith(name));
+    if (name === "" || matches.length !== 1) throw new Error(`env option ${text} is unknown or ambiguous`);
+    return ENV_LONG[matches[0]] === 0 ? { kind: matches[0], next: i + 1 } : { kind: matches[0], ...following(eq < 0 ? "" : text.slice(eq + 1)) };
+  }
+  const cluster = text.slice(1);
+  for (let k = 0; k < cluster.length; k++) {
+    const c = cluster[k];
+    if (ENV_SHORT_FLAGS.includes(c)) continue;
+    if (c in ENV_SHORT_VALUE) return { kind: ENV_SHORT_VALUE[c], ...following(cluster.slice(k + 1)) };
+    throw new Error(`env option ${text} is unknown`);
+  }
+  return { kind: "flags", next: i + 1 };
+}
+
 /**
  * Walk past the words in front of a command: `VAR=x` assignments (also when an expansion makes part of
  * the value, which must not hide the command), `if`/`do`/`!`, and wrappers. Returns the assignments,
@@ -475,8 +598,12 @@ function leading(words) {
     }
     if (w.dynamic) break;
     const v = w.value;
-    if (RESERVED.has(v) || ["command", "builtin", "nohup", "noglob", "exec"].includes(v)) i++;
-    else if (v === "env") {
+    if (RESERVED.has(v)) i++;
+    else if (["command", "builtin", "nohup", "noglob", "exec"].includes(v)) {
+      i++;
+      // their options (`command -p`, `exec -a NAME`, `exec -c`) come before the command
+      while (i < words.length && !words[i].dynamic && words[i].value.startsWith("-") && words[i].value !== "--") i += v === "exec" && words[i].value === "-a" ? 2 : 1;
+    } else if (v === "env") {
       i++;
       while (i < words.length) {
         const x = words[i];
@@ -484,18 +611,19 @@ function leading(words) {
         if (b) {
           env.push(b);
           i++;
-        } else if (!x.dynamic && /^(?:-[A-Za-z]*S|--split-string)/.test(x.value)) {
-          const attached = x.value.replace(/^(?:-[A-Za-z]*S|--split-string=?)/, "");
-          script = attached || words[i + 1]?.value || "";
-          return { env, dirs, i: words.length, script };
-        } else if (!x.dynamic && (x.value === "-C" || x.value === "--chdir" || /^-C./.test(x.value) || x.value.startsWith("--chdir="))) {
-          // env changes directory before it runs the command
-          const attached = x.value.replace(/^(?:-C|--chdir=?)/, "");
-          const target = attached ? { dynamic: false, value: attached } : words[i + 1];
-          dirs.push({ value: !target || target.dynamic ? null : target.value });
-          i += attached ? 1 : 2;
-        } else if (!x.dynamic && x.value.startsWith("-")) i += ["-u", "-P"].includes(x.value) ? 2 : 1;
-        else break;
+        } else if (x.dynamic) {
+          // an option, or the command, that comes from an expansion: it could be `-C /tmp/x`
+          if (words.some((word) => /(?:^|\/)git$/.test(word.value))) throw new Error("an env option from an expansion in front of git");
+          break;
+        } else if (x.value === "--") {
+          i++;
+          break;
+        } else if (x.value.startsWith("-")) {
+          const option = envOption(words, i);
+          if (option.kind === "chdir") dirs.push({ value: option.value });
+          if (option.kind === "split-string") return { env, dirs, i: words.length, script: option.value ?? "" };
+          i = option.next;
+        } else break;
       }
     } else if (v === "nice" || v === "stdbuf") {
       i++;
@@ -539,6 +667,8 @@ function inspect(words, ctx, depth) {
   if (script !== null) return inspectScript(script, ctx, depth + 1);
   const head = words[i];
   if (!head || head.dynamic) return null;
+  // An option where the command should be: a wrapper whose options this hook does not know. Fail closed.
+  if (head.value.startsWith("-") && words.some((w) => /(?:^|\/)git$/.test(w.value))) throw new Error("an unknown wrapper in front of git");
   const name = head.value.split("/").pop();
   const rest = words.slice(i + 1);
   if (name === "git") return checkGit(rest, ctx);

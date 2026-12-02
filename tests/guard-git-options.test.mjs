@@ -181,6 +181,42 @@ describe("guard-git-options: what a text match cannot see", () => {
     ]) denied(cmd);
   });
 
+  it("follows a symlink before it applies .., and reads each -C relative to the one before (security review)", () => {
+    for (const cmd of [
+      // link points outside home: the kernel goes to the parent of the target, not of the link
+      `git -C ${HOME}/work/link/.. add f`,
+      `git -C ${HOME}/work/link/../x add f`,
+      "git -C ../link/.. add f",
+      `git -C ${HOME}/work/other -C ../link add f`,
+      `git -C ${HOME}/work/other -C ../../../../outside/x add f`,
+      "git -C ../other -C ../repo add f",
+    ]) denied(cmd);
+    allowed(`git -C ${HOME}/work/other/../repo add f`);
+    allowed(`git -C ${HOME}/work/repo -C ${HOME}/work/other add f`);
+  });
+
+  it("reads the options of env the way getopt does, and fails closed on one it does not know (security review)", () => {
+    for (const cmd of [
+      `env -iC ${OUT} git add f`, // a cluster
+      `env -i0C ${OUT} git add f`,
+      `env --ch=${OUT} git add f`, // an abbreviation
+      `env --c ${OUT} git add f`,
+      `env -C ${HOME}/work/other -C ${OUT} git add f`,
+      `env -u FOO -C ${OUT} git add f`,
+      "env -Z git fetch", // unknown
+      "env --bogus git fetch",
+      "env --i git fetch", // ambiguous: ignore-environment or ignore-signal
+      'env "$OPT" git fetch',
+      `env -S 'git -C ${OUT} add f'`,
+      `env -iS 'git -C ${OUT} add f'`,
+      `env --split-string='GIT_SSH_COMMAND=x git fetch'`,
+      `env --sp 'git -C ${OUT} add f'`,
+    ]) denied(cmd);
+    for (const cmd of ["env -i git fetch origin", "env -u FOO git push origin main", "env -- git fetch origin", "env -0 git fetch", "env FOO=1 git fetch origin", "env -Z ls"]) {
+      allowed(cmd);
+    }
+  });
+
   it("allows a directory under home, and one that only a sandboxed command uses", () => {
     for (const cmd of [
       `git -C ${HOME}/work/other add f`,
@@ -336,6 +372,74 @@ describe("guard-git-options: merge strategies", () => {
       "git revert -s A",
       "git commit -s -m x",
     ]) allowed(cmd);
+  });
+});
+
+describe("guard-git-options: parser edge cases (security review)", () => {
+  it("reads NAME+= as an assignment", () => {
+    for (const cmd of ["GIT_SSH_COMMAND+=x git fetch", "PATH+=:/tmp/x git fetch", "export GIT_SSH_COMMAND+=x; git fetch", "env GIT_PROXY_COMMAND+=x git push"]) {
+      denied(cmd);
+    }
+  });
+
+  it("reads a here-document tag with its quoting removed, so a command after the body is still seen", () => {
+    for (const cmd of [
+      "cat <<\\EOF\nhi\nEOF\ngit rebase -x evil main",
+      "cat <<E\\OF\nhi\nEOF\ngit rebase -x evil main",
+      'cat <<"E"OF\nhi\nEOF\ngit rebase -x evil main',
+      "cat <<'EOF'\nhi\nEOF\ngit rebase -x evil main",
+      "cat <<-EOF\n\thi\n\tEOF\ngit rebase -x evil main",
+      "cat <<$'EOF'\nhi\nEOF\ngit rebase -x evil main",
+      "cat <<A <<B\none\nA\ntwo\nB\ngit rebase -x evil main",
+    ]) denied(cmd);
+  });
+
+  it("runs a substitution in an unquoted here-document body, and none in a quoted one", () => {
+    denied("cat <<EOF\n$(git rebase -x evil main)\nEOF");
+    denied("cat <<EOF\nhello `git rebase -x evil main`\nEOF");
+    allowed("cat <<'EOF'\n$(git rebase -x evil main)\nEOF");
+    allowed("cat <<\\EOF\n$(git rebase -x evil main)\nEOF");
+  });
+
+  it("denies a here-document that never closes, because it cannot tell what follows", () => {
+    denied("cat <<EOF\nhi\ngit rebase -x evil main");
+    allowed("cat <<EOF\nhi\nno closing line");
+  });
+
+  it("allows an ordinary commit message in a here-document, with quotes and parentheses in it", () => {
+    allowed("git commit -s -m \"$(cat <<'EOF'\nfix: don't break it (really)\n\nIt's \"fine\" now.\nEOF\n)\"");
+    allowed("git commit -s -m \"$(cat <<'EOF'\nfix: x\nEOF\n)\" && git status");
+  });
+
+  it("denies a variable that makes git read another config, write another file or trace somewhere", () => {
+    for (const cmd of [
+      "HOME=/tmp/x git fetch",
+      "XDG_CONFIG_HOME=/tmp/x git push",
+      "GIT_TRACE=/tmp/x git fetch",
+      "GIT_TRACE2_EVENT=/tmp/x git fetch",
+      "GIT_INDEX_FILE=/tmp/x git add f",
+      "GIT_WORK_TREE=/tmp/x git add f",
+      "GIT_OBJECT_DIRECTORY=/tmp/x git add f",
+    ]) denied(cmd);
+  });
+
+  it("skips the options of a wrapper, and fails closed on one it does not know", () => {
+    for (const cmd of [
+      "command -p git fetch --upl=x",
+      "command -p git rebase -x evil main",
+      "exec -a x git rebase -x evil main",
+      "exec -c git rebase -x evil main",
+      "nohup -- git rebase -x evil main",
+      "time -p git rebase -x evil main",
+      "time -p git fetch origin", // an option in front of git that it cannot place: fail closed
+    ]) denied(cmd);
+    allowed("command -p git fetch origin");
+    allowed("command -v git");
+  });
+
+  it("does not trust an option that takes its value only sometimes", () => {
+    for (const cmd of ["git pull -j $X", "git fetch --jobs $X origin", "git fetch -j $X origin"]) denied(cmd);
+    allowed("git fetch -j 4 origin");
   });
 });
 
