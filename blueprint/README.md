@@ -1735,6 +1735,8 @@ plugin still loads.
 3. After the merge, an Owner pastes the file into the console. Clients pick it up at the next launch and then hourly.
 4. Run `claude doctor` in a fresh session. It lists any entry the client rejected.
 
+The `hooks.PreToolUse` entry is fail-closed and reaches every member at once, so treat a change to it with care. Try it first as a file-based managed settings file on one machine, including a Bash call with `node` off the `PATH`, and paste it when an Owner can watch the first launches. **To switch it off**, an Owner removes the `hooks` block from the console and saves, or reverts the change and pastes the previous file. Clients pick it up at the next launch and then hourly, so a member can stay blocked for up to an hour. The hook is defence in depth: it is a text filter, a new spelling that gets past it is a bug to fix with a test, and the sandbox and the `ask` rules stay the boundary.
+
 An invalid entry is dropped with a warning, and some invalid keys fail closed:
 an unreadable `strictKnownMarketplaces` becomes an empty allowlist that blocks
 every marketplace. Check the file before pasting it.
