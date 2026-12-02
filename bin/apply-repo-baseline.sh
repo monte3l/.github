@@ -307,7 +307,10 @@ report_placeholders() {
     skip "$label" "no $*"
     return
   fi
-  left="$("$here/../bin/lib/leftover-placeholders.sh" "$here/files/$starter" <<<"$text")" || rc=$?
+  # `|| exit $?` inside the substitution: the script exits 1 for "some left", and
+  # under `set -E` the ERR trap would turn that 1 into 3 in the subshell before
+  # the outer `|| rc=$?` could read it.
+  left="$("$here/../bin/lib/leftover-placeholders.sh" "$here/files/$starter" <<<"$text" || exit $?)" || rc=$?
   [[ "$rc" -le 1 ]] || {
     printf 'error: leftover-placeholders.sh failed for %s (exit %s)\n' "$starter" "$rc" >&2
     exit 3
