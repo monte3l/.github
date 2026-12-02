@@ -156,6 +156,14 @@ describe("managed settings: sandbox", () => {
       "git rebase -i -x evil main",
       "git rebase -ix evil main",
       "git rebase main -xevil",
+      // --ex is the shortest abbreviation of --exec, and a short flag may sit in a cluster
+      "git rebase --ex=evil main",
+      "git rebase -qxevil main",
+      "git rebase -fx evil main",
+      "git rebase main -ix evil",
+      "git rebase -qx evil main",
+      "git rebase -iqx evil main",
+      "git rebase main --ex evil",
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
