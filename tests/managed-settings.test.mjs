@@ -148,10 +148,18 @@ describe("managed settings: sandbox", () => {
       "git push --ex=evil origin main",
       "git push --e=evil origin main",
       "git push origin main --e evil",
+      // rebase runs a shell command after each replayed commit
+      "git rebase --exec evil main",
+      "git rebase --exe=evil main",
+      "git rebase main --exec=evil",
+      "git rebase -x evil main",
+      "git rebase -i -x evil main",
+      "git rebase -ix evil main",
+      "git rebase main -xevil",
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
-    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature", "git diff --exit-code", "git commit --edit", "git pull --edit"]) {
+    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature", "git diff --exit-code", "git commit --edit", "git pull --edit", "git rebase main", "git rebase --onto main A B", "git rebase --continue", "git rebase origin/fix-x"]) {
       assert.ok(!matches(deny, cmd), `deny must not match: ${cmd}`);
     }
   });
