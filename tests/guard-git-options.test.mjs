@@ -245,6 +245,26 @@ describe("guard-git-options: what a text match cannot see", () => {
     ]) allowed(cmd);
   });
 
+  it("finds the end of a substitution the way bash does: ANSI-C quotes, nested quotes, backticks (security review)", () => {
+    // $'a\')b' is the text a')b, so the paren inside it does not close anything
+    allowed("git commit -s -m \"$(echo $'a\\')b')\" && git status");
+    allowed("git commit -s -m \"$(echo $'x\\'' )\"");
+    // the quotes of a substitution inside double quotes are its own
+    allowed('git commit -s -m "$(echo "$(echo ")")")" && git status');
+    // a paren in a backtick body is part of that body
+    allowed("git commit -s -m \"$(echo `echo ')'`)\" && git status");
+    // and what follows is still read, so a command after such a construct is seen
+    denied("echo $(echo $'a\\')b')\ngit rebase -x evil main");
+    denied('echo "$(echo "$(echo ")")")"; git rebase -x evil main');
+    denied("echo $(echo `echo ')'`); git rebase -x evil main");
+  });
+
+  it("refuses a quote inside arithmetic, where parser and shell could disagree, when git is in the call (security review)", () => {
+    for (const cmd of ["echo $((1 + 'x')) && git status", 'echo $((1 + "x"))\ngit status', "((n = 1 + 'x'))\ngit status"]) denied(cmd);
+    allowed("echo $((1 + 'x'))");
+    allowed("echo $((1 + 2)) && git status");
+  });
+
   it("treats env -P as setting PATH (security review)", () => {
     for (const cmd of ["env -P /tmp/x git fetch", "env -P/tmp/x git fetch", "env --path=/tmp/x git fetch"]) denied(cmd);
     allowed("env -u FOO git fetch origin");

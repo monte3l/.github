@@ -140,6 +140,15 @@ function heredocBody(src, from, tag) {
   throw new Error("unterminated here-document");
 }
 
+/** Index of the backtick that closes the one at `at`; a backslash escapes the next character. Throws if none. */
+function backtickEnd(src, at) {
+  for (let k = at + 1; k < src.length; k++) {
+    if (src[k] === "\\") k++;
+    else if (src[k] === "`") return k;
+  }
+  throw new Error("unterminated backtick");
+}
+
 /**
  * Index of the `)` that closes the `(` at `open`, skipping quotes and here-document bodies. Throws if none.
  * In arithmetic (`$(( ))`, `(( ))`) `<<` is a shift, so no here-document is looked for.
@@ -150,9 +159,15 @@ function matchParen(src, open, arithmetic = false) {
   for (let i = open; i < src.length; i++) {
     const ch = src[i];
     if (ch === "\\") i++;
+    else if (ch === "$" && src[i + 1] === "'") i = ansiC(src, i)[1] - 1; // `\'` is an escaped quote in here
     else if (ch === "'") i = src.indexOf("'", i + 1);
+    else if (ch === "`") i = backtickEnd(src, i);
     else if (ch === '"') {
-      for (i++; i < src.length && src[i] !== '"'; i++) if (src[i] === "\\") i++;
+      for (i++; i < src.length && src[i] !== '"'; i++) {
+        if (src[i] === "\\") i++;
+        else if (src[i] === "`") i = backtickEnd(src, i);
+        else if (src[i] === "$" && src[i + 1] === "(") i = matchParen(src, i + 1, src[i + 2] === "("); // its quotes are its own
+      }
     } else if (!arithmetic && ch === "<" && src[i + 1] === "<" && src[i + 2] !== "<" && src[i + 2] !== "(") {
       const tag = heredocTag(src, i);
       pending.push(tag);
@@ -255,7 +270,16 @@ export function parse(src, depth = 0) {
       return -1;
     }
   };
-  /** The body of an unquoted here-document, or an arithmetic expression, is text, except that the shell runs a `$( )` or backtick in it. */
+  /**
+   * An arithmetic expression: text, except that the shell runs a `$( )` or backtick in it. A quote in one is
+   * refused: arithmetic has no use for it, and it is where this parser and the shell could disagree about
+   * where the expression ends, so the input goes to the deny-if-it-mentions-git path.
+   */
+  const arithmeticBody = (text) => {
+    if (/['"]/.test(text)) throw new Error("a quote in arithmetic");
+    substitutions(text);
+  };
+  /** The body of an unquoted here-document is text, except that the shell runs a `$( )` or backtick in it. */
   const substitutions = (body) => {
     for (let k = 0; k < body.length; k++) {
       if (body[k] === "\\") k++;
@@ -285,9 +309,10 @@ export function parse(src, depth = 0) {
           if (src[inner + 1] === ")") {
             close = inner + 1;
             // the text is not commands, but the shell still runs a `$( )` or backtick in it
-            substitutions(src.slice(i + 3, inner));
+            arithmeticBody(src.slice(i + 3, inner));
           }
-        } catch {
+        } catch (error) {
+          if (/quote in arithmetic/.test(error.message)) throw error; // fail closed, do not reread it as a subshell
           close = -1;
         }
       }
@@ -413,7 +438,7 @@ export function parse(src, depth = 0) {
       // `(( ))` where a command can start (not `<((`, which is a process substitution) is arithmetic: `<<` is
       // a shift there and the text is not commands, but a substitution in it runs
       endCommand();
-      substitutions(src.slice(i + 2, arithmeticEnd - 1));
+      arithmeticBody(src.slice(i + 2, arithmeticEnd - 1));
       i = arithmeticEnd + 1;
     } else if (ch === ";" || ch === "|" || ch === "&" || ch === "(" || ch === ")") {
       endCommand();
