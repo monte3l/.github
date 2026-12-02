@@ -189,11 +189,13 @@ describe("managed settings: sandbox", () => {
       "~/**/.git/modules/**/config.worktree",
       "~/**/.git/modules/**/hooks/**",
       "~/**/.git/hooks/**",
-      // the todo of a rebase or a cherry-pick can hold an exec line that an excluded git runs
-      "~/**/.git/rebase-merge/**",
-      "~/**/.git/rebase-apply/**",
-      "~/**/.git/sequencer/**",
       "~/.config/git/**",
+      // the todo of a rebase or a cherry-pick can hold an exec line that an excluded git runs:
+      // in the main git dir, in a linked worktree's and in a submodule's, and the bare
+      // directory too, so it cannot be replaced by a symlink
+      ...["~/**/.git", "~/**/.git/worktrees/*", "~/**/.git/modules/**"].flatMap((base) =>
+        ["rebase-merge", "rebase-apply", "sequencer"].flatMap((d) => [`${base}/${d}`, `${base}/${d}/**`]),
+      ),
     ]) {
       assert.ok(sandbox.filesystem.denyWrite.includes(p), `denyWrite should list ${p}`);
     }
