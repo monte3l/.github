@@ -116,7 +116,22 @@ describe("managed settings: sandbox", () => {
   });
 
   it("excludes exactly the documented commands, so the hole cannot widen quietly", () => {
-    assert.deepEqual(sandbox.excludedCommands, ["git push *", "git fetch *", "git pull *", "git commit *", "gh *", "docker *"]);
+    assert.deepEqual(sandbox.excludedCommands, [
+      "git push *", "git fetch *", "git pull *", "git commit *",
+      "git add *", "git checkout *", "git switch *", "git merge *", "git rebase *", "git reset *",
+      "git restore *", "git stash *", "git branch *", "git tag *", "git rm *", "git mv *",
+      "git cherry-pick *", "git revert *",
+      "gh *", "docker *",
+    ]);
+  });
+
+  it("never excludes git config: an unsandboxed one would write .git/config past denyWrite", () => {
+    assert.ok(!sandbox.excludedCommands.some((c) => /^git (config|remote|submodule|clone|init)\b/.test(c)));
+  });
+
+  it("asks before any retry outside the sandbox, so the escape is a human decision in auto mode", () => {
+    assert.ok(settings.permissions.ask.includes("Bash(dangerouslyDisableSandbox:true)"));
+    assert.ok(!settings.permissions.allow.includes("Bash(dangerouslyDisableSandbox:true)"));
   });
 
   it("keeps the unsandboxed git commands from running a helper the caller names", () => {
