@@ -261,18 +261,52 @@ test("check flags a sync key that one environment missed, a missing secret and a
   assert.match(r.out, /DRIFT  m3l-groundwork: RELEASE_APP_PRIVATE_KEY is missing from npm-publish/);
 });
 
-test("the release App keys go to m3l-groundwork's npm-publish only, and no other repository may be named for them", () => {
-  const r = run(CENTRAL_WORLD, ["set", "RELEASE_APP_PRIVATE_KEY"], VALUE);
+const RELEASE_WORLD = { ...CENTRAL_WORLD, envs: { ...CENTRAL_WORLD.envs, release: ["alpha", ".github"] } };
+
+test("the release App keys go to each repository's release environment, and to npm-publish where m3l-groundwork keeps them", () => {
+  const r = run(RELEASE_WORLD, ["set", "RELEASE_APP_PRIVATE_KEY"], VALUE);
   assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /OK     alpha: RELEASE_APP_PRIVATE_KEY set in release/);
+  assert.match(r.out, /OK     \.github: RELEASE_APP_PRIVATE_KEY set in release/);
   assert.match(r.out, /OK     m3l-groundwork: RELEASE_APP_PRIVATE_KEY set in npm-publish/);
-  assert.match(r.out, /1 set, 0 failed/);
-  assert.doesNotMatch(r.log, /orgs\/monte3l\/repos/);
-  assert.doesNotMatch(r.log, /monte3l\/\.github|monte3l\/alpha/);
-  assert.equal(run(CENTRAL_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "m3l-groundwork"], "id").status, 0);
-  const bad = run(CENTRAL_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "m3l-mentor"], "id");
-  assert.equal(bad.status, 2);
-  assert.match(bad.err, /RELEASE_APP_CLIENT_ID is a secret of m3l-groundwork only, not of m3l-mentor/);
-  assert.equal(bad.log, "");
+  assert.match(r.out, /3 set, 0 failed/);
+  assert.doesNotMatch(r.log, /--env release --repo monte3l\/m3l-groundwork/, "its scoped environment holds the key, not the shared one");
+  for (const text of [r.log, r.out, r.err]) assert.ok(!text.includes(VALUE), "the value leaked");
+});
+
+test("the release App keys can be written to named repositories, groundwork's through its npm-publish", () => {
+  const one = run(RELEASE_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "m3l-groundwork"], "id");
+  assert.equal(one.status, 0, one.err);
+  assert.match(one.out, /1 set, 0 failed/);
+  assert.match(one.log, /--env npm-publish --repo monte3l\/m3l-groundwork/);
+  const two = run(RELEASE_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "alpha,m3l-groundwork"], "id");
+  assert.equal(two.status, 0, two.err);
+  assert.match(two.out, /2 set, 0 failed/);
+});
+
+test("a named repository without a release environment fails the run", () => {
+  const r = run(RELEASE_WORLD, ["set", "RELEASE_APP_CLIENT_ID", "--repo", "m3l-mentor"], "id");
+  assert.equal(r.status, 1);
+  assert.match(r.out, /FAIL   m3l-mentor: has no release environment, so RELEASE_APP_CLIENT_ID was not written/);
+  assert.doesNotMatch(r.log, /secret set/);
+});
+
+test("check reads a release environment where a repository has one, and flags a copy a rotation missed", () => {
+  const r = run(
+    {
+      ...RELEASE_WORLD,
+      secrets: {
+        "alpha-release": release(FRESH),
+        ".github-release": release(OLD),
+        "m3l-groundwork-npm-publish": release(FRESH),
+      },
+    },
+    ["check"],
+  );
+  assert.equal(r.status, 1);
+  assert.match(r.out, /OK     alpha: RELEASE_APP_PRIVATE_KEY in release/);
+  assert.match(r.out, /DRIFT  \.github: RELEASE_APP_PRIVATE_KEY is stale/);
+  assert.doesNotMatch(r.out, /DRIFT  alpha: RELEASE/);
 });
 
 test("an environment of a scoped repository that is not limited to main is refused", () => {

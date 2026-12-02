@@ -26,7 +26,10 @@
 #          the SYNC_APP_* and AUDIT_APP_* keys of .github, the release App keys
 #          of m3l-groundwork's npm-publish) is written to the environments that
 #          list it in that repository, all in one run; naming another repository
-#          for it is a usage error.
+#          for it is a usage error. A name that is both (the release App keys: a
+#          release environment in each repository, and m3l-groundwork's
+#          npm-publish) goes to the shared environment of every repository that
+#          has it, except one whose scoped environment holds it instead.
 #   check  prints each secret's name, repository and update time, and flags a
 #          copy that is missing from an environment that exists, or older than
 #          the newest copy of the same name by more than an hour (a rotation
@@ -150,6 +153,9 @@ if [[ "$cmd" == "set" ]]; then
       [[ -n "$env" ]] || continue
       while IFS= read -r r; do
         [[ -n "$r" ]] || continue
+        # A repository that keeps this secret in a scoped environment (the release App
+        # keys of m3l-groundwork's npm-publish) is written there, not in the shared one.
+        case $'\n'"$scoped_pairs" in *$'\n'"$r "*) continue ;; esac
         targets+="$r $env $strict"$'\n'
       done <<<"$repo_list"
     done <<<"$envs"
