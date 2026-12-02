@@ -218,6 +218,23 @@ describe("guard-git-options: what a text match cannot see", () => {
     allowed("cat <<'EOF'\nhi\nE\\\nOF\nEOF\ngit status"); // quoted: no joining, so it closes on the second EOF
   });
 
+  it("reads << in arithmetic as a shift, not a here-document, and still sees a substitution in it (security review)", () => {
+    for (const cmd of [
+      "echo $((1 <<X\n$(git rebase -x evil main)\nX\n))",
+      "((1<<X))\ngit rebase -x evil main\nX",
+      "for ((i = 1 << X; i < 3; i++)); do :; done\ngit rebase -x evil main\nX",
+      "echo $(( $(git rebase -x evil main) + 1 ))",
+      "((x = $(git rebase -x evil main)))",
+      "echo $(( `git rebase -x evil main` ))",
+    ]) denied(cmd);
+    for (const cmd of [
+      "echo $((1 << 2)) && git status",
+      "((n = 1 << 3))\ngit status",
+      'git commit -s -m "$(( 1 << 2 ))"',
+      "git commit -s -m \"$(( 2 << 1 ))\"\ngit status",
+    ]) allowed(cmd);
+  });
+
   it("treats env -P as setting PATH (security review)", () => {
     for (const cmd of ["env -P /tmp/x git fetch", "env -P/tmp/x git fetch", "env --path=/tmp/x git fetch"]) denied(cmd);
     allowed("env -u FOO git fetch origin");

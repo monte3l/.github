@@ -140,8 +140,11 @@ function heredocBody(src, from, tag) {
   throw new Error("unterminated here-document");
 }
 
-/** Index of the `)` that closes the `(` at `open`, skipping quotes and here-document bodies. Throws if none. */
-function matchParen(src, open) {
+/**
+ * Index of the `)` that closes the `(` at `open`, skipping quotes and here-document bodies. Throws if none.
+ * In arithmetic (`$(( ))`, `(( ))`) `<<` is a shift, so no here-document is looked for.
+ */
+function matchParen(src, open, arithmetic = false) {
   let depth = 0;
   const pending = [];
   for (let i = open; i < src.length; i++) {
@@ -150,7 +153,7 @@ function matchParen(src, open) {
     else if (ch === "'") i = src.indexOf("'", i + 1);
     else if (ch === '"') {
       for (i++; i < src.length && src[i] !== '"'; i++) if (src[i] === "\\") i++;
-    } else if (ch === "<" && src[i + 1] === "<" && src[i + 2] !== "<" && src[i + 2] !== "(") {
+    } else if (!arithmetic && ch === "<" && src[i + 1] === "<" && src[i + 2] !== "<" && src[i + 2] !== "(") {
       const tag = heredocTag(src, i);
       pending.push(tag);
       i = tag.end - 1;
@@ -238,7 +241,17 @@ export function parse(src, depth = 0) {
     words = [];
   };
   const nested = (body) => commands.push(...parse(body, depth + 1));
-  /** The body of an unquoted here-document is text, except that the shell runs a `$( )` or backtick in it. */
+  /** The index of the `)` that ends the arithmetic command `(( ... ))` at `at`, or -1 when it is not one (`((a); b)`). */
+  let arithmeticEnd = -1;
+  const endOfArithmeticCommand = (at) => {
+    try {
+      const close = matchParen(src, at, true);
+      return src[close - 1] === ")" ? close : -1;
+    } catch {
+      return -1;
+    }
+  };
+  /** The body of an unquoted here-document, or an arithmetic expression, is text, except that the shell runs a `$( )` or backtick in it. */
   const substitutions = (body) => {
     for (let k = 0; k < body.length; k++) {
       if (body[k] === "\\") k++;
@@ -259,8 +272,11 @@ export function parse(src, depth = 0) {
   const expansion = (i) => {
     const next = src[i + 1];
     if (next === "(") {
-      const close = matchParen(src, i + 1);
-      if (src[i + 2] !== "(") nested(src.slice(i + 2, close));
+      const arithmetic = src[i + 2] === "(";
+      const close = matchParen(src, i + 1, arithmetic);
+      // `$(( ))` is arithmetic, but the shell still runs a `$( )` or backtick inside it
+      if (arithmetic) substitutions(src.slice(i + 2, close));
+      else nested(src.slice(i + 2, close));
       dyn(src.slice(i, close + 1));
       return close + 1;
     }
@@ -375,6 +391,11 @@ export function parse(src, depth = 0) {
     } else if (ch === "&" && (src[i - 1] === ">" || src[i - 1] === "<" || next === ">")) {
       lit(ch);
       i++;
+    } else if (ch === "(" && next === "(" && (arithmeticEnd = endOfArithmeticCommand(i)) > 0) {
+      // `(( ))` is arithmetic: `<<` is a shift there and the text is not commands, but a substitution in it runs
+      endCommand();
+      substitutions(src.slice(i + 2, arithmeticEnd - 1));
+      i = arithmeticEnd + 1;
     } else if (ch === ";" || ch === "|" || ch === "&" || ch === "(" || ch === ")") {
       endCommand();
       i++;
