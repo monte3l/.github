@@ -116,6 +116,25 @@ describe("managed settings: sandbox", () => {
     assert.deepEqual(sandbox.excludedCommands, ["git push *", "git fetch *", "git pull *", "gh *", "docker *"]);
   });
 
+  it("keeps the unsandboxed git commands from running a helper the caller names", () => {
+    for (const cmd of [
+      "git fetch --upload-pack=evil origin",
+      "git fetch origin --upload-pack evil",
+      "git pull --upload-pack=evil",
+      "git push --receive-pack=evil origin main",
+      "git push origin main --exec=evil",
+    ]) {
+      assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
+    }
+    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature"]) {
+      assert.ok(!matches(deny, cmd), `deny must not match: ${cmd}`);
+    }
+  });
+
+  it("stops a sandboxed command from planting a config an excluded git command would run", () => {
+    assert.ok(sandbox.filesystem.denyWrite.includes("~/**/.git/config"));
+  });
+
   it("sets none of the keys that switch the repository guards off or open a hole", () => {
     for (const key of ["allowManagedHooksOnly", "allowManagedPermissionRulesOnly"]) {
       assert.ok(!(key in settings), `never set ${key}`);

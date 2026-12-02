@@ -35,6 +35,9 @@
       "docker *"
     ],
     "filesystem": {
+      "denyWrite": [
+        "~/**/.git/config"
+      ],
       "denyRead": [
         "~/.ssh",
         "~/.oci",
@@ -86,6 +89,9 @@
       "Bash(git push -f*)",
       "Bash(git push * -f*)",
       "Bash(git * --no-verify*)",
+      "Bash(git * --upload-pack*)",
+      "Bash(git * --receive-pack*)",
+      "Bash(git * --exec*)",
       "Bash(gh pr merge * --admin*)",
       "Bash(gh repo delete*)",
       "Bash(find * -delete*)",
