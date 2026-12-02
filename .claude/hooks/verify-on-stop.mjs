@@ -58,6 +58,9 @@ const TESTS = [
   // The answer sync, its tracking issue and its public run page, and the environment it runs in.
   [/^bin\/(lib\/)?bestpractices|^\.github\/workflows\/bestpractices-sync\.yml$|^\.github\/environments\.json$/, ["bestpractices-", "environments-listed"]],
   [/^bin\/new-repo\.sh$/, ["new-repo"]],
+  // The managed git hook, its generator, and the settings it is embedded in. "managed-" is a prefix, so it
+  // runs managed-hook.test.mjs and managed-settings.test.mjs.
+  [/^blueprint\/claude\/|^bin\/managed-hook\.mjs$/, ["guard-git-options", "managed-"]],
   // The guard starters in blueprint/files/ and the push guard's helper are copies of, or used by, the hooks.
   [/^\.claude\/hooks\/|^bin\/lib\/signed-range\.mjs$|^blueprint\/files\//, ["harness-"]],
 ];

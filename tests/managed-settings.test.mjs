@@ -134,49 +134,19 @@ describe("managed settings: sandbox", () => {
     assert.ok(!settings.permissions.allow.includes("Bash(dangerouslyDisableSandbox:true)"));
   });
 
-  it("keeps the unsandboxed git commands from running a helper the caller names", () => {
-    for (const cmd of [
-      "git fetch --upload-pack=evil origin",
-      "git fetch origin --upload-pack evil",
-      "git pull --upload-pack=evil",
-      "git push --receive-pack=evil origin main",
-      "git push origin main --exec=evil",
-      // git accepts any unambiguous prefix of a long option
-      "git fetch --upl=evil origin",
-      "git fetch --uploa evil",
-      "git push --rece=evil origin main",
-      "git push --ex=evil origin main",
-      "git push --e=evil origin main",
-      "git push origin main --e evil",
-      // rebase runs a shell command after each replayed commit
-      "git rebase --exec evil main",
-      "git rebase --exe=evil main",
-      "git rebase main --exec=evil",
-      "git rebase -x evil main",
-      "git rebase -i -x evil main",
-      "git rebase -ix evil main",
-      "git rebase main -xevil",
-      // --ex is the shortest abbreviation of --exec, and a short flag may sit in a cluster
-      "git rebase --ex=evil main",
-      "git rebase -qxevil main",
-      "git rebase -fx evil main",
-      "git rebase main -ix evil",
-      "git rebase -qx evil main",
-      "git rebase -iqx evil main",
-      "git rebase main --ex evil",
-      // a quoted or escaped flag reaches git unquoted
-      "git rebase '-x' evil main",
-      "git rebase \"-x\" evil main",
-      "git rebase \\-x evil main",
-      "git rebase main '-qxevil'",
-      // ANSI-C quoting: the quote rule matches because its star absorbs the dollar sign
-      "git rebase $'-x' evil main",
-    ]) {
-      assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
+  it("keeps the unsandboxed git commands from running a helper the caller names, with a hook and not text rules", () => {
+    // The option rules moved to a managed hook that parses the arguments (tests/guard-git-options.test.mjs,
+    // which names every spelling): a glob can never match all of them, so none may come back.
+    for (const rule of deny) {
+      assert.ok(!/^Bash\(git (fetch|pull|rebase|merge|cherry-pick|revert) /.test(rule), `option glob for an excluded git command: ${rule}`);
+      if (/^Bash\(git push /.test(rule)) assert.match(rule, /-f|--force/, `option glob for git push other than force: ${rule}`);
     }
-    for (const cmd of ["git fetch origin", "git pull --rebase", "git push origin feature", "git fetch --recurse-submodules", "git push --set-upstream origin feature", "git diff --exit-code", "git commit --edit", "git pull --edit", "git rebase main", "git rebase --onto main A B", "git rebase --continue", "git rebase origin/fix-x"]) {
-      assert.ok(!matches(deny, cmd), `deny must not match: ${cmd}`);
-    }
+    const entry = settings.hooks?.PreToolUse?.find((e) => e.matcher === "Bash")?.hooks?.[0];
+    assert.ok(entry, "the managed PreToolUse hook for Bash is missing: run node bin/managed-hook.mjs --write");
+    assert.equal(entry.type, "command");
+    assert.equal(entry.onFailure, "block", "a hook that cannot start must block, not fail open");
+    // From 2.1.315 a managed hook of a Team login skips the approval dialog; onFailure needs 2.1.295.
+    assert.ok(versionAtLeast(settings.requiredMinimumVersion, "2.1.315"), settings.requiredMinimumVersion);
   });
 
   it("stops a sandboxed command from planting a config an excluded git command would run", () => {
