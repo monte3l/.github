@@ -13,6 +13,7 @@ The [engineering standard](../blueprint/README.md) is not here. It is written by
 | [Pinned tools and upstream policies](wiki/pin-and-policy-freshness.md) | Decision | How versions Dependabot cannot read, and policies other people change, are watched |
 | [Keeping copied workflows current](wiki/template-sync-options.md) | Decision | How stale workflow copies are found and refreshed, and why reusable workflows wait |
 | [Scaffolding a project before the groundwork bootstrap](wiki/project-scaffolding.md) | Decision | Why a new project is scaffolded in a local folder with its documents in the first push, and what that means for the bootstrap |
+| [Moving secret scanning to Betterleaks](wiki/secret-scanning-betterleaks.md) | Decision | Why the move waits for Betterleaks v2.0.0, what v2 changes for a Gitleaks repository, and what is still unverified |
 
 ## How it is kept
 

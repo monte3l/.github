@@ -117,3 +117,11 @@ A card of what the seven repositories run: a non-empty hyphenated list read thro
 ## [2026-11-30] ingest | The freshness workflow's first scheduled run
 
 A card for the run list: the schedule fired on 2026-11-30 (success, 16:50 UTC). The page on pins and policies now says the schedule has fired once; the 2026-11-23 miss stays unexplained.
+
+## [2026-12-03] ingest | Betterleaks, the successor scanner
+
+Five cards: the README, the v2 migration guide, the configuration reference (the `[extend]` passages only), the release workflow, and a snapshot of the release list with the GoReleaser signing setup. They back a new page on moving secret scanning from Gitleaks. Nothing was run, and the signature was not verified.
+
+## [2026-12-03] decision | Move to Betterleaks v2 once v2.0.0 is seven days old
+
+Secret scanning will move to Betterleaks v2 only after v2.0.0 is released and has been out seven days, which matches the pin freshness rule. v2 is at release candidate 16 and changes config discovery, so a move to v1 first would mean two config migrations. The page records the plan's facts and what is unverified. The work is tracked outside this repository.
