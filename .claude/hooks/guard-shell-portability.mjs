@@ -271,7 +271,7 @@ function plainVariable(word) {
  * @param {{ shell?: string, platform?: string }} [env]
  * @returns {string[]}
  */
-export function findProblems(command, { shell = "", platform = "", cwd = "" } = {}) {
+export function findProblems(command, { shell = "", platform = "", cwd = "", unsandboxed = false } = {}) {
   const zsh = /(^|\/)zsh$/.test(shell);
   const mac = platform === "darwin";
   if (!zsh && !mac) return [];
@@ -372,6 +372,17 @@ export function findProblems(command, { shell = "", platform = "", cwd = "" } = 
           report("sed-i", "BSD `sed -i` takes the next word as the backup suffix, so `sed -i 's/a/b/' f` fails. Write `sed -i '' 's/a/b/' f`, or use the Edit tool.");
         }
       }
+      // `gh *` is in sandbox.excludedCommands, but an exclusion applies only when it covers every
+      // command of the call (Anthropic's settings reference), so `gh x | head` or `gh x && y` stays
+      // sandboxed, and Go's certificate check then fails on com.apple.trustd.agent (OSStatus -26276).
+      // A call that retries outside the sandbox is fine. A machine with the sandbox off would be
+      // blocked needlessly; the managed policy turns it on for this organization.
+      if (name === "gh" && commands.length > 1 && !unsandboxed) {
+        report(
+          "gh-compound",
+          "`gh` in a call with other commands stays inside the sandbox, and its TLS check fails there on macOS (`x509: OSStatus -26276`). Run `gh` as its own Bash call and filter with `--jq` or `--template` instead of a pipe.",
+        );
+      }
       if (name === "cat" && args.some((w) => isBare(w) && /^-[A-Za-z]*A/.test(w.value))) {
         report("cat-A", "BSD `cat` has no `-A`. Use `cat -vet` (it shows tabs as `^I` and line ends as `$`).");
       }
@@ -434,6 +445,7 @@ if (isEntryPoint()) {
       shell: process.env.SHELL ?? "",
       platform: process.platform,
       cwd: typeof input.cwd === "string" ? input.cwd : "",
+      unsandboxed: input.tool_input?.dangerouslyDisableSandbox === true,
     });
   } catch {
     // A bug in the analysis must not block every Bash call.
