@@ -16,7 +16,7 @@ tracker into a public file: see
 | Summary | Sentence case, at most 80 characters, no full stop. No type prefix (the type is a field) and no repository prefix (the component says it). A work type is an imperative: "Add …", "Replace …". A state type is a statement: a **Bug** is "X does Y when Z", a **Gap** is "No X in Y", a **Verify** is the claim itself |
 | Type | One of the nine types in [Types](#types) |
 | Component | Exactly one: the repository name, or `.github` for the organization |
-| Labels | One `kind:*` label where the category applies, plus the `area:*` labels carried over from GitHub. Nothing else |
+| Labels | At least one `kind:*` label from [Labels](#labels), plus the `area:*` labels carried over from GitHub. Nothing else |
 | Parent | Required for a **Story** and a **Sub-task**. Optional for a **Task** and a **Feature**. Never on an **Epic** |
 | Due date | Only when there is a date to look at the item again. Never a guess |
 | Assignee | Left to the component lead |
@@ -58,6 +58,57 @@ considered and not forgotten.
 | **Gap** | Drift between docs, code and the standard | The standard, and how far short the project falls | What would close it, or the upstream change it waits for | The gap is closed, or the limit is recorded as accepted |
 | **Debt** | A known shortcut to repay, or a removal scheduled | The shortcut and what it costs to keep | The repayment | The shortcut is gone and nothing relies on it |
 | **Verify** | A claim to check before it can be relied on | The claim as stated, its source and its `checked` date | How it will be checked | The result is recorded with its source, the roadmap line is updated or removed, and the `checked` date is current |
+
+## Labels
+
+Every item carries at least one `kind:*` label. When the source does not state
+the category, choose the one that fits best, so no item goes without. The
+`area:*` labels carried over from GitHub stay. GitHub's own labels
+(`enhancement`, `question`, `documentation`) are removed when an item is written
+to this standard, because the `kind:` label says the same thing in one
+vocabulary.
+
+| Label | Use it for |
+| ----- | ---------- |
+| `kind:roadmap` | A goal a public `ROADMAP.md` lists, or a step of one. A **Story** under a roadmap **Epic** carries it too |
+| `kind:unverified` | A claim not yet checked against a source |
+| `kind:accepted-limit` | A shortfall the owners accepted for now |
+| `kind:known-issue` | A defect or gap with a fix planned |
+| `kind:improvement` | A new capability or better behaviour that no roadmap lists |
+| `kind:maintenance` | Upkeep of what exists: docs back in step with code, pins, retests, removing an expired entry |
+
+A limit with a fix planned carries both `kind:accepted-limit` and
+`kind:known-issue`. Add a value only when none of the six fits, and update this
+table and `jira-mapping.md` in the same change.
+
+## Completeness
+
+An item is **non-compliant** when a part is missing or too vague to act on. Mark
+it, and do not guess: the flag is the useful output.
+
+**Blocking.** Do not create the item until the author fixes it, and flag it when
+restyling an existing one:
+
+| Case | What is missing |
+| ---- | --------------- |
+| `## Done when` is `None.` | A result anyone could verify |
+| A **Bug** with no **Steps**, **Expected** or **Actual** | A way to reproduce it |
+| A **Verify** with no source or no `checked` date | Where the claim comes from and when it was last examined |
+| A **Story** or **Sub-task** with no parent | The piece of work it belongs to |
+| A **Done** item with no evidence | A pull request, commit or result that shows it was done |
+
+**Advisory.** Create the item and put the point under `## Open questions`:
+
+- no named decider or owner for a decision;
+- no pass criterion or threshold ("fast enough", "reliable");
+- a term the item never defines;
+- two undecided routes in one item;
+- several pieces of work bundled in one item, which suggests splitting it.
+
+**Where a flag goes.** Each flagged point is a question under
+`## Open questions` that says what would settle it, for example "Who decides
+whether `network.strictAllowlist` is set? The owner of the sandbox Epic." Never
+invent the answer, and never write the flag into the body of another part.
 
 ## Style
 

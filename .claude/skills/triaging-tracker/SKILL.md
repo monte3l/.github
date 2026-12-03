@@ -53,6 +53,17 @@ internal planning": read it when a rule below is unclear.
   reason is that a reader who knows one item then knows where to look in all of
   them, and a re-run finds an item by its identity line. Never invent content to
   fill a part.
+- **Check completeness.** Compare each item with the "Completeness" section of
+  `work-items.md`. A blocking case (no done-when, a Bug without steps, a Verify
+  without source or `checked` date, a Story without parent, a Done item without
+  evidence) stops creation until the owner supplies it, and is flagged when
+  restyling. An advisory case (no decider, no threshold, an undefined term, two
+  undecided routes, bundled work) is created and written as a question under
+  `## Open questions` that says what would settle it. The answer is never guessed,
+  and a flag never goes into another part.
+- **Every item has a `kind:` label.** One of the six in `work-items.md`, "Labels".
+  When the source does not state it, choose the best fit. A restyled item also
+  loses GitHub's own labels.
 
 ## Flow A: intake
 
@@ -70,8 +81,9 @@ Use it when the owner names an issue or Discussion, or asks for what is labelled
    in `work-items.md`, and a description whose first line is
    `Moved from GitHub: <url> (<repo> #<n>).` so a later run recognises it, then
    the five `##` parts. Take the issue's problem, proposal and alternatives into
-   `Why`, `What` and `Open questions`, and keep every fact. Read the item back
-   and check the identity line, the five headings and the summary rule. An idea
+   `Why`, `What` and `Open questions`, and keep every fact. Choose the `kind:`
+   label and run the completeness check. Read the item back and check the
+   identity line, the five headings, the summary rule and the label. An idea
    in M3LI is not scored here: the owners score it in the product-discovery space.
 4. **Comment the key on the GitHub issue or Discussion**, and nothing else. For an
    idea, the answer to the Discussion says in one sentence that it is recorded.
@@ -117,9 +129,10 @@ Use it for "what is not tracked", a periodic check, or after a ROADMAP changed.
    [`references/jira-mapping.md`](references/jira-mapping.md): the type, the
    repository as component, the category label, the due date, and a description
    written to the template: the identity line first, then the five `##` parts.
-   Read each item back and check the key, the component, the due date, the
-   identity line, the five headings and the summary rule before reporting it
-   done.
+   The label is the category's, or the best fit when it has none. Run the
+   completeness check. Read each item back and check the key, the component, the
+   due date, the label, the identity line, the five headings and the summary rule
+   before reporting it done.
 6. **Write the keys back,** only for items that came from a ROADMAP. Per
    repository: `bin/wt.sh REPO tracker-keys`, add `tracker: M3L-n` to each entry
    (a comma list when there are several), keep the file otherwise unchanged, run
@@ -159,20 +172,25 @@ edits Jira only. Nothing about it goes onto GitHub: no comment, no pull request.
    - Write `None.` for a part the source never covered. Do not invent a reason or
      a done-when.
    - Fix a field only where the standard asks: a missing component, a `kind:`
-     label the category calls for, a Story or Sub-task with no parent. Never
-     change a type, a status, an assignee or a due date.
+     label on every item that lacks one (the best fit when the source states
+     none), GitHub's own labels removed, a Story or Sub-task with no parent.
+     Never change a type, a status, an assignee or a due date.
+   - Run the completeness check. Put each flag under `## Open questions` as a
+     question that says what would settle it, and never invent the answer.
 3. **Dry run in batches of about 10.** Per item show the old and new summary, the
-   new description and each field change. Wait for the owner's approval of the
+   new description, each field change and each completeness flag. Wait for the owner's approval of the
    batch before editing anything in it, and edit only the items approved.
 4. **Flag, never merge.** Two items that look like the same work, or a draft that
    would lose a fact, are shown to the owner as a conflict and left unedited
    until the owner decides. Do not close, merge or delete an item here.
 5. **Apply** the approved batch with `editJiraIssue` (summary, description,
    labels, components). Read each item back and compare it with the draft: the
-   identity line, the five headings, the summary rule and every field. If a call
+   identity line, the five headings, the summary rule, the `kind:` label and every
+   field. If a call
    fails, retry once, then stop the batch and report what was and was not edited.
 6. **Report** how many items were restyled, how many field fixes were made, which
-   were skipped or flagged, and where the backup is.
+   were skipped or flagged as conflicts, how many carry a completeness flag per
+   case (blocking and advisory), and where the backup is.
 
 > [!NOTE]
 > A Done item is restyled like any other: the history is easier to search when it
