@@ -23,7 +23,7 @@ item is written.
 | Work project | `M3L`. Issue types: Epic, **Sub-task** (a small piece of a Task, Feature or Story; needs a parent), Task, **Story** (one deliverable step of an Epic; needs a parent Epic), **Feature** (a new capability), **Bug**, **Verify** (a claim to check against a source), **Gap** (a known shortfall against a standard), **Debt** (a known shortcut to repay) |
 | Ideas project | `M3LI`, a product-discovery space. Scored by the owners with Reach, Impact, Confidence and Effort. The skill records an idea and never scores it |
 | Components | One per repository, named as the repository: `m3l-groundwork`, `m3l-prompt-optimizer`, `m3l-output-governor`, `m3l-mentor`, `m3l-plugins`, `m3l-design`, `m3l-themes`, `m3l-dev` and `.github` |
-| Existing labels | `area:*` (carried over from GitHub) and GitHub's own, such as `enhancement` and `question` |
+| Labels | `area:*` (carried over from GitHub) and six `kind:*` values: `roadmap`, `unverified`, `accepted-limit`, `known-issue`, `improvement`, `maintenance`. GitHub's own labels (`enhancement`, `question`, `documentation`) are removed when an item is restyled |
 | Due-date reminder | The owners built an automation rule that reminds on a due date. A date only has to be on the item |
 
 ## Category to item
@@ -35,11 +35,15 @@ item is written.
 | `limit` | ROADMAP `Known limits`, SECURITY.md accepted Scorecard findings and `## Accepted` sections | **Gap** | `kind:accepted-limit` | The `revisit:` date, if any |
 | `known-issue` | Open GitHub issue of type Bug, Gap or Debt, or a limit with a planned fix | The GitHub issue's own type. A limit with a fix planned stays a Gap | `kind:known-issue` | None |
 | `revisit` | Any entry with `revisit:` | No type of its own: it is the due date on the item above | no label | The `revisit:` date |
+| `improvement` | No document: an owner's request or an accepted issue that no roadmap lists | **Feature** or **Task** | `kind:improvement` | None |
+| `maintenance` | No document: upkeep of what exists (docs back in step with code, pins, retests, removing an expired entry) | **Task** or **Debt** | `kind:maintenance` | The date it falls due, if any |
 
-An item can be in two categories: a limit with a fix planned is `limit` and
-`known-issue`. Create one item, with both labels. The `kind:` labels are the
-skill's own convention and new to the site: the first dry run shows them, and the
-owner may rename them before anything is created.
+Every item carries at least one `kind:` label. When the source states no
+category (a GitHub issue, an internal item), choose the one that fits best, and
+never leave an item without. A **Story** under a roadmap Epic carries
+`kind:roadmap`. An item can be in two categories: a limit with a fix planned is
+`limit` and `known-issue`. Create one item, with both labels. The vocabulary and
+its meaning are in `work-items.md`, "Labels": add a value there first.
 
 Set the **component** to the repository name, the **summary** to the entry's
 title written by the summary rule in `work-items.md` (sentence case, at most 80
