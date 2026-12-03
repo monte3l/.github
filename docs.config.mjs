@@ -22,6 +22,7 @@ export default {
     { src: "blueprint/new-project.md", out: "new-project.html", group: "Standard", label: "Starting a new project", summary: "The step-by-step path from a project name to a registered GitHub repository and a ready local checkout, with every command" },
     { src: "blueprint/tracking.md", out: "tracking.html", group: "Standard", label: "Tracking work", summary: "Where a project records bugs, gaps, known limits, unverified claims, decisions and planned work, and with which tool" },
     { src: "ROADMAP.md", out: "ROADMAP.html", group: "Standard", label: "Roadmap", summary: "What this repository plans next, its known limits, what it has not verified and what it will not do" },
+    { src: "blueprint/work-items.md", out: "work-items.html", group: "Standard", label: "Work items", summary: "The fields, the six description parts and the style every item in the private tracker follows, with one template per issue type" },
     { src: "blueprint/docs-site.md", out: "docs-site.html", group: "Standard", label: "Docs site runbook", summary: "How the organization docs sites are built and deployed to Cloudflare, and the one-time setup" },
     { src: "design/README.md", out: "design.html", group: "Standard", label: "Design system", summary: "Which version of the m3l-design system this repository follows, and how it is kept current" },
     { src: "knowledge/README.md", out: "knowledge.html", group: "Knowledge", label: "Knowledge base", summary: "The index of decisions and research, with the status and sources of each page" },

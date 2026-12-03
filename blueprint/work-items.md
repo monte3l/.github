@@ -1,0 +1,117 @@
+# Work items
+
+How an item in the private tracker (the `M3L` Jira project) is written. Every
+item has the same fields, the same description parts in the same order and the
+same style, so the only difference between two items is what they say. A reader
+who knows one item knows where to look in all of them.
+
+This page holds structure only. Never copy a title, date, note or status from the
+tracker into a public file: see
+[Public intake and internal planning](tracking.md#public-intake-and-internal-planning).
+
+## Fields
+
+| Field | Rule |
+| ----- | ---- |
+| Summary | Sentence case, at most 80 characters, no full stop. No type prefix (the type is a field) and no repository prefix (the component says it). A work type is an imperative: "Add …", "Replace …". A state type is a statement: a **Bug** is "X does Y when Z", a **Gap** is "No X in Y", a **Verify** is the claim itself |
+| Type | One of the nine types in [Types](#types) |
+| Component | Exactly one: the repository name, or `.github` for the organization |
+| Labels | One `kind:*` label where the category applies, plus the `area:*` labels carried over from GitHub. Nothing else |
+| Parent | Required for a **Story** and a **Sub-task**. Optional for a **Task** and a **Feature**. Never on an **Epic** |
+| Due date | Only when there is a date to look at the item again. Never a guess |
+| Assignee | Left to the component lead |
+
+## Description
+
+Six parts, always in this order. The first is a line, the other five are `##`
+headings. A part with nothing to say holds `None.`, so a reader knows it was
+considered and not forgotten.
+
+| # | Part | What it holds |
+| - | ---- | ------------- |
+| 1 | Identity line, no heading | Where the item came from, in one of the forms below. A later run finds the item by this line, so write it exactly |
+| 2 | `## Why` | The reason the item exists: the impact, the standard missed or the claim at stake, in 1 to 4 sentences |
+| 3 | `## What` | The change, check or decision. Paths, commands and a bullet list for the scope |
+| 4 | `## Done when` | A checklist of results anyone can verify. Results, not activities: "the score is recorded", never "look at the score" |
+| 5 | `## Open questions` | Each thing not decided or not checked, with what would settle it |
+| 6 | `## Links` | Related keys, pull requests, issues and sources, one per bullet, as a full URL or a bare key |
+
+**Identity line forms:**
+
+| Source | Line |
+| ------ | ---- |
+| A GitHub issue | `Moved from GitHub: https://github.com/monte3l/REPO/issues/N (REPO #N).` |
+| A ROADMAP entry | `Tracked from: REPO ROADMAP.md, SECTION, ID.` |
+| A SECURITY.md item | `Tracked from: REPO SECURITY.md, ID.` |
+| Work that began in the tracker | `Raised internally: ORIGIN.` where ORIGIN is a pull request review, a parent Epic's plan or an audit, named in a few words |
+
+## Types
+
+| Type | Use it for | Why holds | What holds | Done when holds |
+| ---- | ---------- | --------- | ---------- | --------------- |
+| **Epic** | A goal made of several pieces of work | The outcome and who benefits | The goal and the planned child items | The outcome, not the children |
+| **Story** | One deliverable step of an Epic | "Step N of KEY", then the reason for this step | The scope of the step | What this step delivers |
+| **Feature** | One new capability that stands alone | The problem and who has it | The proposal, and the alternatives that were considered | The capability works and its docs and tests exist |
+| **Task** | Other actionable work | The reason it is needed now | The steps' scope, as a list | The state afterwards |
+| **Sub-task** | A small piece of a Task, Feature or Story | "Part of KEY", then the reason | The piece | The piece is finished |
+| **Bug** | Something broken, or different from the docs | The impact and who meets it | Three bullets, **Steps**, **Expected** and **Actual**, then the version or setup | A fix, and a test for its cause |
+| **Gap** | Drift between docs, code and the standard | The standard, and how far short the project falls | What would close it, or the upstream change it waits for | The gap is closed, or the limit is recorded as accepted |
+| **Debt** | A known shortcut to repay, or a removal scheduled | The shortcut and what it costs to keep | The repayment | The shortcut is gone and nothing relies on it |
+| **Verify** | A claim to check before it can be relied on | The claim as stated, its source and its `checked` date | How it will be checked | The result is recorded with its source, the roadmap line is updated or removed, and the `checked` date is current |
+
+## Style
+
+- Plain, short sentences that say why. Write a fact once, in the part it belongs to.
+- Code, paths, commands and flags in backticks. Dates as `YYYY-MM-DD`.
+- Numbers instead of adjectives: "3 of 145 calls", not "a few".
+- Bold, never italics. No emoji. Lists for scope, tables for tabular data.
+- A link is a full URL or a bare key, never "see above".
+- Never a secret, a token or a private person's detail.
+
+## Example
+
+A **Bug** moved from a GitHub issue. The content is invented to show the shape.
+
+```text
+Summary:   The statusline shows the wrong model after /model
+Type:      Bug
+Component: example-repo
+Labels:    area:hooks
+```
+
+```markdown
+Moved from GitHub: https://github.com/monte3l/example-repo/issues/12 (example-repo #12).
+
+## Why
+
+A reader trusts the status line to name the model that answers. After a switch it
+names the old one, so cost and latency are attributed to the wrong model.
+
+## What
+
+- **Steps:** start a session, run `/model`, pick another model.
+- **Expected:** the status line shows the new model on the next prompt.
+- **Actual:** it shows the old model until the session restarts.
+- **Setup:** version 1.4.0, macOS.
+
+## Done when
+
+- [ ] The status line shows the new model on the prompt after a switch.
+- [ ] A test fails without the fix and passes with it.
+
+## Open questions
+
+- Whether the model name arrives in the hook input or must be read from the
+  transcript. A one-line probe settles it.
+
+## Links
+
+- https://github.com/monte3l/example-repo/issues/12
+```
+
+## Keeping it consistent
+
+[`triaging-tracker`](https://github.com/monte3l/.github/tree/main/.claude/skills/triaging-tracker)
+writes every item it creates in this shape, and its restyle flow rewrites an
+older item into it after the owner approves the list. A person who creates an
+item by hand follows the same page.
