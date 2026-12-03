@@ -312,6 +312,52 @@ describe("guard-shell-portability: macOS", () => {
   });
 });
 
+describe("guard-shell-portability: gh in a compound call on macOS", () => {
+  // `gh *` is excluded from the sandbox, but an exclusion needs to cover every command of the call,
+  // so a compound call stays sandboxed and Go's TLS check fails (OSStatus -26276).
+  it("blocks gh beside another command, in a pipe, a list or a substitution", () => {
+    for (const bad of [
+      "gh api /rate_limit | head -1",
+      "gh pr view 1 && echo done",
+      "echo start; gh pr list",
+      "n=$(gh pr list --json number)",
+      "env GH_PAGER=cat gh pr list | wc -l",
+      "VAR=x gh pr list | wc -l",
+    ]) {
+      assert.match(problems(bad, MAC_ZSH).join("\n"), /OSStatus -26276/, bad);
+    }
+  });
+
+  it("allows a gh call of its own, with a prefix, a jq filter or a quoted operator", () => {
+    for (const ok of [
+      "gh api /rate_limit --jq .rate.limit",
+      "GH_PAGER=cat gh pr list",
+      "gh pr view 1 --json title --jq .title",
+      "gh api 'repos/x/y?ref=z'",
+      "echo gh | wc -l",
+      "gh pr list --json number --jq .[].number | gh pr view",
+    ]) {
+      assert.deepEqual(problems(ok, MAC_ZSH), [], ok);
+    }
+  });
+
+  it("lets a call that retries outside the sandbox through", () => {
+    assert.deepEqual(findProblems("gh api /rate_limit | head -1", { ...MAC_ZSH, unsandboxed: true }), []);
+  });
+
+  it("does nothing on Linux, where the trust service is not involved", () => {
+    assert.deepEqual(problems("gh api /rate_limit | head -1", LINUX_BASH), []);
+  });
+
+  it("reaches the process through dangerouslyDisableSandbox", { skip: process.platform !== "darwin" }, () => {
+    const call = (extra) => JSON.stringify({ tool_name: "Bash", tool_input: { command: "gh api /rate_limit | head -1", ...extra } });
+    const blocked = run("", { shell: "/bin/bash" }, call({}));
+    assert.equal(blocked.status, 2);
+    assert.match(blocked.stderr, /own Bash call/);
+    assert.equal(run("", { shell: "/bin/bash" }, call({ dangerouslyDisableSandbox: true })).status, 0);
+  });
+});
+
 describe("guard-shell-portability: the process", () => {
   it("blocks with every problem named, and exits 0 for a clean command", () => {
     const bad = run("grep x --include=*.ts . && curl https://a.example/b?c=1", { shell: "/bin/zsh" });
