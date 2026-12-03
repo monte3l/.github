@@ -8,18 +8,18 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Now
 
-- **Keep the standard current.** The scheduled checks report and a person decides: `freshness.yml` (pinned tools, upstream policies, the knowledge wiki, stale workflow copies, each roadmap against its issues), `org-audit.yml` and `template-sync.yml`. A finding never blocks a merge. (ongoing: true)
+- **Keep the standard current.** The scheduled checks report and a person decides: `freshness.yml` (pinned tools, upstream policies, the knowledge wiki, stale workflow copies, each roadmap against its issues), `org-audit.yml` and `template-sync.yml`. A finding never blocks a merge. (ongoing: true) (tracker: M3L-118)
 
 ## Next 12 months
 
 - **Put the Claude Code sandbox behind the managed settings.** The console policy matches Bash command text, so it does not stop `bash -c '...'` or an absolute path, and it is a client-side control on a machine without admin rights. The sandbox closes the first gap, for the paths and hosts the policy lists. It runs on the client too, so the second gap stays. The strict stage, which removes the retry outside the sandbox, follows a trial of the soft one. See [Claude Code managed settings](blueprint/README.md#claude-code-managed-settings). There is no date for the strict stage. (tracker: M3L-45)
 ## Known limits
 
-- **The script cannot set what needs an organization owner.** That is secrets, GitHub App installations, code scanning default setup, and organization policy (default repository permission, secret visibility, allowed actions). See [Not covered](blueprint/README.md#not-covered).
-- **The weekly checks publish counts only.** This repository is public, so per-repository drift is never in an issue, a summary, a log or an artifact. The detail needs a local run of `bin/org-audit.sh`.
-- **Scorecard's check list can change under a stable name.** A check's behaviour can change without its name or risk level changing, which the upstream watcher cannot see. See [Pinned tools and upstream policies](knowledge/wiki/pin-and-policy-freshness.md).
-- **Some harness hardening items are deferred by owner decision.** None is breakage. They are listed with the reason each was deferred in `docs/research/harness-refresh.md`, under "Deferred", which is the one place to count them.
-- **A custom copy of a workflow is never refreshed.** The template sync updates only a copy that strictly matches an older template version, so one that was changed on purpose is left alone and is not reported as stale. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md).
+- **The script cannot set what needs an organization owner.** That is secrets, GitHub App installations, code scanning default setup, and organization policy (default repository permission, secret visibility, allowed actions). See [Not covered](blueprint/README.md#not-covered). (tracker: M3L-119)
+- **The weekly checks publish counts only.** This repository is public, so per-repository drift is never in an issue, a summary, a log or an artifact. The detail needs a local run of `bin/org-audit.sh`. (tracker: M3L-120)
+- **Scorecard's check list can change under a stable name.** A check's behaviour can change without its name or risk level changing, which the upstream watcher cannot see. See [Pinned tools and upstream policies](knowledge/wiki/pin-and-policy-freshness.md). (tracker: M3L-121)
+- **Some harness hardening items are deferred by owner decision.** None is breakage. They are listed with the reason each was deferred in `docs/research/harness-refresh.md`, under "Deferred", which is the one place to count them. (tracker: M3L-122)
+- **A custom copy of a workflow is never refreshed.** The template sync updates only a copy that strictly matches an older template version, so one that was changed on purpose is left alone and is not reported as stale. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (tracker: M3L-123)
 
 ## Unverified
 
