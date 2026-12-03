@@ -9,13 +9,15 @@ const settings = JSON.parse(fs.readFileSync(path.join(root, "blueprint/claude/ma
 const { deny, ask } = settings.permissions;
 
 // The documented Bash rule syntax (code.claude.com/docs/en/permissions): `*`
-// matches any text, and a trailing ` *` also matches the bare command. This is
-// a model of that text, not of Claude Code itself.
+// matches any text, and a trailing ` *` also matches the bare command, but only
+// when that trailing `*` is the rule's only wildcard (`Bash(* --help *)` matches
+// `npm --help x` and not `npm --help`). This is a model of that text, not of
+// Claude Code itself.
 function bashRule(rule) {
   const m = /^Bash\((.*)\)$/.exec(rule);
   if (!m) return null;
   let body = m[1];
-  const trailing = body.endsWith(" *");
+  const trailing = body.endsWith(" *") && !body.slice(0, -2).includes("*");
   if (trailing) body = body.slice(0, -2);
   const re = body
     .split("*")
@@ -41,6 +43,13 @@ describe("managed settings: force-push rules", () => {
     ]) {
       assert.ok(matches(deny, cmd), `deny should match: ${cmd}`);
     }
+  });
+
+  it("denies --force as the last word after other arguments, which a rule with a second wildcard does not match", () => {
+    // `Bash(git push * --force *)` has two wildcards, so its trailing ` *` does not match the bare end.
+    assert.ok(!matches(["Bash(git push * --force *)"], "git push origin feature --force"));
+    assert.ok(matches(deny, "git push origin feature --force"));
+    assert.ok(matches(deny, "git push origin --force"));
   });
 
   it("does not deny --force-with-lease, so the ask rule can fire", () => {
@@ -78,6 +87,7 @@ function sandboxPath(readRule) {
   if (!m) return null;
   const p = m[1];
   if (p.startsWith("**/")) return `~/${p}`;
+  if (p.startsWith("~/**/")) return p;
   if (p.startsWith("~/") && p.endsWith("/**")) return p.slice(0, -3);
   return p;
 }
@@ -98,6 +108,11 @@ describe("managed settings: sandbox", () => {
     assert.equal(sandbox.autoAllowBashIfSandboxed, false);
     // Stage 2 sets this to false (strict, admin-required) and flips this assertion on purpose.
     assert.notEqual(sandbox.allowUnsandboxedCommands, false);
+  });
+
+  it("blocks startup on a failed settings fetch, so a missing policy is never the fallback", () => {
+    // Without it a client starts on cached or no settings: no sandbox, no hook, no deny rules.
+    assert.equal(settings.forceRemoteSettingsRefresh, true);
   });
 
   it("requires a client that understands the admin-required rules (2.1.285)", () => {
@@ -171,6 +186,10 @@ describe("managed settings: sandbox", () => {
     }
   });
 
+  it("lets sandboxed commands bind and reach localhost, because the test suites run stub servers there", () => {
+    assert.equal(sandbox.network.allowLocalBinding, true);
+  });
+
   it("sets none of the keys that switch the repository guards off or open a hole", () => {
     for (const key of ["allowManagedHooksOnly", "allowManagedPermissionRulesOnly"]) {
       assert.ok(!(key in settings), `never set ${key}`);
@@ -179,6 +198,24 @@ describe("managed settings: sandbox", () => {
       assert.ok(!(key in sandbox), `never set sandbox.${key}`);
     }
     assert.ok(!("allowManagedDomainsOnly" in sandbox.network), "managed-only domains is a later stage");
+  });
+});
+
+describe("managed settings: secrets and WebFetch scope", () => {
+  const read = deny.filter((r) => r.startsWith("Read("));
+
+  it("denies dotenv files, secrets and keys anywhere under the home directory, not only under the working tree", () => {
+    // `Read(**/.env)` is anchored at the current directory, so another project's .env stays readable without these.
+    for (const rule of ["Read(~/**/.env)", "Read(~/**/.env.*)", "Read(~/**/secrets/**)", "Read(~/**/*.pem)"]) {
+      assert.ok(read.includes(rule), `deny should list ${rule}`);
+    }
+  });
+
+  it("lists the apex beside every wildcard WebFetch domain, because *.example.com does not match example.com", () => {
+    const domains = new Set(settings.permissions.allow.filter((r) => r.startsWith("WebFetch(domain:")).map((r) => r.slice("WebFetch(domain:".length, -1)));
+    for (const d of domains) {
+      if (d.startsWith("*.")) assert.ok(domains.has(d.slice(2)), `allow should list WebFetch(domain:${d.slice(2)}) beside ${d}`);
+    }
   });
 });
 

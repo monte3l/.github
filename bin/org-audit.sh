@@ -62,7 +62,7 @@ command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
 baseline="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/apply-repo-baseline.sh"
 [[ -x "$baseline" ]] || { echo "cannot run $baseline" >&2; exit 2; }
 
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/org-audit.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 if [[ -n "$repos" ]]; then

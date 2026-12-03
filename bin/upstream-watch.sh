@@ -107,7 +107,7 @@ explain() {
 
 changed=0
 matched=0
-updated="$(mktemp)"
+updated="$(mktemp "${TMPDIR:-/tmp}/upstream-watch.XXXXXX")"
 trap 'rm -f "$updated" "$updated.next"' EXIT
 cp "$file" "$updated"
 

@@ -6,6 +6,7 @@
 // decisions on conflicts become Save links and a file change, and a stale one is never applied.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -47,7 +48,9 @@ before(async () => {
     res.setHeader("content-type", "application/json");
     res.end(typeof site.body === "string" ? site.body : JSON.stringify(site.body));
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  // A denied bind (a sandbox without allowLocalBinding) must reject here, not leave the suite waiting.
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
   base = `http://127.0.0.1:${server.address().port}`;
 });
 after(() => server.close());

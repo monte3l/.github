@@ -461,7 +461,7 @@ describe("worktree guard: a substitution as the command", () => {
     linked = path.join(tmp, "repo.wt", "feature");
     fs.mkdirSync(main);
     git(main, "init", "-q", "-b", "main");
-    git(main, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "init");
+    git(main, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "init");
     git(main, "worktree", "add", "-q", linked, "-b", "feature");
   });
 

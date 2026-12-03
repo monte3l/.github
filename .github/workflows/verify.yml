@@ -63,8 +63,9 @@ jobs:
       # The parity gates, the template classifier (hostile input included) and bin/new-repo.sh, run against
       # stubs and a local bare repository. They need git, jq and node, and create nothing outside a temporary
       # directory. Not covered: anything only a real GitHub answers, see the knowledge log.
+      # --test-timeout: Node's default is none, so a test that waits forever would hold the job until timeout-minutes.
       - name: Tests
-        run: node --test "tests/*.test.mjs"
+        run: node --test --test-timeout=120000 "tests/*.test.mjs"
 
       - name: JSON files parse
         run: |
@@ -96,7 +97,7 @@ jobs:
       - name: Docs site builds, links resolve and docs match the blueprint
         run: node design/source/docs-kit/build.mjs --check
       - name: Tests
-        run: node --test "tests/*.test.mjs"
+        run: node --test --test-timeout=120000 "tests/*.test.mjs"
 
   node-lts-2:
     name: Verify (Node 22, Maintenance LTS)
@@ -112,7 +113,7 @@ jobs:
       - name: Docs site builds, links resolve and docs match the blueprint
         run: node design/source/docs-kit/build.mjs --check
       - name: Tests
-        run: node --test "tests/*.test.mjs"
+        run: node --test --test-timeout=120000 "tests/*.test.mjs"
 
   # The single required check: one status to protect the branch with.
   verify:

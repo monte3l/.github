@@ -2,6 +2,7 @@
   "forceLoginMethod": "claudeai",
   "forceLoginOrgUUID": "5ad368a6-ed17-4276-8823-ef54caa2b547",
   "requiredMinimumVersion": "2.1.315",
+  "forceRemoteSettingsRefresh": true,
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
   "disableClaudeAiConnectors": true,
@@ -91,6 +92,7 @@
       ]
     },
     "network": {
+      "allowLocalBinding": true,
       "allowedDomains": [
         "api.github.com",
         "codeload.github.com",
@@ -117,6 +119,10 @@
       "Read(**/.env.*)",
       "Read(**/secrets/**)",
       "Read(**/*.pem)",
+      "Read(~/**/.env)",
+      "Read(~/**/.env.*)",
+      "Read(~/**/secrets/**)",
+      "Read(~/**/*.pem)",
       "Read(~/.ssh/**)",
       "Read(~/.oci/**)",
       "Read(~/.aws/**)",
@@ -127,6 +133,7 @@
       "Edit(**/.git/**)",
       "Bash(git push --force *)",
       "Bash(git push * --force *)",
+      "Bash(git push * --force)",
       "Bash(git push -f*)",
       "Bash(git push * -f*)",
       "Bash(git * --no-verify*)",
@@ -215,6 +222,7 @@
       "WebFetch(domain:vitest.dev)",
       "WebFetch(domain:pnpm.io)",
       "WebFetch(domain:developers.cloudflare.com)",
+      "WebFetch(domain:monte3l.com)",
       "WebFetch(domain:*.monte3l.com)"
     ]
   },

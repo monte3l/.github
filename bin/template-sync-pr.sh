@@ -122,7 +122,7 @@ if [[ -n "$bad_mode" ]]; then
   die "these files are not plain 100644 files, so the API cannot commit them: $bad_mode"
 fi
 
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/template-sync-pr.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 : >"$work/additions.jsonl"
 fingerprint=''

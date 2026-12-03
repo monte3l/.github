@@ -19,7 +19,7 @@
 # shellcheck disable=SC2016,SC2034
 set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/new-repo-test.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 pass=0; failn=0
 ok() { pass=$((pass+1)); }
 bad() { failn=$((failn+1)); printf 'FAIL: %s\n' "$*"; printf '      last output (RC=%s): %s\n' "${RC:-}" "$(printf '%s' "${OUT:-}" | tail -n 4 | cut -c1-200 | paste -sd'|' -)"; }

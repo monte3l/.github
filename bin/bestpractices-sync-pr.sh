@@ -104,7 +104,7 @@ size="$(wc -c <"$changed" | tr -d ' ')"
 ((size <= max_bytes)) || die "the answer file is $size bytes, over the $max_bytes the API call is kept to"
 jq -e 'type == "object"' "$changed" >/dev/null 2>&1 || die "the answer file is not a JSON object"
 
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/bestpractices-sync-pr.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 base64 <"$changed" | tr -d '\n' >"$work/contents"
 jq -nc --arg path "$changed" --rawfile contents "$work/contents" '{path: $path, contents: $contents}' >"$work/additions.jsonl"

@@ -24,6 +24,17 @@ describe("managed hook embedding", () => {
     assert.match(command, /^node --input-type=module -e "import\('data:text\/javascript;base64,[A-Za-z0-9+/=]+'\)"$/);
   });
 
+  it("stays far below the 128 KiB that one argument may hold on Linux, since the command reaches sh -c as one", () => {
+    // The kernel caps a single argument at 32 pages (131072 bytes). Anthropic documents no limit of its own.
+    // 80 KB of source encodes to about 107 KB, which leaves room for the wrapper and a margin.
+    const limit = 80_000;
+    const bytes = Buffer.byteLength(source, "utf8");
+    assert.ok(bytes <= limit, `the hook source is ${bytes} bytes, over ${limit}: ship it as a plugin (blueprint/README.md, hooks.PreToolUse) or cut it down`);
+    const command = embeddedCommand(source);
+    assert.ok(command.length <= 110_000, `the embedded command is ${command.length} characters`);
+    assert.ok(command.length < 131_072);
+  });
+
   it("is idempotent, and keeps every other key of the settings as it was", () => {
     const once = embed(settingsText, source);
     assert.equal(embed(once, source), once);

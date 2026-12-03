@@ -70,7 +70,7 @@ fi
 bad_mode="$(git diff --cached --raw --no-renames | awk '$2 != "100644" && $2 != "000000" { print $2, $NF }')"
 [[ -z "$bad_mode" ]] || die "these files are not plain 100644 files, so the API cannot commit them: $bad_mode"
 
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/design-resync-pr.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 : >"$work/additions.jsonl"
 : >"$work/deletions.jsonl"
