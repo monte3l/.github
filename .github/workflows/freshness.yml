@@ -18,6 +18,8 @@ name: Freshness (Scheduled)
 #   reviewed for 180 days, a source card no page cites, a citation that points
 #   nowhere, and the counts the claim check left (claims a card does not support,
 #   claims citing a card that a later card replaces) (`bin/knowledge-report.mjs`).
+#   How many sentences the claim check left out is a note beside them, not a
+#   finding, so a wiki with nothing else to review closes its issue.
 #   It never edits a page, and a stale page never blocks a merge: the build gate is
 #   `bin/knowledge-parity.mjs`. The claim check itself is not run here: it is a
 #   committed workflow that a person starts with `/knowledge claims`.
@@ -177,7 +179,7 @@ jobs:
                 cat <<'TEXT'
           ```
 
-          A stale page needs its sources read again, and then a new `reviewed` date. An orphan card needs a page that cites it, or its removal. A dead citation needs the card written or the citation fixed. A `CLAIMS` line is a count from the claim check: run `/knowledge claims` in Claude Code to see which claims, and fix the page or ingest a better source. Run `/knowledge lint` for the rest. Never change a date to clear this report.
+          A stale page needs its sources read again, and then a new `reviewed` date. An orphan card needs a page that cites it, or its removal. A dead citation needs the card written or the citation fixed. A `CLAIMS` line is a count from the claim check: run `/knowledge claims` in Claude Code to see which claims, and fix the page or ingest a better source. A `NOTE` line says how many sentences the claim check left out; it is not a finding and needs no action. Run `/knowledge lint` for the rest. Never change a date to clear this report.
           TEXT
               } >"$RUNNER_TEMP/body.md"
               bin/lib/upsert-issue.sh "Knowledge wiki needs review" area:docs,freshness "$RUNNER_TEMP/body.md"
