@@ -163,6 +163,9 @@ and one link join the two.
 | 4. Public progress shows in `ROADMAP.md` and in pull requests. The schedule, the assignee and the discussion stay in the tracker | The owners | `ROADMAP.md`, pull requests |
 | 5. When the work merges, close the issue as completed and move the tracker item to Done | An owner | Both |
 
+Every tracker item has the same fields and the same six description parts: see
+[Work items](work-items.md).
+
 An idea in a Discussion is not work yet, so it follows a shorter path. An owner
 records it as an Idea in the tracker's product-discovery space (key `M3LI`),
 with the Discussion's link, and comments only that key on the Discussion. The

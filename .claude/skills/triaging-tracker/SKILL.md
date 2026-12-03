@@ -7,11 +7,14 @@ description: >-
   key back; and sync, which lists every unverified claim, revisit date, accepted
   limit, known issue and roadmap entry across the registered repositories, finds
   which are not in Jira yet and, after approval, creates them and opens one pull
-  request per repository to add the `tracker:` keys. Use for /triaging-tracker,
+  request per repository to add the `tracker:` keys. Every item it creates is
+  written to the standard templates in `blueprint/work-items.md`, and a third job,
+  restyle, rewrites existing M3L items into that shape. Use for /triaging-tracker,
   "triage this issue", "mirror this into Jira", "what is not tracked yet",
   "sync the roadmaps with Jira", "track the unverified items", "which accepted
-  limits have no Jira item", or after an owner labels an issue `accepted`. Owner
-  run, through the Atlassian MCP. Dry run by default: it creates nothing until the
+  limits have no Jira item", "restyle the Jira items", "rewrite the M3L items to
+  the template", or after an owner labels an issue `accepted`. Owner run, through
+  the Atlassian MCP. Dry run by default: it creates or edits nothing until the
   owner approves the list.
 ---
 
@@ -43,6 +46,13 @@ internal planning": read it when a rule below is unclear.
   looks alike is shown to the owner as a candidate, never merged silently.
 - **Jira is reached through the Atlassian MCP** (`monte3l.atlassian.net` works as
   the cloud id). There is no token in CI and none to create.
+- **Every item has one shape.** Write each summary and description to
+  [`blueprint/work-items.md`](../../../blueprint/work-items.md): the same fields,
+  then the identity line and the five `##` parts (`Why`, `What`, `Done when`,
+  `Open questions`, `Links`), with `None.` for a part that has nothing. The
+  reason is that a reader who knows one item then knows where to look in all of
+  them, and a re-run finds an item by its identity line. Never invent content to
+  fill a part.
 
 ## Flow A: intake
 
@@ -56,8 +66,12 @@ Use it when the owner names an issue or Discussion, or asks for what is labelled
 2. **Show the plan** per candidate: the project (M3L for an issue, M3LI for an
    idea), the issue type, the component (the repository name, `.github` for the
    organization) and a due date only if there is a date to look at it again.
-3. **After approval, create the item.** Start its description with the line
-   `Moved from GitHub: <url> (<repo> #<n>).` so a later run recognises it. An idea
+3. **After approval, create the item** to the template: the summary by the rule
+   in `work-items.md`, and a description whose first line is
+   `Moved from GitHub: <url> (<repo> #<n>).` so a later run recognises it, then
+   the five `##` parts. Take the issue's problem, proposal and alternatives into
+   `Why`, `What` and `Open questions`, and keep every fact. Read the item back
+   and check the identity line, the five headings and the summary rule. An idea
    in M3LI is not scored here: the owners score it in the product-discovery space.
 4. **Comment the key on the GitHub issue or Discussion**, and nothing else. For an
    idea, the answer to the Discussion says in one sentence that it is recorded.
@@ -101,9 +115,11 @@ Use it for "what is not tracked", a periodic check, or after a ROADMAP changed.
    created before that answer.
 5. **Create the approved items** in M3L with the mapping in
    [`references/jira-mapping.md`](references/jira-mapping.md): the type, the
-   repository as component, the category label, the due date, and a first
-   description line that holds the identity. Read each item back and check the
-   key, the component and the due date before reporting it done.
+   repository as component, the category label, the due date, and a description
+   written to the template: the identity line first, then the five `##` parts.
+   Read each item back and check the key, the component, the due date, the
+   identity line, the five headings and the summary rule before reporting it
+   done.
 6. **Write the keys back,** only for items that came from a ROADMAP. Per
    repository: `bin/wt.sh REPO tracker-keys`, add `tracker: M3L-n` to each entry
    (a comma list when there are several), keep the file otherwise unchanged, run
@@ -119,6 +135,48 @@ Use it for "what is not tracked", a periodic check, or after a ROADMAP changed.
 > A `revisit:` date on an entry that names a `tracker:` key is not read by the
 > roadmap check any more: the date lives on the Jira item as its due date. So set
 > the due date before the key goes into the file, or the date is lost to both.
+
+## Flow C: restyle existing items
+
+Use it when the owner asks to bring existing M3L items into the template. It
+edits Jira only. Nothing about it goes onto GitHub: no comment, no pull request.
+
+1. **Back up first.** Read every item to restyle with `searchJiraIssuesUsingJql`
+   (`project = M3L ORDER BY key`, page until `isLast`) and
+   `responseContentFormat: html`, which is lossless. Write summary, description,
+   labels, components, parent, due date and status to one JSON file in the
+   session scratchpad. It stays on this machine and never goes into a repository,
+   because it holds private text. Say where it is, so the owner can restore from
+   it.
+2. **Draft per item.** Map the existing text into the identity line and the five
+   parts, and write the summary by the summary rule.
+   - Keep every fact. Keep the identity line word for word, since a later run
+     finds the item by it. An item with none gets the form that fits
+     (`Raised internally:` when it began in the tracker).
+   - Drop only text that no longer carries information, such as "The GitHub issue
+     stays open until the migration closes it" once it closed. When unsure, keep
+     it under `Open questions` or `Links`.
+   - Write `None.` for a part the source never covered. Do not invent a reason or
+     a done-when.
+   - Fix a field only where the standard asks: a missing component, a `kind:`
+     label the category calls for, a Story or Sub-task with no parent. Never
+     change a type, a status, an assignee or a due date.
+3. **Dry run in batches of about 10.** Per item show the old and new summary, the
+   new description and each field change. Wait for the owner's approval of the
+   batch before editing anything in it, and edit only the items approved.
+4. **Flag, never merge.** Two items that look like the same work, or a draft that
+   would lose a fact, are shown to the owner as a conflict and left unedited
+   until the owner decides. Do not close, merge or delete an item here.
+5. **Apply** the approved batch with `editJiraIssue` (summary, description,
+   labels, components). Read each item back and compare it with the draft: the
+   identity line, the five headings, the summary rule and every field. If a call
+   fails, retry once, then stop the batch and report what was and was not edited.
+6. **Report** how many items were restyled, how many field fixes were made, which
+   were skipped or flagged, and where the backup is.
+
+> [!NOTE]
+> A Done item is restyled like any other: the history is easier to search when it
+> reads the same. Its status is not touched.
 
 ## What this does not track
 
