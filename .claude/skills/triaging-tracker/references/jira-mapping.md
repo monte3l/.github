@@ -4,12 +4,23 @@ What the skill creates in Jira for each kind of item, and how it finds an item
 again. Read it before creating anything. Facts about the site were read on
 2026-12-02: re-check one with the MCP if it matters.
 
+## The shape of every item
+
+Every item the skill creates or restyles follows
+[`blueprint/work-items.md`](../../../../blueprint/work-items.md): the field rules
+(summary, component, labels, parent, due date), the six description parts in
+order (identity line, `## Why`, `## What`, `## Done when`, `## Open questions`,
+`## Links`, with `None.` for an empty part) and one row per issue type saying what
+each part holds. Read it before drafting a summary or a description. The tables
+below say which type, label and due date a category gets. That page says how the
+item is written.
+
 ## The site
 
 | Fact | Value |
 | --- | --- |
 | Site | `monte3l.atlassian.net` |
-| Work project | `M3L`. Issue types: Epic, Sub-task, Task, Story, **Feature** (a new capability), **Bug**, **Verify** (a claim to check against a source), **Gap** (a known shortfall against a standard), **Debt** (a known shortcut to repay) |
+| Work project | `M3L`. Issue types: Epic, **Sub-task** (a small piece of a Task, Feature or Story; needs a parent), Task, **Story** (one deliverable step of an Epic; needs a parent Epic), **Feature** (a new capability), **Bug**, **Verify** (a claim to check against a source), **Gap** (a known shortfall against a standard), **Debt** (a known shortcut to repay) |
 | Ideas project | `M3LI`, a product-discovery space. Scored by the owners with Reach, Impact, Confidence and Effort. The skill records an idea and never scores it |
 | Components | One per repository, named as the repository: `m3l-groundwork`, `m3l-prompt-optimizer`, `m3l-output-governor`, `m3l-mentor`, `m3l-plugins`, `m3l-design`, `m3l-themes`, `m3l-dev` and `.github` |
 | Existing labels | `area:*` (carried over from GitHub) and GitHub's own, such as `enhancement` and `question` |
@@ -31,7 +42,13 @@ skill's own convention and new to the site: the first dry run shows them, and th
 owner may rename them before anything is created.
 
 Set the **component** to the repository name, the **summary** to the entry's
-title, and leave the assignee to the component lead.
+title written by the summary rule in `work-items.md` (sentence case, at most 80
+characters, no type or repository prefix, an imperative for a work type and a
+statement for a Bug, Gap or Verify), and leave the assignee to the component lead.
+
+The skill never creates a **Story** or **Sub-task** from a document: they exist
+to split work that is already tracked. When the owner asks for one, set its
+parent, and refuse to create it without one. An Epic never gets a parent.
 
 ## Identity: how an item is found again
 
@@ -43,6 +60,7 @@ it. Use one line per source:
 | A GitHub issue | `Moved from GitHub: https://github.com/monte3l/REPO/issues/N (REPO #N).` The migration already used this form |
 | A ROADMAP entry | `Tracked from: REPO ROADMAP.md, SECTION, ID.` where ID is the `id` the command prints, such as `now/ship-the-theme` |
 | A SECURITY.md item | `Tracked from: REPO SECURITY.md, ID.` such as `scorecard/fuzzing` |
+| Work that began in the tracker | `Raised internally: ORIGIN.` where ORIGIN is a pull request review, a parent Epic's plan or an audit, in a few words. There is no document to search for, so the key is the only handle |
 
 Existing items do not always share their ROADMAP entry's title (a ROADMAP's
 "Contrast gate" is M3L-52, "Contrast gate for the theme colours"), so a key beats
