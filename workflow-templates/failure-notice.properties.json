@@ -1,0 +1,6 @@
+{
+  "name": "Failure notice",
+  "description": "Post a failed or timed-out default-branch workflow run to a Slack channel.",
+  "iconName": "octicon bell",
+  "categories": ["Automation"]
+}

@@ -973,6 +973,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | OpenSSF Best Practices | `OpenSSF Best Practices` | Public repositories only, unless `openssf.json` exempts the repository with a reason. The project named by the README's bestpractices.dev badge reaches the `minimum` level (Silver) and 100% of the `minimum` Baseline level (3). Someone answers the criteria on the site, and the script never applies it | [bestpractices.dev](https://www.bestpractices.dev), answers kept in `.bestpractices.json` |
 | DCO check | `DCO check` | Every non-merge commit in a pull request carries a `Signed-off-by:` trailer that matches its author or committer email. `DCO sign-off` is a required check in the `main` ruleset, so its job `name:` must stay `DCO sign-off` and the workflow must not filter by path | `workflow-templates/dco.yml` |
 | PR labeler | `PR labeler` | A workflow runs `actions/labeler`, and `.github/labeler.yml` maps paths to labels. The four shared `area:*` labels come from `labels.json`; a label that is specific to the repository is created once by hand with `--color 554d50` | `workflow-templates/labeler.yml`, `files/labeler.yml` |
+| Failure notice | `failure notice` | A workflow runs on `workflow_run` and posts a failed or timed-out default-branch run to Slack from the `slack-alerts` environment's `SLACK_ALERTS_WEBHOOK_URL`. The GitHub app for Slack cannot filter by conclusion, so this is the only way a channel gets failures without successes. See [Failure notice](#failure-notice) | `workflow-templates/failure-notice.yml` |
 | Commit lint | `commit lint` | A pull request's title and every non-merge commit are Conventional Commits, because the release workflow reads them. The job `name:` is `Commit lint` and the workflow does not filter by path. It is a required check in the `main` ruleset: see [Releases](#releases) | `workflow-templates/commit-lint.yml` |
 | Roadmap | `roadmap`, `roadmap: sections` | `ROADMAP.md` in the root or in `docs/`, with the sections Now, Next 12 months, Known limits, Unverified and What this project will not do, in that order, and a `reviewed:` date in its frontmatter, no two entries in one section with the same title, and only real `checked:` and `revisit:` dates (see [Entries](tracking.md#entries)). A heading may carry a qualifier (`## Now: the 1.x series`). Where each kind of item goes is in [Tracking work](tracking.md). Age is not judged here: the docs kit's page-freshness report (m3l-design 1.5.0 and later, reaching a repository with its design re-sync) covers a page that has not been reviewed for 180 days | `files/ROADMAP.md` |
 | Decision records | `decision records` | `docs/decisions/README.md`, with one numbered MADR file per decision. `.github` keeps its decisions in `knowledge/`, so `knowledge/README.md` counts there | `files/decisions/` |
@@ -1068,6 +1069,27 @@ Rules the script cannot check, so a reviewer does:
 > last push, and a branch up to date with `main` before merging. With two
 > owners, every pull request needs the other one.
 > Applying it changes the repository the moment `--apply` runs.
+
+## Failure notice
+
+`workflow-templates/failure-notice.yml` posts one line to Slack when a workflow
+on the default branch fails or times out. It exists because the GitHub app for
+Slack filters a workflow subscription by name, event, branch and actor, and has
+no filter for the conclusion: a subscription posts every run.
+
+| Part | Rule |
+| ---- | ---- |
+| Trigger | `workflow_run` of every workflow (`workflows: ["*"]`, a glob that GitHub's pattern rules allow but its docs show no example of), `completed`, default branch only. The job skips its own workflow name and any run whose head repository is not this one: the `branches` filter reads the run's branch name, so a fork's own `main` would pass it |
+| Secret | `SLACK_ALERTS_WEBHOOK_URL`, an incoming webhook of the channel, in the `slack-alerts` environment limited to `main` (`blueprint/env-secrets.json`, set with `bin/env-secrets.sh`). With no secret the job posts nothing and succeeds, so a new repository is not noisy |
+| Message | Conclusion, repository, workflow name, event and run URL. Never log text, a commit message or a pull request title. The channel is private, but this repository is public and its run log shows only that the step ran |
+| Event data | Reaches the script only through `env:` and `jq --arg`, never inside the script text, because a workflow name or branch is chosen by whoever edits the repository |
+| Action | None: `curl` posts the webhook, so there is no third-party pin to keep |
+| zizmor | The `dangerous-triggers` audit flags every `workflow_run`, so the trigger line carries `# zizmor: ignore[dangerous-triggers]` and a comment saying why: the audit's risk is code from the triggering pull request running with secrets, and this workflow has no checkout. An adopting repository keeps the comment, or its `Workflow lint` fails |
+
+> [!NOTE]
+> A `workflow_run` workflow runs from the default branch's copy of the file, so
+> a change to it takes effect only after it merges. Test the `["*"]` pattern in
+> one repository before adopting it everywhere.
 
 ## Why ScanCode and not the other scanners
 
