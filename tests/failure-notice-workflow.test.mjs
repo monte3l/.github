@@ -105,6 +105,13 @@ describe("failure-notice.yml", () => {
     assert.match(template, /timeout-minutes: 5/);
   });
 
+  it("ignores zizmor's dangerous-triggers finding on the trigger line, and only that one", () => {
+    const line = template.split("\n").find((l) => /^\s+workflow_run:/.test(l));
+    assert.match(line, /# zizmor: ignore\[dangerous-triggers\]$/);
+    assert.equal(template.match(/zizmor: ignore\[/g).length, 1, "one ignore, for one rule, on one line");
+    assert.doesNotMatch(template, /actions\/checkout|ref:\s*\$\{\{/, "the reason for the ignore is that nothing is checked out");
+  });
+
   it("holds nothing that belongs to one repository", () => {
     assert.doesNotMatch(template, /monte3l\/|hooks\.slack\.com|https:\/\/hooks/);
   });

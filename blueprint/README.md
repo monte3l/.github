@@ -1084,6 +1084,7 @@ no filter for the conclusion: a subscription posts every run.
 | Message | Conclusion, repository, workflow name, event and run URL. Never log text, a commit message or a pull request title. The channel is private, but this repository is public and its run log shows only that the step ran |
 | Event data | Reaches the script only through `env:` and `jq --arg`, never inside the script text, because a workflow name or branch is chosen by whoever edits the repository |
 | Action | None: `curl` posts the webhook, so there is no third-party pin to keep |
+| zizmor | The `dangerous-triggers` audit flags every `workflow_run`, so the trigger line carries `# zizmor: ignore[dangerous-triggers]` and a comment saying why: the audit's risk is code from the triggering pull request running with secrets, and this workflow has no checkout. An adopting repository keeps the comment, or its `Workflow lint` fails |
 
 > [!NOTE]
 > A `workflow_run` workflow runs from the default branch's copy of the file, so

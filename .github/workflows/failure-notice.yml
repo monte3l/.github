@@ -11,8 +11,13 @@ name: Failure notice
 # Needs a `slack-alerts` environment (limited to the default branch) holding
 # the secret SLACK_ALERTS_WEBHOOK_URL, an incoming webhook of the channel. With
 # no secret the job does nothing, so a new repository is not noisy.
+#
+# zizmor's dangerous-triggers audit flags every workflow_run. Its risk is a
+# workflow that checks out or runs code from the triggering pull request with
+# secrets in scope. This one has no checkout and no action, takes event data only
+# through env and jq, and skips a run from a fork, so the finding is ignored.
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ["*"] # every workflow; the job below skips this one
     types: [completed]
     branches: [main]
