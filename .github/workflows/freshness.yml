@@ -179,7 +179,7 @@ jobs:
                 cat <<'TEXT'
           ```
 
-          A stale page needs its sources read again, and then a new `reviewed` date. An orphan card needs a page that cites it, or its removal. A dead citation needs the card written or the citation fixed. A `CLAIMS` line is a count from the claim check: run `/knowledge claims` in Claude Code to see which claims, and fix the page or ingest a better source. Run `/knowledge lint` for the rest. Never change a date to clear this report.
+          A stale page needs its sources read again, and then a new `reviewed` date. An orphan card needs a page that cites it, or its removal. A dead citation needs the card written or the citation fixed. A `CLAIMS` line is a count from the claim check: run `/knowledge claims` in Claude Code to see which claims, and fix the page or ingest a better source. A `NOTE` line says how many sentences the claim check left out; it is not a finding and needs no action. Run `/knowledge lint` for the rest. Never change a date to clear this report.
           TEXT
               } >"$RUNNER_TEMP/body.md"
               bin/lib/upsert-issue.sh "Knowledge wiki needs review" area:docs,freshness "$RUNNER_TEMP/body.md"

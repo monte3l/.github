@@ -19,6 +19,9 @@
  *            the age limit, and claims that cite a card a later card replaces.
  *            Counts only, read from `knowledge/claims-check.json`; without that
  *            file the check was never run and only the last one can appear
+ *   NOTE     how many sentences the claim check left out (those that cite no card
+ *            and our own statements). Printed after the findings, never counted,
+ *            never sets exit 1
  *
  * It reads only the repository and never changes anything. A finding is not a
  * build failure, so a stale page cannot block a merge: `freshness.yml` turns the
