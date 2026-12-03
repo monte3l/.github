@@ -15,7 +15,7 @@ import { describe, it } from "node:test";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const lib = await import(new URL("../bin/lib/knowledge-claims.mjs", import.meta.url).href);
-const { claimFindings, claimHash, countStaleClaims, countsProblems, extractClaims, extractClaimsWithStats, supersededCards, tally, workflowInput } = lib;
+const { claimFindings, claimHash, claimNotes, countStaleClaims, countsProblems, extractClaims, extractClaimsWithStats, supersededCards, tally, workflowInput } = lib;
 
 const page = (body) => `---\nreviewed: 2026-11-19\nsources:\n  - raw/a.md\n  - raw/b.md\n---\n\n# Title\n\n**Status:** Decision · **Reviewed:** 2026-11-19\n\n${body}`;
 const REL = "knowledge/wiki/demo.md";
@@ -218,21 +218,24 @@ describe("claimFindings", () => {
   const counts = { checked_on: "2026-11-30", checked: 30, partial: 2, unsupported: 1, not_checked_uncited: 42, not_checked_own: 3 };
   const input = { counts, staleClaims: 0, today: "2026-12-01", maxAgeDays: 180 };
 
-  it("reports unsupported and partial claims as counts, and how many sentences were not checked", () => {
+  it("reports unsupported and partial claims as counts", () => {
     const lines = claimFindings(input);
-    assert.equal(lines.length, 3);
+    assert.equal(lines.length, 2);
     assert.match(lines[0], /^CLAIMS {2}1 of 30 claims were not supported/);
     assert.match(lines[1], /^CLAIMS {2}2 of 30 claims say more/);
-    assert.equal(lines[2], "CLAIMS  45 sentences were not checked: 42 cite no card, 3 are our own statements");
   });
 
-  it("never shows a clean count without what it leaves out", () => {
-    const lines = claimFindings({ ...input, counts: { ...counts, partial: 0, unsupported: 0 } });
-    assert.equal(lines.length, 1);
-    assert.match(lines[0], /45 sentences were not checked/);
+  it("does not count the sentences it left out as something to review", () => {
+    assert.deepEqual(claimFindings({ ...input, counts: { ...counts, partial: 0, unsupported: 0 } }), []);
   });
 
-  it("is quiet when the check is clean and recent and left nothing out", () => {
+  it("says what it left out as a note, so a clean count is never shown without it", () => {
+    assert.deepEqual(claimNotes(counts), ["NOTE    45 sentences were not checked: 42 cite no card, 3 are our own statements"]);
+    assert.deepEqual(claimNotes({ ...counts, not_checked_uncited: 0, not_checked_own: 0 }), []);
+    assert.deepEqual(claimNotes(null), []);
+  });
+
+  it("is quiet when the check is clean and recent", () => {
     assert.deepEqual(claimFindings({ ...input, counts: { ...counts, partial: 0, unsupported: 0, not_checked_uncited: 0, not_checked_own: 0 } }), []);
   });
 
@@ -462,6 +465,19 @@ describe("bin/knowledge-report.mjs and the claim check", () => {
       const report = run(root, "knowledge-report.mjs", ["--today", "2026-12-01"]);
       assert.match(report.stdout, /INVALID knowledge\/claims-check\.json: .*counts only/);
       assert.doesNotMatch(report.stdout, /were not supported/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("prints what the check left out as a note, and exits 0 when nothing else is wrong", () => {
+    const counts = '{"checked_on":"2026-11-30","checked":2,"partial":0,"unsupported":0,"not_checked_uncited":42,"not_checked_own":3}\n';
+    const root = sandbox({ ...WIKI, ...CARDS, "knowledge/claims-check.json": counts });
+    try {
+      const report = run(root, "knowledge-report.mjs", ["--today", "2026-12-01"]);
+      assert.equal(report.status, 0, report.stdout + report.stderr);
+      assert.match(report.stdout, /NOTE {4}45 sentences were not checked: 42 cite no card, 3 are our own statements/);
+      assert.match(report.stdout, /\n0 to review/);
     } finally {
       rmSync(root, { recursive: true });
     }
