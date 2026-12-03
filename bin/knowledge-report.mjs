@@ -19,6 +19,9 @@
  *            the age limit, and claims that cite a card a later card replaces.
  *            Counts only, read from `knowledge/claims-check.json`; without that
  *            file the check was never run and only the last one can appear
+ *   NOTE     how many sentences the claim check left out (those that cite no card
+ *            and our own statements). Printed after the findings, never counted,
+ *            never sets exit 1
  *
  * It reads only the repository and never changes anything. A finding is not a
  * build failure, so a stale page cannot block a merge: `freshness.yml` turns the
@@ -46,7 +49,7 @@ try {
   // Loaded here, not at the top: a module that fails to load must exit 3 (it could not
   // check), never 1, which the workflow reads as "findings".
   const { isDate, parseFrontmatter, reviewFindings } = await import("./lib/knowledge.mjs");
-  const { cardIdentity, claimFindings, countStaleClaims, countsProblems, extractClaims, supersededCards } = await import("./lib/knowledge-claims.mjs");
+  const { cardIdentity, claimFindings, claimNotes, countStaleClaims, countsProblems, extractClaims, supersededCards } = await import("./lib/knowledge-claims.mjs");
   let maxAgeDays = 180;
   let today = new Date().toISOString().slice(0, 10);
   for (let i = 0; i < args.length; i += 2) {
@@ -98,6 +101,7 @@ try {
   findings.push(...claimFindings({ counts, staleClaims, today, maxAgeDays }));
 
   for (const line of findings) console.log(line);
+  for (const line of claimNotes(counts)) console.log(line);
   console.log(`\n${findings.length} to review (${pages.length} pages, ${cards.length} cards, limit ${maxAgeDays} days)`);
   process.exitCode = findings.length === 0 ? 0 : 1;
 } catch (error) {

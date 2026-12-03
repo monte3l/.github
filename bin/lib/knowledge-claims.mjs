@@ -260,15 +260,28 @@ export function claimFindings({ counts, staleClaims, today, maxAgeDays }) {
   if (counts !== null) {
     if (counts.unsupported > 0) findings.push(`CLAIMS  ${counts.unsupported} of ${counts.checked} claims were not supported by the card they cite (checked ${counts.checked_on})`);
     if (counts.partial > 0) findings.push(`CLAIMS  ${counts.partial} of ${counts.checked} claims say more than the card they cite (checked ${counts.checked_on})`);
-    // Said whenever any sentence was left out, so a clean count is never shown without what it does not cover.
-    const left = counts.not_checked_uncited + counts.not_checked_own;
-    if (left > 0) findings.push(`CLAIMS  ${left} sentences were not checked: ${counts.not_checked_uncited} cite no card, ${counts.not_checked_own} are our own statements`);
     const age = daysBetween(counts.checked_on, today);
     if (age > maxAgeDays) findings.push(`CLAIMS  the claim check last ran on ${counts.checked_on}, ${age} days ago (limit ${maxAgeDays})`);
     else if (age < 0) findings.push(`CLAIMS  the claim check is dated ${counts.checked_on}, which is after today (${today})`);
   }
   if (staleClaims > 0) findings.push(`CLAIMS  ${staleClaims} claims cite a card that a later card replaces`);
   return findings;
+}
+
+/**
+ * What the claim check left out, said beside its counts so a clean count is never
+ * shown without what it does not cover. A note is not a finding: sentences about
+ * this repository's own scripts cite no card and never will, so counting them as
+ * something to review would keep the issue open for good.
+ *
+ * @param {{ not_checked_uncited: number, not_checked_own: number } | null} counts
+ * @returns {string[]} lines starting `NOTE`
+ */
+export function claimNotes(counts) {
+  if (counts === null) return [];
+  const left = counts.not_checked_uncited + counts.not_checked_own;
+  if (left === 0) return [];
+  return [`NOTE    ${left} sentences were not checked: ${counts.not_checked_uncited} cite no card, ${counts.not_checked_own} are our own statements`];
 }
 
 /**
