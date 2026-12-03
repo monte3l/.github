@@ -29,12 +29,12 @@ before(() => {
   fs.mkdirSync(root);
   sh(tmp, "init", "-q", "--bare", "-b", "main", origin);
   sh(tmp, "clone", "-q", origin, clone);
-  sh(clone, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "one");
+  sh(clone, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "one");
   sh(clone, "push", "-q", "origin", "HEAD:main");
   // A commit that exists only on origin: the worktree must start from it.
   const other = path.join(tmp, "other");
   sh(tmp, "clone", "-q", origin, other);
-  sh(other, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "two");
+  sh(other, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "two");
   sh(other, "push", "-q", "origin", "HEAD:main");
 });
 

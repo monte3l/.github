@@ -87,7 +87,7 @@ if [[ "$clean" -eq 1 ]]; then
   exit 0
 fi
 
-full_body="$(mktemp)"
+full_body="$(mktemp "${TMPDIR:-/tmp}/upsert-issue.XXXXXX")"
 trap 'rm -f "$full_body"' EXIT
 { cat "$body_file"; printf '\n\n<!-- fp:%s -->\n' "$fingerprint"; } >"$full_body"
 

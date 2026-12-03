@@ -193,7 +193,7 @@ if [[ "$cmd" == "set" ]]; then
 fi
 
 # check: one row per copy, then the flags. Epoch seconds make the hour compare exact.
-rows="$(mktemp)"
+rows="$(mktemp "${TMPDIR:-/tmp}/env-secrets.XXXXXX")"
 trap 'rm -f "$rows"' EXIT
 drift=0
 # check_copy REPO ENV WANTED: the flags and one row for each secret in WANTED (one name

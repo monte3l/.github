@@ -36,7 +36,7 @@ before(() => {
   sh(main, "init", "-q", "-b", "main");
   fs.writeFileSync(path.join(main, "shared.txt"), "a\n");
   sh(main, "add", ".");
-  sh(main, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "init");
+  sh(main, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init");
   sh(main, "worktree", "add", "-q", linked, "-b", "one");
   sh(main, "worktree", "add", "-q", other, "-b", "two");
 });

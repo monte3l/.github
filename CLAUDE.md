@@ -31,12 +31,12 @@ bin/org-audit.sh [--repos a,b]                      # the same over every repo, 
 bin/apply-repo-baseline.sh monte3l/REPO --dry-run   # also prints the gh api call per drifted item
 bin/apply-repo-baseline.sh monte3l/REPO --apply     # mutates the repository — confirm with the user first
 node bin/managed-hook.mjs --write                   # re-embed blueprint/claude/hooks/guard-git-options.mjs in managed-settings.json (--check is part of the docs check)
-node --test "tests/*.test.mjs"                      # the tests: parity gates, the template classifier, and new-repo.sh against stubs (about a minute)
+node --test --test-timeout=120000 "tests/*.test.mjs" # the tests: parity gates, the template classifier, and new-repo.sh against stubs (about a minute). The timeout turns a stuck test into a named failure; Node's default is none
 bin/new-repo.sh NAME [--kind K] [--claude] [--private] [--docs] [--prepare | --apply [--yes]]   # plan by default (reads the project folder if it exists); --prepare creates the folder locally; --apply refuses while a gated document holds a placeholder, then creates a repository and changes org settings — confirm first
 node bin/bootstrap-render.mjs NAME --scan DIR [same options]   # read-only: which gated documents in DIR still hold a placeholder, and which files it lacks
 ```
 
-Needs `gh` (repo admin) and `jq`. Validate edits with `bash -n bin/apply-repo-baseline.sh`, `jq . <file>` on each blueprint JSON, `shellcheck`/`actionlint` if available (not installed by default), `node --test "tests/*.test.mjs"` for the tests, and `node design/source/docs-kit/build.mjs --check` for the site and its parity checks (Node 26, `.node-version`; CI also runs both on the Maintenance lines, `lts/-1` and `lts/-2`). A change to a script under `bin/` or a parity module needs its case in `tests/`: a test that was only ever run by hand is not a test, and the real runs found bugs (a corrupt lockfile, a branch taken over a tag) that stubs cannot, so a bug found that way gets a test for its cause.
+Needs `gh` (repo admin) and `jq`. Validate edits with `bash -n bin/apply-repo-baseline.sh`, `jq . <file>` on each blueprint JSON, `shellcheck`/`actionlint` if available (not installed by default), `node --test --test-timeout=120000 "tests/*.test.mjs"` for the tests, and `node design/source/docs-kit/build.mjs --check` for the site and its parity checks (Node 26, `.node-version`; CI also runs both on the Maintenance lines, `lts/-1` and `lts/-2`). A change to a script under `bin/` or a parity module needs its case in `tests/`: a test that was only ever run by hand is not a test, and the real runs found bugs (a corrupt lockfile, a branch taken over a tag) that stubs cannot, so a bug found that way gets a test for its cause.
 
 ## Blueprint script internals
 

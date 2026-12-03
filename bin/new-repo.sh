@@ -203,7 +203,7 @@ if [[ "$mode" == apply ]]; then
   fi
 fi
 
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/new-repo.XXXXXX")"
 
 # The project folder: where every monte3l project lives, so it is the working tree that gets pushed.
 if [[ -n "${NEW_REPO_ROOT:-}" ]]; then
