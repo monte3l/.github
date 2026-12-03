@@ -1490,8 +1490,12 @@ most were the same few mistakes written for bash or GNU tools. Each cost a turn.
 
 The guard blocks only where the failure is certain, never where it is merely
 possible, because a guard that blocks a command that works is worse than the
-mistake it prevents. It reads the shell from `$SHELL` and the system from
-`process.platform`, so a Linux or bash user never sees it fire.
+mistake it prevents. It reads the shell from `$SHELL`, the system from
+`process.platform` and, for the `gh` rule, the call's `dangerouslyDisableSandbox`,
+so a Linux or bash user never sees it fire. **One rule leans on policy**: the
+`gh` rule assumes the sandbox is on, as the managed settings make it. The hook
+cannot see that, so a Mac with the sandbox off is blocked on `gh … | head` even
+though it would work there.
 
 | Where | What it blocks | Why it always fails |
 | ----- | -------------- | ------------------- |
@@ -1501,6 +1505,7 @@ mistake it prevents. It reads the shell from `$SHELL` and the system from
 | zsh | A variable set to a quoted string with spaces, then used unquoted as a command, after `for x in`, or after `set --` | zsh does not split it: the command is not found, the loop runs once, or `$2` is empty |
 | macOS | `sed -i SCRIPT` without a suffix argument | BSD `sed` reads the script as the backup suffix |
 | macOS | `cat -A`, `head -n 0`, `head -n -N` | BSD `cat` has no `-A`, and BSD `head` rejects a count of 0 or less |
+| macOS | `gh` in a call with a command that is not `gh` (a pipe, `&&`, `;`, `$(…)`), unless the call sets `dangerouslyDisableSandbox` | `gh *` is excluded from the sandbox only when it covers every command of the call, so the call stays sandboxed and Go's TLS check fails (`x509: OSStatus -26276`). A call made only of `gh` commands is covered and passes |
 
 One rule is left out on purpose: an unquoted word that starts with `=`
 (`echo =====`). It failed in every session until 19 November 2026 and ran fine
@@ -1627,6 +1632,7 @@ write the right form the first time:
 | `cat -A`, `head -c 0`, `head -n -3` | BSD tools lack these | `od -c`, or `awk` |
 | `pnpm -s`, `pnpm -s knip` | pnpm 12 rejects `-s` | `pnpm --silent` or `pnpm run` |
 | `sleep 90; gh pr checks N` | Claude Code blocks a foreground `sleep` | `gh pr checks N --watch`, or `Monitor` with an until-loop |
+| `gh api … \| head`, `gh … && …`, `n=$(gh …)` | `gh *` is excluded from the sandbox only when it covers every command of the call, so a compound call stays sandboxed and `gh` fails TLS on macOS (`x509: OSStatus -26276`). `guard-shell-portability` blocks it | One `gh` per Bash call, filtered with `--jq` or `--template` |
 
 A session in a worktree also refuses a command it cannot prove stays inside the
 worktree. A `for` loop, a `cd DIR;` before `git`, a heredoc next to `git`, or a
@@ -1731,7 +1737,7 @@ here by pull request and paste the result, never edit the console alone.
 | `autoMode.environment` | `$defaults` plus the monte3l context | The classifier treats `github.com/monte3l`, `*.monte3l.com` and the publish environments as known. Without `$defaults` the built-in rules are lost |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | `true`, `true` | Bash and its child processes run in an OS sandbox (Seatbelt on macOS, bubblewrap on Linux and WSL2). A managed boolean overrides every lower scope. `failIfUnavailable` makes Claude Code exit at startup instead of running unsandboxed, which is what a silent fallback would do |
 | `sandbox.autoAllowBashIfSandboxed` | `false` | Sandboxed Bash still goes through the permission rules. Set explicitly, because the default changed in 2.1.324 |
-| `sandbox.excludedCommands` | `git push *`, `git fetch *`, `git pull *`, `gh *`, `docker *`, and the git commands that write `.git`: `git commit *`, `add`, `checkout`, `switch`, `merge`, `rebase`, `reset`, `restore`, `stash`, `branch`, `tag`, `rm`, `mv`, `cherry-pick`, `revert` | Two reasons. The documented incompatibilities: git over SSH and `gh` TLS on macOS, and Docker. And an upstream bug (anthropics/claude-code#97839): on macOS a sandboxed `git add` or `git commit` fails with `Unable to create '.git/index.lock': Operation not permitted` in an ordinary repository, and `allowWrite` for `.git` does not help. The trial of 2026-12-02 (M3L-64, M3L-65) showed that an excluded `git add` and a signed `git commit -S` work, so the exclusion is the fix that does not roll the sandbox back. `git config` is never excluded: an unsandboxed one would write `.git/config` past `denyWrite`. These run outside the sandbox, so every rule for them stays in the permission rules (`git reset --hard*` still asks). An exclusion applies only when every command in the call matches it: `git add f && git commit -m x` stays sandboxed and fails, so run each excluded command as its own call. They run hooks and the signing program outside the sandbox, so they join push, fetch and pull in the residual risk below |
+| `sandbox.excludedCommands` | `git push *`, `git fetch *`, `git pull *`, `gh *`, `docker *`, and the git commands that write `.git`: `git commit *`, `add`, `checkout`, `switch`, `merge`, `rebase`, `reset`, `restore`, `stash`, `branch`, `tag`, `rm`, `mv`, `cherry-pick`, `revert` | Two reasons. The documented incompatibilities: git over SSH, Docker, and `gh` TLS on macOS (Go's certificate check needs the system trust service `com.apple.trustd.agent`, which Seatbelt blocks, so it fails with `OSStatus -26276`). Anthropic's [sandboxing](https://code.claude.com/docs/en/sandboxing) page names the exclusion as the fix. `sandbox.enableWeakerNetworkIsolation` is not used: the docs scope it to a MITM proxy with a custom CA (`network.httpProxyPort`), which we do not run, and say it opens a possible data exfiltration path through the trust service. The proxy is not the cause (`curl` and `git` pass through it). And an upstream bug (anthropics/claude-code#97839): on macOS a sandboxed `git add` or `git commit` fails with `Unable to create '.git/index.lock': Operation not permitted` in an ordinary repository, and `allowWrite` for `.git` does not help. The trial of 2026-12-02 (M3L-64, M3L-65) showed that an excluded `git add` and a signed `git commit -S` work, so the exclusion is the fix that does not roll the sandbox back. `git config` is never excluded: an unsandboxed one would write `.git/config` past `denyWrite`. These run outside the sandbox, so every rule for them stays in the permission rules (`git reset --hard*` still asks). An exclusion applies only when every command in the call matches it: `git add f && git commit -m x` stays sandboxed and fails, so run each excluded command as its own call. They run hooks and the signing program outside the sandbox, so they join push, fetch and pull in the residual risk below |
 | `sandbox.filesystem.denyRead` | The `Read` deny paths, in sandbox syntax | A `Read` deny does not stop `bash -c 'cat ~/.ssh/id_ed25519'` or `grep -r`. This list does, at the OS level. Sandbox paths use `~/` and `/` prefixes, so `**/.env` becomes `~/**/.env`. `tests/managed-settings.test.mjs` keeps the two lists in step. The `~/**` form covers only paths under the home directory: a project kept elsewhere (`/srv`, `/Volumes`) is not covered, and a root-anchored `/**/.env` is documented as matching nothing on Linux, so add explicit roots if a machine keeps projects outside home |
 | `sandbox.filesystem.denyWrite` | `.git/config`, `config.worktree` (top level and per worktree), `.git/commondir`, the same three files under `.git/modules/**` (nested submodules), `.git/hooks/**` and `~/.config/git/**` | `git fetch`, `pull` and `push` run outside the sandbox, and a `core.sshCommand` or `core.hooksPath` planted in a git config by a sandboxed command would run there. `commondir` is listed because rewriting it points git at a config the writer controls. `.git/info/**` is not listed: it holds ignore and attribute files, and an attribute filter needs a config entry that is already protected. The sandbox already protects `.gitconfig` and `.git/hooks`, and the hooks entry makes that explicit. Like `denyRead`, the `~/**` entries cover only paths under the home directory. On Linux and WSL2 the docs accept only a trailing `/**` in this list, so the wildcard entries have effect on macOS only, and the trial must confirm the platform behavior. `git config` and `git remote add` fail in the sandbox as a result (the macOS trial confirmed it, so the entry works there), and Claude then retries them outside it. Whether a person is asked depends on the permission mode: see the note under the Verify table |
 | `permissions.ask` for `Bash(dangerouslyDisableSandbox:true)` | Part of the ask list below | Every retry outside the sandbox needs a person. Without it, auto mode lets its classifier approve the retry and a failed sandboxed command escapes with no prompt. The trial of 2026-12-02 confirmed the rule fires in auto mode (the retry asked), and that the same rule under `deny` refuses it. Keep it under `ask` so a person can still approve a one-off |
@@ -1823,7 +1829,10 @@ Linux needs `bubblewrap` and `socat`. WSL1 is not supported, and native Windows
 runs commands unsandboxed, which `failIfUnavailable` turns into a startup
 failure. Docker, Chromium and rootless Podman do not work inside the sandbox.
 Tools that ignore proxy variables (database clients, plain `ssh`, UDP tools)
-fail too. Claude Code sets `$TMPDIR` to a directory the sandbox can write, but
+fail too. So does Node's built-in `fetch`, which tries direct DNS and fails with
+`ENOTFOUND`; `NODE_USE_ENV_PROXY=1` on that one command makes it use the proxy
+(Node's documentation, not Anthropic's). Do not set it globally: the test suites'
+stub servers on `127.0.0.1` would then go through the proxy. Claude Code sets `$TMPDIR` to a directory the sandbox can write, but
 on macOS a `mktemp` with no template ignores it and writes under
 `/var/folders`, which is refused: see the Shell scripts rule above. A test
 fixture that makes a git commit sets `-c commit.gpgsign=false`, because the
