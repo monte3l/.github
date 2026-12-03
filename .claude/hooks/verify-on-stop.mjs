@@ -58,6 +58,12 @@ const TESTS = [
   // The answer sync, its tracking issue and its public run page, and the environment it runs in.
   [/^bin\/(lib\/)?bestpractices|^\.github\/workflows\/bestpractices-sync\.yml$|^\.github\/environments\.json$/, ["bestpractices-", "environments-listed"]],
   [/^bin\/new-repo\.sh$/, ["new-repo"]],
+  // The ratchets over the shell scripts: no bare `mktemp` (the sandbox refuses the directory it picks on macOS) and
+  // no new `< <(...)` that hides a failed call. Only CI would otherwise find a new site.
+  // Only the folders the two ratchets scan: bin, bin/lib and tests.
+  [/^(bin|bin\/lib|tests)\/[^/]+\.sh$/, ["shell-mktemp-template", "shell-process-substitution"]],
+  // A test that makes a git commit must switch signing off, or the sandbox (no gpg) fails it on a machine with commit.gpgsign on.
+  [/^tests\/[^/]+\.test\.mjs$/, ["fixture-git-signing"]],
   // The managed git hook, its generator, and the settings it is embedded in. "managed-" is a prefix, so it
   // runs managed-hook.test.mjs and managed-settings.test.mjs.
   [/^blueprint\/claude\/|^bin\/managed-hook\.mjs$/, ["guard-git-options", "managed-"]],

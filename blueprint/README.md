@@ -1828,6 +1828,9 @@ on macOS a `mktemp` with no template ignores it and writes under
 `/var/folders`, which is refused: see the Shell scripts rule above. A test
 fixture that makes a git commit sets `-c commit.gpgsign=false`, because the
 sandbox cannot reach `~/.gnupg` and a global `commit.gpgsign` would fail it.
+`tests/fixture-git-signing.test.mjs` fails on a commit in a `tests/*.test.mjs`
+fixture that does not switch signing off. A shell fixture such as
+`tests/new-repo.test.sh` sets its own git configuration, so the test does not read it.
 
 ## Not covered
 

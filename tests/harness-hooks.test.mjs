@@ -150,7 +150,20 @@ describe("verify-on-stop planning", () => {
       assert.ok(plan([f]).names.includes("knowledge-claims"), f);
     }
     assert.ok(plan(["workflow-templates/dco.yml"]).names.includes("template-sync"));
-    assert.deepEqual(plan(["bin/new-repo.sh"]).names, ["new-repo"]);
+    // A script under bin/ also runs the shell ratchets, so a new bare mktemp or `< <(` is found before CI.
+    assert.deepEqual(plan(["bin/new-repo.sh"]).names.sort(), ["new-repo", "shell-mktemp-template", "shell-process-substitution"]);
+    for (const f of ["bin/org-audit.sh", "bin/lib/upsert-issue.sh", "tests/new-repo.test.sh"]) {
+      assert.ok(plan([f]).names.includes("shell-mktemp-template"), f);
+    }
+    assert.ok(!plan(["bin/org-audit.mjs"]).names.includes("shell-mktemp-template"), "only shell scripts run the shell ratchets");
+    // A test file runs the fixture-signing ratchet, so a commit that still signs is found at the end of the turn.
+    assert.ok(plan(["tests/anything.test.mjs"]).names.includes("fixture-git-signing"));
+    assert.ok(testFiles(path.resolve(hooks, "../.."), ["fixture-git-signing"]).some((f) => f.endsWith("fixture-git-signing.test.mjs")));
+    // The shell ratchets scan bin, bin/lib and tests only, so a script elsewhere does not claim to be checked by them.
+    assert.ok(plan(["bin/lib/upsert-issue.sh"]).names.includes("shell-mktemp-template"));
+    assert.ok(!plan(["bin/site/x.sh"]).names.includes("shell-mktemp-template"));
+    assert.ok(!plan(["tests/fixtures/x.sh"]).names.includes("shell-mktemp-template"));
+    assert.ok(testFiles(path.resolve(hooks, "../.."), ["shell-mktemp-template"]).some((f) => f.endsWith("shell-mktemp-template.test.mjs")));
     for (const f of [".github/workflows/freshness.yml", ".github/workflows/template-sync.yml", "bin/template-sync.mjs", "bin/template-sync-pr.sh"]) {
       assert.ok(plan([f]).names.includes("freshness-public"), f);
       assert.ok(plan([f]).names.includes("sync-log-public"), f);
