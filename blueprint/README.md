@@ -1490,8 +1490,12 @@ most were the same few mistakes written for bash or GNU tools. Each cost a turn.
 
 The guard blocks only where the failure is certain, never where it is merely
 possible, because a guard that blocks a command that works is worse than the
-mistake it prevents. It reads the shell from `$SHELL` and the system from
-`process.platform`, so a Linux or bash user never sees it fire.
+mistake it prevents. It reads the shell from `$SHELL`, the system from
+`process.platform` and, for the `gh` rule, the call's `dangerouslyDisableSandbox`,
+so a Linux or bash user never sees it fire. **One rule leans on policy**: the
+`gh` rule assumes the sandbox is on, as the managed settings make it. The hook
+cannot see that, so a Mac with the sandbox off is blocked on `gh … | head` even
+though it would work there.
 
 | Where | What it blocks | Why it always fails |
 | ----- | -------------- | ------------------- |
@@ -1501,6 +1505,7 @@ mistake it prevents. It reads the shell from `$SHELL` and the system from
 | zsh | A variable set to a quoted string with spaces, then used unquoted as a command, after `for x in`, or after `set --` | zsh does not split it: the command is not found, the loop runs once, or `$2` is empty |
 | macOS | `sed -i SCRIPT` without a suffix argument | BSD `sed` reads the script as the backup suffix |
 | macOS | `cat -A`, `head -n 0`, `head -n -N` | BSD `cat` has no `-A`, and BSD `head` rejects a count of 0 or less |
+| macOS | `gh` in a call with a command that is not `gh` (a pipe, `&&`, `;`, `$(…)`), unless the call sets `dangerouslyDisableSandbox` | `gh *` is excluded from the sandbox only when it covers every command of the call, so the call stays sandboxed and Go's TLS check fails (`x509: OSStatus -26276`). A call made only of `gh` commands is covered and passes |
 
 One rule is left out on purpose: an unquoted word that starts with `=`
 (`echo =====`). It failed in every session until 19 November 2026 and ran fine

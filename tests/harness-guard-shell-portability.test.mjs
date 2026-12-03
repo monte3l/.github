@@ -335,6 +335,7 @@ describe("guard-shell-portability: gh in a compound call on macOS", () => {
       "gh pr view 1 --json title --jq .title",
       "gh api 'repos/x/y?ref=z'",
       "echo gh | wc -l",
+      "gh pr list --json number --jq .[].number | gh pr view",
     ]) {
       assert.deepEqual(problems(ok, MAC_ZSH), [], ok);
     }
