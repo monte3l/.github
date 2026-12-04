@@ -46,9 +46,8 @@ never leave an item without. A **Story** under a roadmap Epic carries
 its meaning are in `work-items.md`, "Labels": add a value there first.
 
 Set the **component** to the repository name, the **summary** to the entry's
-title written by the summary rule in `work-items.md` (sentence case, at most 80
-characters, no type or repository prefix, an imperative for a work type and a
-statement for a Bug, Gap or Verify), and leave the assignee to the component lead.
+title written by the rules in `work-items.md`, "Summary", and leave the assignee to
+the component lead.
 
 The skill never creates a **Story** or **Sub-task** from a document: they exist
 to split work that is already tracked. When the owner asks for one, set its
