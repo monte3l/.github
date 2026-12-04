@@ -83,7 +83,7 @@ Use it when the owner names an issue or Discussion, or asks for what is labelled
    the five `##` parts. Take the issue's problem, proposal and alternatives into
    `Why`, `What` and `Open questions`, and keep every fact. Choose the `kind:`
    label and run the completeness check. Read the item back and check the
-   identity line, the five headings, the summary rule and the label. An idea
+   identity line, the five headings, the summary rules and the label. An idea
    in M3LI is not scored here: the owners score it in the product-discovery space.
 4. **Comment the key on the GitHub issue or Discussion**, and nothing else. For an
    idea, the answer to the Discussion says in one sentence that it is recorded.
@@ -131,7 +131,7 @@ Use it for "what is not tracked", a periodic check, or after a ROADMAP changed.
    written to the template: the identity line first, then the five `##` parts.
    The label is the category's, or the best fit when it has none. Run the
    completeness check. Read each item back and check the key, the component, the
-   due date, the label, the identity line, the five headings and the summary rule
+   due date, the label, the identity line, the five headings and the summary rules
    before reporting it done.
 6. **Write the keys back,** only for items that came from a ROADMAP. Per
    repository: `bin/wt.sh REPO tracker-keys`, add `tracker: M3L-n` to each entry
@@ -162,7 +162,7 @@ edits Jira only. Nothing about it goes onto GitHub: no comment, no pull request.
    because it holds private text. Say where it is, so the owner can restore from
    it.
 2. **Draft per item.** Map the existing text into the identity line and the five
-   parts, and write the summary by the summary rule.
+   parts, and write the summary by the summary rules.
    - Keep every fact. Keep the identity line word for word, since a later run
      finds the item by it. An item with none gets the form that fits
      (`Raised internally:` when it began in the tracker).
@@ -185,7 +185,7 @@ edits Jira only. Nothing about it goes onto GitHub: no comment, no pull request.
    until the owner decides. Do not close, merge or delete an item here.
 5. **Apply** the approved batch with `editJiraIssue` (summary, description,
    labels, components). Read each item back and compare it with the draft: the
-   identity line, the five headings, the summary rule, the `kind:` label and every
+   identity line, the five headings, the summary rules, the `kind:` label and every
    field. If a call
    fails, retry once, then stop the batch and report what was and was not edited.
 6. **Report** how many items were restyled, how many field fixes were made, which
