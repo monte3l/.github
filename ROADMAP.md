@@ -8,7 +8,7 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Now
 
-- **Keep the standard current.** The scheduled checks report and a person decides: `freshness.yml` (pinned tools, upstream policies, the knowledge wiki, stale workflow copies, each roadmap against its issues), `org-audit.yml` and `template-sync.yml`. A finding never blocks a merge. (ongoing: true) (tracker: M3L-118)
+- **Keep the standard current.** The scheduled checks report and a person decides: `freshness.yml` (pinned tools, upstream policies, the knowledge wiki, stale workflow copies, each roadmap against its issues), `org-audit.yml` and `template-sync.yml`. A finding never blocks a merge. (ongoing: true)
 
 ## Next 12 months
 
@@ -25,9 +25,12 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 Each wiki page under `knowledge/wiki/` ends with what it could not verify, with the date it was last reviewed, and the harness tracker keeps its own list. The open ones that matter:
 
-- **Whether a custom property value can be set on the Free plan, and whether Copilot's suggested values work.** Defining a property works there (a schema request answered 200 on 2026-11-25). Setting a value and the Copilot feature were not tried. See [The weekly org audit](knowledge/wiki/org-audit-decisions.md). (checked: 2026-11-25) (tracker: M3L-35)
+- **Whether a custom property value can be set on the Free plan.** Defining a property works there (a schema request answered 200 on 2026-11-25). Setting a value was not tried. See [The weekly org audit](knowledge/wiki/org-audit-decisions.md). (checked: 2026-11-25) (tracker: M3L-35)
+- **Whether Copilot's suggested custom property values work.** The Copilot feature was not tried. See [The weekly org audit](knowledge/wiki/org-audit-decisions.md). (checked: 2026-11-25) (tracker: M3L-160)
 - **Whether any provider reads `llms.txt`.** None is confirmed. See [LLM wiki, llms.txt and RAG](knowledge/wiki/llm-wiki-and-llms-txt.md). (checked: 2026-11-19) (tracker: M3L-36)
-- **How the dependency-review action's `config-file` behaves when the file is missing or its list is empty.** All seven repositories run it with a non-empty `allow-dependencies-licenses` list in hyphen form, and their runs succeed (checked on 2026-11-30). A missing file, a file with no key and an empty list were read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (checked: 2026-11-30) (tracker: M3L-37)
+- **Whether the dependency-review action fails when its `config-file` is missing.** All seven repositories run it with a non-empty `allow-dependencies-licenses` list in hyphen form, and their runs succeed (checked on 2026-11-30). A missing file was read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (checked: 2026-11-30) (tracker: M3L-37)
+- **Whether the dependency-review action ignores a `config-file` with no `allow-dependencies-licenses` key.** It was read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (checked: 2026-11-30) (tracker: M3L-161)
+- **Whether the dependency-review action accepts an empty `allow-dependencies-licenses` list.** It was read from the action's source and not run. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (checked: 2026-11-30) (tracker: M3L-162)
 - **Whether NotebookEdit input uses `notebook_path`.** The permissions docs name it, and the hooks docs give no payload, so one logged payload would close it. See `docs/research/harness-refresh.md`. (checked: 2026-11-28) (tracker: M3L-38)
 
 ## What this project will not do
