@@ -12,6 +12,18 @@
   "name": "main",
   "rules": [
     {
+      "type": "code_scanning",
+      "parameters": {
+        "code_scanning_tools": [
+          {
+            "tool": "CodeQL",
+            "alerts_threshold": "errors",
+            "security_alerts_threshold": "high_or_higher"
+          }
+        ]
+      }
+    },
+    {
       "type": "deletion"
     },
     {
@@ -63,10 +75,6 @@
           {
             "context": "Dependency Review",
             "integration_id": 15368
-          },
-          {
-            "context": "CodeQL",
-            "integration_id": 57789
           },
           {
             "context": "Gitleaks",

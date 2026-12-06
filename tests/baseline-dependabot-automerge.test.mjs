@@ -207,4 +207,21 @@ describe("the template and the blueprint", () => {
     assert.equal(rule("pull_request").parameters.require_last_push_approval, true);
     assert.equal(JSON.parse(read("blueprint/repo-settings.json")).allow_auto_merge, true);
   });
+
+  it("gates CodeQL through merge protection, not a required check the merge queue would wait for", () => {
+    // CodeQL default setup never reports on a merge_group commit, so a required CodeQL check stalls the queue.
+    const ruleset = JSON.parse(read("blueprint/rulesets/main-branch.json"));
+    const rule = (type) => ruleset.rules.find((r) => r.type === type);
+    const checks = rule("required_status_checks").parameters.required_status_checks;
+    assert.deepEqual(checks.filter((c) => c.context === "CodeQL" || c.integration_id !== 15368), []);
+    assert.deepEqual(rule("code_scanning")?.parameters.code_scanning_tools, [
+      { tool: "CodeQL", alerts_threshold: "errors", security_alerts_threshold: "high_or_higher" },
+    ]);
+    const types = ruleset.rules.map((r) => r.type);
+    assert.deepEqual(types, [...types].sort(), "rules sorted by type");
+  });
+
+  it("applies the code_scanning rule like any other: the ruleset body carries it", () => {
+    assert.match(rulesets({ mode: "apply" }).out, /SETTLE ruleset: main .*"code_scanning"/);
+  });
 });

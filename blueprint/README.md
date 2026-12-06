@@ -13,7 +13,7 @@ in `m3l-groundwork`.
 
 | File                     | What it holds                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `rulesets/main-branch.json` | The `main` ruleset, taken from `m3l-groundwork`: signed commits, no force-push or delete, PRs with one approval (and approval of the last push) and resolved threads, a merge queue that squashes and tests each pull request on top of `main` (so a branch need not be up to date itself), and `verify`, `Dependency Review`, `CodeQL`, `Gitleaks`, `DCO sign-off` and `Commit lint` required |
+| `rulesets/main-branch.json` | The `main` ruleset, taken from `m3l-groundwork`: signed commits, no force-push or delete, PRs with one approval (and approval of the last push) and resolved threads, a merge queue that squashes and tests each pull request on top of `main` (so a branch need not be up to date itself), `verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off` and `Commit lint` required, and code-scanning merge protection for `CodeQL` (a pull request with a new alert of error severity or high or critical security severity cannot merge) instead of a required check, because CodeQL default setup never reports in the merge queue |
 | `rulesets/tags.json`     | Tags cannot be moved or deleted; creating one stays allowed so releases can tag                            |
 | `repo-settings.json`     | Merge settings: merge commit and squash allowed, rebase off, auto-merge allowed (the Dependabot auto-merge workflow turns it on), delete head branches after merge |
 | `actions.json`           | Read-only workflow token, workflows cannot approve PRs, approve fork PR runs for all outside contributors, SHA pinning required |
@@ -45,8 +45,8 @@ in `m3l-groundwork`.
 | `../workflow-templates/release.yml`, `commit-lint.yml` | The release caller and the Conventional Commits check. The shared workflows they call are `../.github/workflows/release-prepare.yml`, `release-finalize.yml` and `release-publish.yml`. See [Releases](#releases) |
 
 `integration_id` values in the `main` ruleset are GitHub's own apps (15368 is
-GitHub Actions, 57789 is code scanning), so they are the same in every
-organization.
+GitHub Actions), so they are the same in every organization. CodeQL is not a
+required check (code scanning's app, 57789): the `code_scanning` rule gates it.
 
 ## Use
 
@@ -64,9 +64,11 @@ vulnerability reporting or rulesets: the script prints `SKIP` for those and
 does not count them as drift.
 
 > [!WARNING]
-> The blueprint requires the `verify`, `Dependency Review`, `CodeQL`,
-> `Gitleaks`, `DCO sign-off` and `Commit lint` checks and SHA-pinned actions. `Gitleaks` also needs the
-> `GITLEAKS_LICENSE` organization secret to be shared with the repository.
+> The blueprint requires the `verify`, `Dependency Review`,
+> `Gitleaks`, `DCO sign-off` and `Commit lint` checks, `CodeQL` results
+> through code-scanning merge protection, and SHA-pinned actions. `Gitleaks` also needs the
+> `GITLEAKS_LICENSE` organization secret to be shared with the repository,
+> and merge protection blocks every pull request while CodeQL default setup is off.
 > Applying it to a repository that does not produce those checks, or that
 > uses unpinned actions, blocks merges and fails workflows until that is
 > fixed. Run `--check` first.
@@ -1113,7 +1115,7 @@ repository calls it from a small workflow of its own.
 | Identity | A GitHub App, because a Dependabot run's `GITHUB_TOKEN` is read-only, an approval by `GITHUB_TOKEN` needs the org setting `actions.json` keeps off, and a merge by `GITHUB_TOKEN` starts no `push` workflow. Its token is scoped to the one repository and to contents (merge), pull requests (approve) and workflows (a `github-actions` update changes workflow files) |
 | Secrets | `DEPENDABOT_APP_CLIENT_ID` and `DEPENDABOT_APP_PRIVATE_KEY` are **organization Dependabot secrets** with access for all repositories. A run that Dependabot starts reads Dependabot secrets only, never Actions or environment secrets, and access for all repositories covers a new one with no step |
 | DCO | No change: `dco.yml` already skips a commit when both the pull request and the commit are Dependabot's |
-| Up to date | A required up-to-date branch left every other pull request behind after each merge, and an update-branch commit is not Dependabot's. The `main` ruleset uses a merge queue instead (`merge_queue`, squash, all green): it tests each pull request on top of the latest default branch, with no rebase. Each workflow that runs a required check listens to `merge_group` (`merge queue: required checks`). `DCO sign-off`, `Commit lint`, `Gitleaks` and `Dependency Review` pass at once there, because the queue takes a pull request only after they passed on it; `verify` runs in full. CodeQL default setup reports on its own |
+| Up to date | A required up-to-date branch left every other pull request behind after each merge, and an update-branch commit is not Dependabot's. The `main` ruleset uses a merge queue instead (`merge_queue`, squash, all green): it tests each pull request on top of the latest default branch, with no rebase. Each workflow that runs a required check listens to `merge_group` (`merge queue: required checks`). `DCO sign-off`, `Commit lint`, `Gitleaks` and `Dependency Review` pass at once there, because the queue takes a pull request only after they passed on it; `verify` runs in full. CodeQL default setup never reports on a merge-queue commit, so CodeQL is not a required check: the `code_scanning` rule (merge protection) blocks the pull request on a new alert of error severity or high or critical security severity before it can join the queue |
 
 ### One-time setup (an Owner)
 
@@ -1130,8 +1132,10 @@ repository calls it from a small workflow of its own.
 > The App's approval must count as the one approval the `main` ruleset asks
 > for, which is why `require_code_owner_review` is off: an App cannot be a code
 > owner. Turn the ruleset on in one repository first, and check that a patch
-> update merges and that CodeQL reports in the merge queue, before every
-> other repository gets `--apply`.
+> update merges through the queue, before every other repository gets
+> `--apply`. CodeQL gates the pull request through merge protection, not the
+> queue, and pushes to `main` are still scanned, so an alert that lands still
+> shows in the Security tab.
 
 ### Rolling out
 

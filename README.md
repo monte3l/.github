@@ -145,14 +145,15 @@ Two further limits on files that are inherited:
   `docs-live`, `environments`, `gitleaks`, `labeler`, `release`, `reuse`,
   `scancode`, `scorecard`, `verify`, `workflow-lint`.
 - **A repository adds:** the copy. The `main` ruleset requires checks named
-  `verify`, `Dependency Review`, `CodeQL`, `Gitleaks`, `DCO sign-off` and `Commit lint`:
+  `verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off` and `Commit lint`, and gates
+  `CodeQL` through code-scanning merge protection:
 
 | Required check | Provided by |
 | --- | --- |
 | `verify` | The repository's own workflow. No template provides it |
 | `Dependency Review` | The `dependency-review` template. Its job `name:` must stay `Dependency Review`. It reads `.github/dependency-review-config.yml`, a starter in `blueprint/files/`, and fails without it |
 | `Gitleaks` | The `gitleaks` template. Its job `name:` must stay `Gitleaks` |
-| `CodeQL` | Code scanning default setup, enabled by an owner |
+| `CodeQL` (merge protection, not a required check) | Code scanning default setup, enabled by an owner. It never reports on a merge-queue commit, so the ruleset's `code_scanning` rule gates the pull request instead |
 | `DCO sign-off` | The `dco` template. Its job `name:` must stay `DCO sign-off`, and it must not filter by path, or a pull request that skips it can never merge |
 | `Commit lint` | The `commit-lint` template. Its job `name:` must stay `Commit lint`, and it must not filter by path. It is a plain template and not a reusable workflow, because a required check from a reusable workflow is reported as `<caller job> / <called job>` |
 
@@ -191,7 +192,7 @@ repository and, only with `--apply`, writes it.
 > [!NOTE]
 > `--apply` changes repository settings. Run the read-only check first, and
 > read `blueprint/README.md` before applying to a repository that does not
-> produce the six required checks.
+> produce the required checks or has CodeQL default setup off.
 
 ### Repository descriptions
 
@@ -324,7 +325,7 @@ repository is public. See [Org audit](blueprint/README.md#org-audit).
 | --- | --- | --- |
 | Required check names match the templates | Compare `blueprint/rulesets/main-branch.json` with each copied workflow's job `name:` | Merges block with a check that never reports |
 | `GITLEAKS_LICENSE` is shared with the repository | `gh api orgs/monte3l/actions/secrets/GITLEAKS_LICENSE/repositories` | The Gitleaks job fails |
-| CodeQL default setup is on | `gh api repos/monte3l/<repo>/code-scanning/default-setup` shows `"state": "configured"` | The `CodeQL` check never reports |
+| CodeQL default setup is on | `gh api repos/monte3l/<repo>/code-scanning/default-setup` shows `"state": "configured"` | Merge protection blocks every pull request: the required tool is not configured |
 | Every `uses:` is pinned to a SHA | The Actions setting is enforced by the script. Whether a given workflow complies is only found when it runs | The run fails |
 | Repository files and workflow controls are correct, not just present | The script only checks that the file exists or the control appears. `.gitattributes` in `m3l-design` must stay `* -text` | A copied default can break checksums |
 | Community files and issue forms match the defaults | **No check exists.** Compare by eye | Silent divergence |

@@ -22,7 +22,7 @@ const required = ruleset.rules
 const unmentioned = (text, names) => names.filter((name) => !text.includes(`\`${name}\``));
 
 test("the ruleset requires checks, so the comparisons below are not empty", () => {
-  assert.ok(required.length >= 6, `only ${required.length} required checks found`);
+  assert.ok(required.length >= 5, `only ${required.length} required checks found`);
 });
 
 test("the file table row for the main ruleset names every required check", () => {
@@ -39,6 +39,20 @@ test("the warning about applying the ruleset names every required check", () => 
   // The sentence is a wrapped blockquote: join its lines so a name split across two of them still counts.
   const sentence = readme.slice(start, end).replace(/\n>\s?/g, " ");
   assert.deepEqual(unmentioned(sentence, required), [], "the warning is missing required checks");
+});
+
+// CodeQL is gated by the code_scanning rule (merge protection), not a required check: the docs name its tools too.
+const scanningTools = (ruleset.rules.find((rule) => rule.type === "code_scanning")?.parameters.code_scanning_tools ?? []).map(
+  (tool) => tool.tool,
+);
+
+test("the file table row and the warning name every code scanning tool", () => {
+  assert.ok(scanningTools.length > 0, "the ruleset has no code_scanning rule");
+  const row = readme.split("\n").find((line) => line.startsWith("| `rulesets/main-branch.json`"));
+  assert.deepEqual(unmentioned(row, scanningTools), [], "the file table row is missing code scanning tools");
+  const start = readme.indexOf("The blueprint requires the");
+  const sentence = readme.slice(start, readme.indexOf("SHA-pinned", start)).replace(/\n>\s?/g, " ");
+  assert.deepEqual(unmentioned(sentence, scanningTools), [], "the warning is missing code scanning tools");
 });
 
 test("the comparison reports a check that a text leaves out", () => {
