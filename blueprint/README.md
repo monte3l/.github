@@ -13,9 +13,9 @@ in `m3l-groundwork`.
 
 | File                     | What it holds                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `rulesets/main-branch.json` | The `main` ruleset, taken from `m3l-groundwork`: signed commits, no force-push or delete, PRs with one code-owner approval (and approval of the last push) and resolved threads, and branches up to date with `main`, and `verify`, `Dependency Review`, `CodeQL`, `Gitleaks`, `DCO sign-off` and `Commit lint` required |
+| `rulesets/main-branch.json` | The `main` ruleset, taken from `m3l-groundwork`: signed commits, no force-push or delete, PRs with one approval (and approval of the last push) and resolved threads, a merge queue that squashes and tests each pull request on top of `main` (so a branch need not be up to date itself), and `verify`, `Dependency Review`, `CodeQL`, `Gitleaks`, `DCO sign-off` and `Commit lint` required |
 | `rulesets/tags.json`     | Tags cannot be moved or deleted; creating one stays allowed so releases can tag                            |
-| `repo-settings.json`     | Merge settings: merge commit and squash allowed, rebase off, delete head branches after merge             |
+| `repo-settings.json`     | Merge settings: merge commit and squash allowed, rebase off, auto-merge allowed (the Dependabot auto-merge workflow turns it on), delete head branches after merge |
 | `actions.json`           | Read-only workflow token, workflows cannot approve PRs, approve fork PR runs for all outside contributors, SHA pinning required |
 | `labels.json`            | Labels that Dependabot, the baseline's scheduled audit and the PR labeler apply, coloured with m3l-design's primitives: status colours for `dependencies`, `major-update` (a major Dependabot update held for a person, see [Dependabot auto-merge](#dependabot-auto-merge)), `security`, `freshness` and `accepted`, the brand colour for the four shared `area:*` labels. `freshness` marks every issue a scheduled check opens, so one search (`gh search issues --owner monte3l --state open --label freshness`) lists what is waiting across the organization; `org-audit.yml` prints only the counts, because this repository is public. Labels are create-only, so existing repositories keep their old colours |
 | `design-system.json`     | The m3l-design release tag (`vX.Y.Z`) every repository should record in `design/README.md`, and `consumers`, the repositories `design-resync.yml` opens re-sync pull requests in. The tag is checked by the script, never applied. See [Design system](#design-system) |
@@ -958,7 +958,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 
 | Item | Reported as | Standard | Starting point |
 | ---- | ----------- | -------- | -------------- |
-| `CODEOWNERS` | `CODEOWNERS` | Required: the `main` ruleset asks for a code-owner approval | `files/CODEOWNERS` (`* @enri3l @giulmonte`) |
+| `CODEOWNERS` | `CODEOWNERS` | Required: GitHub asks the owners to review every pull request. The `main` ruleset no longer requires a code-owner approval, because an App cannot be a code owner and the Dependabot auto-merge App's approval must count | `files/CODEOWNERS` (`* @enri3l @giulmonte`) |
 | `SECURITY.md` | `security policy` | Required in the repository itself, with an absolute advisory URL and an accepted-findings table: a repository that inherits the org default scores 4 on Scorecard's Security-Policy check | `files/SECURITY.md`; `m3l-groundwork/SECURITY.md` and `m3l-output-governor/SECURITY.md` are worked examples |
 | Starter placeholders | `security policy: placeholders`, `README: placeholders` | The copy of `SECURITY.md` and of `README.md` has none of the `{...}` prompts of its starter left, and no `{repo}` token or starter comment. The prompts are read from the starter, so a new one is caught without editing the script, and a README's own braces (a JSON example, a template path) are never flagged. `bin/lib/leftover-placeholders.sh` does the comparison | `files/SECURITY.md`, `files/README.md` |
 | Gitleaks config | `Gitleaks config` | `.gitleaks.toml` extends the default rules; the workflow passes it as `GITLEAKS_CONFIG` | `files/gitleaks.toml` |
@@ -988,6 +988,9 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Immutable releases | `release: immutable releases` | Publishing a release locks its tag and assets. Turn it on for the whole organization | See [Releases](#releases) |
 | Dependabot | `Dependabot` | `.github/dependabot.yml` with the `github-actions` ecosystem, a 7-day cooldown, and one `npm` entry per lockfile directory, none under the root `.github/` (1-day cooldown) | `files/dependabot.yml` |
 | Dependabot lockfiles | `Dependabot: lockfile folders` | Every folder that holds a `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml` or `yarn.lock` has an `npm` entry in `dependabot.yml`, by `directory` or a `directories` glob, or is listed with its reason in `dependabot-exemptions.json`. Security updates cover every lockfile either way; version updates need an entry, because `directory` is required. The `npm` ecosystem also covers pnpm and yarn. Skipped when the file list is too large to read. See [Audit scope](#audit-scope) | `files/dependabot.yml` |
+| Dependabot groups | `Dependabot: grouped updates` | Every entry in `dependabot.yml` groups its patch and minor updates (`groups.minor-and-patch`), so a repository gets one pull request per entry a week. Commented-out entries do not count | `files/dependabot.yml` |
+| Dependabot auto-merge | `Dependabot auto-merge` | A workflow calls `monte3l/.github`'s `dependabot-merge.yml`, pinned by SHA, and passes `DEPENDABOT_APP_PRIVATE_KEY` by name. See [Dependabot auto-merge](#dependabot-auto-merge) | `workflow-templates/dependabot-automerge.yml` |
+| Merge queue triggers | `merge queue: required checks` | Every workflow that defines a job the `main` ruleset requires (its GitHub Actions checks) has a `merge_group` trigger, or the merge queue waits for a check that never reports | `workflow-templates/verify.yml`, `dco.yml`, `commit-lint.yml`, `gitleaks.yml`, `dependency-review.yml` |
 | Node pin | `Node pin` | No workflow writes a version number after `node-version:`: use `node-version-file: .node-version` | `.node-version` |
 | Node pin: active LTS | `Node pin: active LTS` | `.node-version` holds the major `node.json` calls `active`. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
 | Node LTS lanes | `Node LTS lanes` | Some workflow has `node-version: lts/-K` for each Maintenance line in `node.json` whose end of life has not passed, `lts/-1` for the newest. Comment lines do not count. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
@@ -1065,9 +1068,10 @@ Rules the script cannot check, so a reviewer does:
   reference implementation.
 
 > [!NOTE]
-> The `main` ruleset now asks for one code-owner approval, an approval of the
-> last push, and a branch up to date with `main` before merging. With two
-> owners, every pull request needs the other one.
+> The `main` ruleset asks for one approval from someone with write access and
+> an approval of the last push, and merges through a merge queue. With two
+> owners, every person's pull request needs the other one; a patch or minor
+> Dependabot update is approved by the auto-merge App.
 > Applying it changes the repository the moment `--apply` runs.
 
 ## Failure notice
@@ -1109,7 +1113,7 @@ repository calls it from a small workflow of its own.
 | Identity | A GitHub App, because a Dependabot run's `GITHUB_TOKEN` is read-only, an approval by `GITHUB_TOKEN` needs the org setting `actions.json` keeps off, and a merge by `GITHUB_TOKEN` starts no `push` workflow. Its token is scoped to the one repository and to contents (merge), pull requests (approve) and workflows (a `github-actions` update changes workflow files) |
 | Secrets | `DEPENDABOT_APP_CLIENT_ID` and `DEPENDABOT_APP_PRIVATE_KEY` are **organization Dependabot secrets** with access for all repositories. A run that Dependabot starts reads Dependabot secrets only, never Actions or environment secrets, and access for all repositories covers a new one with no step |
 | DCO | No change: `dco.yml` already skips a commit when both the pull request and the commit are Dependabot's |
-| Up to date | The `main` ruleset requires a branch to be up to date, so each merge leaves the others behind. A merge queue replaces that rule: it tests each pull request on top of the latest default branch, with no rebase and no update-branch commit |
+| Up to date | A required up-to-date branch left every other pull request behind after each merge, and an update-branch commit is not Dependabot's. The `main` ruleset uses a merge queue instead (`merge_queue`, squash, all green): it tests each pull request on top of the latest default branch, with no rebase. Each workflow that runs a required check listens to `merge_group` (`merge queue: required checks`). `DCO sign-off`, `Commit lint`, `Gitleaks` and `Dependency Review` pass at once there, because the queue takes a pull request only after they passed on it; `verify` runs in full. CodeQL default setup reports on its own |
 
 ### One-time setup (an Owner)
 
@@ -1124,8 +1128,20 @@ repository calls it from a small workflow of its own.
 
 > [!IMPORTANT]
 > The App's approval must count as the one approval the `main` ruleset asks
-> for. An App cannot be a code owner, so `require_code_owner_review` has to be
-> off for that. Test both in one repository before rolling out.
+> for, which is why `require_code_owner_review` is off: an App cannot be a code
+> owner. Turn the ruleset on in one repository first, and check that a patch
+> update merges and that CodeQL reports in the merge queue, before every
+> other repository gets `--apply`.
+
+### Rolling out
+
+1. Merge the template's required-check changes first: the template sync opens
+   the pull requests for managed copies, and a repository's own `verify.yml`
+   needs `merge_group` by hand. `merge queue: required checks` reports the
+   ones left.
+2. Then `--apply` the ruleset and `allow_auto_merge` per repository. A ruleset
+   with a merge queue in a repository whose checks do not listen to
+   `merge_group` stops every merge.
 
 ## Why ScanCode and not the other scanners
 

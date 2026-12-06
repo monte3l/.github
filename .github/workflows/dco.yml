@@ -17,6 +17,8 @@ name: DCO
 on:
   pull_request:
     branches: [main]
+  # The merge queue runs the required checks again on its merge commit.
+  merge_group:
 
 permissions:
   contents: read
@@ -31,11 +33,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # In the merge queue this check passes at once: the queue takes a pull
+      # request only after this check passed on it, and adds nothing but the
+      # merge commit GitHub writes. It must still report, or the queue waits.
+      - name: Pass in the merge queue
+        if: github.event_name == 'merge_group'
+        run: echo "checked on the pull request before it entered the merge queue"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name != 'merge_group'
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Check every commit in the pull request is signed off
+        if: github.event_name != 'merge_group'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

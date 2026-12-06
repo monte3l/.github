@@ -436,10 +436,35 @@ check_committed_dist
 workflows_text=""
 workflow_names=""
 scancode_wf=""
+# The required checks a workflow of this repository runs (the `main` ruleset's
+# GitHub Actions contexts, not CodeQL's). The merge queue runs them again on
+# its merge commit, so a workflow that defines one must listen to merge_group,
+# or the queue waits for a check that never reports.
+required_jobs_alt="$(jq -r '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.integration_id == 15368) | .context' "$here/rulesets/main-branch.json" | paste -sd'|' -)"
+merge_group_missing=""
+# note_merge_group WF TEXT: records WF when it defines a required job and has no
+# merge_group trigger.
+note_merge_group() {
+  if grep -Eq "^ {4}name: (${required_jobs_alt})\$" <<<"$2" && ! grep -Eq '^ {2}merge_group:' <<<"$2"; then
+    merge_group_missing+="$1, "
+  fi
+}
+# check_merge_queue_triggers: the item, from what note_merge_group recorded.
+check_merge_queue_triggers() {
+  if [[ -n "$merge_group_missing" ]]; then
+    drift=$((drift + 1))
+    printf 'DRIFT  merge queue: required checks: %s run a required check without a merge_group trigger\n' "${merge_group_missing%, }"
+    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: add merge_group to the on: block, as the templates have it, before the ruleset turns the merge queue on\n' "$repo"
+  else
+    printf 'OK     merge queue: required checks\n'
+    ok=$((ok + 1))
+  fi
+}
 while IFS= read -r wf; do
   wf_text="$(file_content ".github/workflows/$wf" || true)"
   workflows_text+="$wf_text"$'\n'
   workflow_names+="$wf"$'\n'
+  note_merge_group "$wf" "$wf_text"
   # The workflow that runs ScanCode, for `ScanCode: last run`.
   if [[ -z "$scancode_wf" ]] && grep -q 'aboutcode-org/scancode-action' <<<"$wf_text"; then
     scancode_wf="$wf"
@@ -475,6 +500,11 @@ report_workflow "commit lint" "copy workflow-templates/commit-lint.yml, or check
   'name: Commit lint'
 report_workflow "PR labeler" "copy workflow-templates/labeler.yml and start .github/labeler.yml from blueprint/files/labeler.yml" \
   'actions/labeler'
+report_workflow "Dependabot auto-merge" "copy workflow-templates/dependabot-automerge.yml; the App keys are organization Dependabot secrets, see Dependabot auto-merge in blueprint/README.md" \
+  'monte3l/\.github/\.github/workflows/dependabot-merge\.yml@[0-9a-f]{40}' 'DEPENDABOT_APP_PRIVATE_KEY'
+
+check_merge_queue_triggers
+
 report_workflow "failure notice" "copy workflow-templates/failure-notice.yml, or post a failed default-branch run to Slack from a workflow that already runs, see Failure notice in blueprint/README.md" \
   'workflow_run' 'SLACK_ALERTS_WEBHOOK_URL'
 
@@ -730,6 +760,26 @@ else
   printf 'DRIFT  Dependabot: .github/dependabot.yml is missing or has no github-actions ecosystem\n'
   [[ "$mode" == "check" ]] || printf '         needs a commit in %s: start from blueprint/files/dependabot.yml\n' "$repo"
 fi
+
+# Every entry groups its patch and minor updates (blueprint/files/dependabot.yml),
+# so the auto-merge workflow handles one pull request per entry a week instead
+# of one per dependency. Commented-out entries do not count.
+check_dependabot_groups() {
+  local entries groups
+  entries="$(grep -Ec '^ *- package-ecosystem:' <<<"$dependabot" || true)"
+  groups="$(grep -Ec '^ +update-types:' <<<"$dependabot" || true)"
+  if [[ "${entries:-0}" -eq 0 ]]; then
+    skip "Dependabot: grouped updates" "no Dependabot entry"
+  elif [[ "${groups:-0}" -ge "$entries" ]]; then
+    printf 'OK     Dependabot: grouped updates\n'
+    ok=$((ok + 1))
+  else
+    drift=$((drift + 1))
+    printf 'DRIFT  Dependabot: grouped updates: %s of %s entries group their updates\n' "${groups:-0}" "$entries"
+    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: add the minor-and-patch group from blueprint/files/dependabot.yml to every entry\n' "$repo"
+  fi
+}
+check_dependabot_groups
 
 # Dependabot cannot open a pull request for an npm directory under the
 # repository-root .github/: the update job ends at create_pull_request with a
