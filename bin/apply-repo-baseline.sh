@@ -170,7 +170,7 @@ workflows_text=""
 workflow_names=""
 scancode_wf=""
 # The required checks a workflow of this repository runs (the `main` ruleset's
-# GitHub Actions contexts, not CodeQL's). The merge queue runs them again on
+# GitHub Actions contexts; CodeQL is merge protection, not a check). The merge queue runs them again on
 # its merge commit, so a workflow that defines one must listen to merge_group,
 # or the queue waits for a check that never reports.
 required_jobs_alt="$(jq -r '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.integration_id == 15368) | .context' "$here/rulesets/main-branch.json" | paste -sd'|' -)"
