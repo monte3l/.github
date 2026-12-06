@@ -101,6 +101,12 @@
       "paths": [
         "tools/ci/vitest-summary.mjs"
       ]
+    },
+    "working-tracker-items.md": {
+      "mode": "managed",
+      "paths": [
+        ".claude/skills/working-tracker-items/SKILL.md"
+      ]
     }
   },
   "repos": {
