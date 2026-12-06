@@ -1093,7 +1093,7 @@ no filter for the conclusion: a subscription posts every run.
 
 ## Dependabot auto-merge
 
-`.github/workflows/dependabot-automerge.yml` is a shared workflow that approves
+`.github/workflows/dependabot-merge.yml` is a shared workflow that approves
 a Dependabot pull request and turns on native auto-merge, so patch and minor
 updates land without a person. GitHub still merges only once the `main`
 ruleset is satisfied, so an update whose checks fail stays open. Each
@@ -1102,9 +1102,10 @@ repository calls it from a small workflow of its own.
 | Part | Rule |
 | ---- | ---- |
 | Volume | Each `dependabot.yml` entry groups patch and minor updates (`groups.minor-and-patch`, see `files/dependabot.yml`), so a repository gets about one pull request per entry each week. A major update stays a pull request of its own |
-| Who counts as Dependabot | `github.event.pull_request.user.login == 'dependabot[bot]'`, the account that opened the pull request, never `github.actor`. The branch must be in the same repository (no fork) and target the default branch. Every commit must be authored by `dependabot[bot]` with a signature GitHub verified, so a person who pushes to the branch turns it back into a person's pull request |
+| Who counts as Dependabot | The account that opened the pull request (`pull_request.user.login`) and the one whose open or push started the run (`sender.login`) are both `dependabot[bot]`, never `github.actor`, which a re-run changes. The branch is in the same repository (no fork) and targets the default branch. Every commit is authored by `dependabot[bot]`, committed by GitHub (`web-flow`) and carries a signature GitHub verified, because an author field alone can be set by anyone. The approval and the auto-merge are tied to the head commit the run checked, so a push in between makes both fail. A person who pushes to the branch turns it back into a person's pull request |
 | Update type | `dependabot/fetch-metadata` reads the metadata block of Dependabot's commit message. Patch and minor are approved. Major, or a type it cannot read, gets the `major-update` label (`labels.json`) and auto-merge turned off |
 | Trigger | `pull_request` only, with a read-only `GITHUB_TOKEN`. No step checks out or runs code from the pull request, so `pull_request_target` is never needed |
+| Concurrency | One run per pull request; a newer push cancels the older run, so two runs never race to turn auto-merge on and off |
 | Identity | A GitHub App, because a Dependabot run's `GITHUB_TOKEN` is read-only, an approval by `GITHUB_TOKEN` needs the org setting `actions.json` keeps off, and a merge by `GITHUB_TOKEN` starts no `push` workflow. Its token is scoped to the one repository and to contents (merge), pull requests (approve) and workflows (a `github-actions` update changes workflow files) |
 | Secrets | `DEPENDABOT_APP_CLIENT_ID` and `DEPENDABOT_APP_PRIVATE_KEY` are **organization Dependabot secrets** with access for all repositories. A run that Dependabot starts reads Dependabot secrets only, never Actions or environment secrets, and access for all repositories covers a new one with no step |
 | DCO | No change: `dco.yml` already skips a commit when both the pull request and the commit are Dependabot's |
