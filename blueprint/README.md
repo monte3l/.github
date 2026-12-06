@@ -17,7 +17,7 @@ in `m3l-groundwork`.
 | `rulesets/tags.json`     | Tags cannot be moved or deleted; creating one stays allowed so releases can tag                            |
 | `repo-settings.json`     | Merge settings: merge commit and squash allowed, rebase off, delete head branches after merge             |
 | `actions.json`           | Read-only workflow token, workflows cannot approve PRs, approve fork PR runs for all outside contributors, SHA pinning required |
-| `labels.json`            | Labels that Dependabot, the baseline's scheduled audit and the PR labeler apply, coloured with m3l-design's primitives: status colours for `dependencies`, `security`, `freshness` and `accepted`, the brand colour for the four shared `area:*` labels. `freshness` marks every issue a scheduled check opens, so one search (`gh search issues --owner monte3l --state open --label freshness`) lists what is waiting across the organization; `org-audit.yml` prints only the counts, because this repository is public. Labels are create-only, so existing repositories keep their old colours |
+| `labels.json`            | Labels that Dependabot, the baseline's scheduled audit and the PR labeler apply, coloured with m3l-design's primitives: status colours for `dependencies`, `major-update` (a major Dependabot update held for a person, see [Dependabot auto-merge](#dependabot-auto-merge)), `security`, `freshness` and `accepted`, the brand colour for the four shared `area:*` labels. `freshness` marks every issue a scheduled check opens, so one search (`gh search issues --owner monte3l --state open --label freshness`) lists what is waiting across the organization; `org-audit.yml` prints only the counts, because this repository is public. Labels are create-only, so existing repositories keep their old colours |
 | `design-system.json`     | The m3l-design release tag (`vX.Y.Z`) every repository should record in `design/README.md`, and `consumers`, the repositories `design-resync.yml` opens re-sync pull requests in. The tag is checked by the script, never applied. See [Design system](#design-system) |
 | `node.json`              | The Node line `.node-version` pins (`active`, the Active LTS) and each Maintenance line with its end-of-life date. The script checks the pin and a CI lane per line that has not reached its end of life, never applies them. See [Node LTS policy](#node-lts-policy) |
 | `release.json`           | The shared release workflows the script looks for in each repository's workflows (`workflow` is prepare, `finalize` lists the files that end a release), and the repositories exempt from releasing, each with its reason. Checked by the script, never applied. See [Releases](#releases) |
@@ -1090,6 +1090,42 @@ no filter for the conclusion: a subscription posts every run.
 > A `workflow_run` workflow runs from the default branch's copy of the file, so
 > a change to it takes effect only after it merges. Test the `["*"]` pattern in
 > one repository before adopting it everywhere.
+
+## Dependabot auto-merge
+
+`.github/workflows/dependabot-merge.yml` is a shared workflow that approves
+a Dependabot pull request and turns on native auto-merge, so patch and minor
+updates land without a person. GitHub still merges only once the `main`
+ruleset is satisfied, so an update whose checks fail stays open. Each
+repository calls it from a small workflow of its own.
+
+| Part | Rule |
+| ---- | ---- |
+| Volume | Each `dependabot.yml` entry groups patch and minor updates (`groups.minor-and-patch`, see `files/dependabot.yml`), so a repository gets about one pull request per entry each week. A major update stays a pull request of its own |
+| Who counts as Dependabot | The account that opened the pull request (`pull_request.user.login`) and the one whose open or push started the run (`sender.login`) are both `dependabot[bot]`, never `github.actor`, which a re-run changes. The branch is in the same repository (no fork) and targets the default branch. Every commit is authored by `dependabot[bot]`, committed by GitHub (`web-flow`) and carries a signature GitHub verified, because an author field alone can be set by anyone. The approval and the auto-merge are tied to the head commit the run checked, so a push in between makes both fail. A person who pushes to the branch turns it back into a person's pull request |
+| Update type | `dependabot/fetch-metadata` reads the metadata block of Dependabot's commit message. Patch and minor are approved. Major, or a type it cannot read, gets the `major-update` label (`labels.json`) and auto-merge turned off |
+| Trigger | `pull_request` only, with a read-only `GITHUB_TOKEN`. No step checks out or runs code from the pull request, so `pull_request_target` is never needed |
+| Concurrency | One run per pull request; a newer push cancels the older run, so two runs never race to turn auto-merge on and off |
+| Identity | A GitHub App, because a Dependabot run's `GITHUB_TOKEN` is read-only, an approval by `GITHUB_TOKEN` needs the org setting `actions.json` keeps off, and a merge by `GITHUB_TOKEN` starts no `push` workflow. Its token is scoped to the one repository and to contents (merge), pull requests (approve) and workflows (a `github-actions` update changes workflow files) |
+| Secrets | `DEPENDABOT_APP_CLIENT_ID` and `DEPENDABOT_APP_PRIVATE_KEY` are **organization Dependabot secrets** with access for all repositories. A run that Dependabot starts reads Dependabot secrets only, never Actions or environment secrets, and access for all repositories covers a new one with no step |
+| DCO | No change: `dco.yml` already skips a commit when both the pull request and the commit are Dependabot's |
+| Up to date | The `main` ruleset requires a branch to be up to date, so each merge leaves the others behind. A merge queue replaces that rule: it tests each pull request on top of the latest default branch, with no rebase and no update-branch commit |
+
+### One-time setup (an Owner)
+
+1. Create an organization GitHub App (Settings, Developer settings, GitHub
+   Apps): no webhook, installable on this account only, with repository
+   permissions Contents, Pull requests and Workflows set to read and write and
+   nothing else.
+2. Note its client ID, generate a private key, and install it on all
+   repositories, so a new repository is covered.
+3. Add the two organization Dependabot secrets (Settings, Secrets and
+   variables, Dependabot) with repository access set to all repositories.
+
+> [!IMPORTANT]
+> The App's approval must count as the one approval the `main` ruleset asks
+> for. An App cannot be a code owner, so `require_code_owner_review` has to be
+> off for that. Test both in one repository before rolling out.
 
 ## Why ScanCode and not the other scanners
 

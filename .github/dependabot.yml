@@ -10,6 +10,12 @@ updates:
       default-days: 7
     labels:
       - dependencies
+    # Patch and minor updates arrive as one pull request per entry each week,
+    # which the dependabot-automerge workflow approves and merges. A major update
+    # stays a pull request of its own and waits for a person.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   # Dependabot only reads .github/workflows for `/`. A non-root directory is
   # read directly (one level, *.yml), which is how the templates get covered.
   - package-ecosystem: github-actions
@@ -22,6 +28,9 @@ updates:
       default-days: 7
     labels:
       - dependencies
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   # tools/deploy/ pins the exact wrangler version docs.yml installs,
   # through a committed lockfile. Its job holds a Cloudflare API token, so it
   # gets a one-day cooldown.
@@ -35,6 +44,9 @@ updates:
       prefix: ci
     labels:
       - dependencies
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   # The same pin, as a starter: bin/new-repo.sh --docs copies blueprint/files/deploy-tools/ into a new
   # repository, lockfile included, so a new docs site starts on a reviewed wrangler and no `npm install`
   # runs at bootstrap. A bump here changes only what a repository created later copies.
@@ -48,3 +60,6 @@ updates:
       prefix: ci
     labels:
       - dependencies
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

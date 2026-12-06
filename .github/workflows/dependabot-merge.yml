@@ -1,0 +1,152 @@
+name: Dependabot merge
+
+# Reusable workflow: approves a Dependabot pull request and turns on native
+# auto-merge, so a patch or minor update lands without a person once every
+# required check passes. Called from each repository's dependabot-automerge.yml
+# (see workflow-templates/dependabot-automerge.yml).
+#
+# What it never does:
+#   - merge by itself. It turns on auto-merge and GitHub merges only when the
+#     `main` ruleset is satisfied, so a failing update stays open.
+#   - approve a major update. A semver-major or unknown update type gets the
+#     `major-update` label and waits for a person, and auto-merge is turned off.
+#   - check out or run code from the pull request. It reads metadata through the
+#     API only, so the `pull_request` trigger with a read-only GITHUB_TOKEN is
+#     enough and `pull_request_target` is never needed.
+#
+# Who counts as Dependabot, all of these at once:
+#   - `pull_request.user.login`, the account that opened the pull request, and
+#     `sender.login`, the account whose action (open, push) started this run,
+#     are both dependabot[bot]. Neither is `github.actor`, which a re-run by a
+#     person changes (zizmor's bot-conditions audit). A person's push to the
+#     branch starts a run whose sender is that person, so it is held.
+#   - the branch is in this repository, never a fork, and targets the default
+#     branch.
+#   - every commit is authored by dependabot[bot], committed by GitHub
+#     (web-flow) and carries a signature GitHub verified. An author field alone
+#     can be set by anyone, so it is never the only test.
+#   - the approval and the auto-merge are tied to the head commit this run
+#     checked (`commit_id`, `--match-head-commit`): a push in between makes both
+#     fail instead of covering a commit nobody checked.
+#
+# Why an App token and not GITHUB_TOKEN: a pull request opened by Dependabot
+# gets a read-only GITHUB_TOKEN, a review by GITHUB_TOKEN needs the org-wide
+# "Allow GitHub Actions to approve pull requests" setting the baseline keeps
+# off, and a merge by GITHUB_TOKEN would not start the `push` workflows on the
+# default branch. The App keys are Dependabot secrets: a run that Dependabot
+# starts reads Dependabot secrets only, never Actions or environment secrets.
+# The token is scoped to this one repository and to the three permissions below:
+# contents to merge, pull requests to approve, and workflows because a
+# github-actions update changes files under .github/workflows, which GitHub
+# refuses to merge for an App without that permission.
+on:
+  workflow_call:
+    secrets:
+      DEPENDABOT_APP_CLIENT_ID:
+        description: Client ID of the Dependabot auto-merge App, from the organization's Dependabot secrets. Pass it by name
+        required: true
+      DEPENDABOT_APP_PRIVATE_KEY:
+        description: Private key of the Dependabot auto-merge App, from the organization's Dependabot secrets. Pass it by name
+        required: true
+
+permissions: {}
+
+jobs:
+  automerge:
+    name: Approve and auto-merge
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.sender.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run per pull request: a newer push replaces an older run, so two runs
+    # never race to turn auto-merge on and off.
+    concurrency:
+      group: dependabot-merge-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    # GITHUB_TOKEN only reads: fetch-metadata reads the commit and the pull
+    # request. Every write goes through the App token below.
+    permissions:
+      contents: read # fetch-metadata reads the head commit
+      pull-requests: read # fetch-metadata reads the pull request
+    steps:
+      # Parses the metadata block Dependabot writes into its commit message.
+      # For a grouped pull request `update-type` is the largest bump in the group.
+      - name: Read the update metadata
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Mint a token for this repository only
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.DEPENDABOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPENDABOT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Approve and turn on auto-merge, or hold a major update
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+        run: |
+          set -euo pipefail
+
+          hold() {
+            # Auto-merge off first: if anything after it fails, nothing merges.
+            gh pr merge "$PR_NUMBER" --disable-auto >/dev/null 2>&1 || true
+          }
+
+          # Every commit must be Dependabot's own: authored by it, committed and
+          # signed by GitHub. The list is read into a variable first, so a failed
+          # call stops the step instead of reading as an empty list.
+          commits="$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/commits?per_page=100")"
+          total="$(jq 'length' <<<"$commits")"
+          foreign="$(jq '[.[] | select(.author.login != "dependabot[bot]"
+            or .committer.login != "web-flow"
+            or .commit.verification.verified != true
+            or .commit.verification.reason != "valid")] | length' <<<"$commits")"
+          head_listed="$(jq --arg sha "$HEAD_SHA" '[.[] | select(.sha == $sha)] | length' <<<"$commits")"
+          if [ "$total" -eq 0 ] || [ "$total" -ge 100 ] || [ "$foreign" -ne 0 ] || [ "$head_listed" -ne 1 ]; then
+            hold
+            echo "::warning title=Not auto-merged::$foreign of $total commit(s) are not verified Dependabot commits, or the head moved; a person reviews this pull request"
+            exit 0
+          fi
+
+          case "$UPDATE_TYPE" in
+            version-update:semver-patch | version-update:semver-minor)
+              ;;
+            *)
+              hold
+              echo "::notice title=Held for review::update type '${UPDATE_TYPE:-unknown}' is not auto-merged"
+              gh pr edit "$PR_NUMBER" --add-label major-update >/dev/null \
+                || echo "::warning title=Label missing::could not add major-update; the baseline creates it"
+              exit 0
+              ;;
+          esac
+
+          # One approval per head commit, by this App. A push dismisses the old
+          # approval (the ruleset's dismiss_stale_reviews_on_push), and the new
+          # run approves the new head.
+          approved="$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
+            --jq "[.[] | select(.state == \"APPROVED\" and .commit_id == \"${HEAD_SHA}\" and .user.login == \"${APP_SLUG}[bot]\")] | length")"
+          if [ "$approved" -eq 0 ]; then
+            gh api -X POST "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews" \
+              -f commit_id="$HEAD_SHA" -f event=APPROVE \
+              -f body="Automatic approval: ${UPDATE_TYPE#version-update:} update by Dependabot, every commit verified. It merges once the required checks pass." >/dev/null
+          fi
+
+          # With a merge queue on the branch this adds the pull request to the
+          # queue when it is ready; without one it merges when the ruleset is met.
+          gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
+          echo "approved and auto-merge on (${UPDATE_TYPE#version-update:})"
