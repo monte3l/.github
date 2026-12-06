@@ -42,6 +42,8 @@ export const INLINE_ITEMS = [
   "OpenSSF Best Practices",
   "Dependabot",
   "Dependabot: lockfile folders",
+  "Dependabot: grouped updates",
+  "merge queue: required checks",
   "env-janitor: branch policy",
   "env-janitor: org secrets",
   "env-janitor: environment secrets",
