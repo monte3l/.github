@@ -8,7 +8,10 @@ description: >-
   "delete the merged branches", "prune stale remote refs", or when a merged
   branch or stale refs linger -- even when it sounds like a one-line git
   command, because deleting a branch that never merged loses work and this
-  skill checks first. GitHub stance: gh CLI.
+  skill checks first. Also has a sweep mode for every organization
+  repository at once: "clean up merged worktrees and branches in all org
+  projects", "discard the worktrees in the sibling repos". GitHub stance: gh
+  CLI.
 ---
 
 # finishing-work
@@ -158,6 +161,51 @@ identical to a genuine orphan.
 
 One-line summary: worktree removed (if any), branch deleted (or kept, with
 why), refs pruned, work log present/written/skipped, journals swept/left.
+
+## Sweep mode: every repository
+
+Use this instead of the steps above when the request is about all the
+organization's checkouts rather than one pull request ("clean up the
+worktrees and branches of merged work from all organization projects"). Work
+piles up across repositories when many sessions run in parallel, and a
+per-repository cleanup misses most of it.
+
+The checkouts are the folders beside this repository's main checkout (the
+`.github` checkout's parent, `~/workspaces/monte3l/` on the owner's machine)
+that are git repositories with a `monte3l` remote, plus their `*.wt/` and
+`.claude/worktrees/` worktrees. Skip any repository the user excludes.
+
+**1. Collect, read-only.** For each repository, fetch with `--prune`, then
+list:
+
+- each linked worktree (`git worktree list --porcelain`) with its branch,
+  `git status --porcelain` and whether it is locked;
+- each local branch other than `main`, with `git log <branch> ^origin/main
+  --oneline` (commits not on `main`) and its pull request state from
+  `gh pr list --head <branch> --state all --json number,state,mergedAt`
+  (run `gh` as its own Bash call);
+- each remote branch already merged, the same way.
+
+**2. Classify.** A worktree or branch is **removable** only when its pull
+request is merged (or every commit is already on `origin/main`) and the
+worktree has no uncommitted or untracked changes. Everything else is
+**kept**, with the reason: open pull request, commits not on `main`,
+uncommitted changes, locked, or no pull request at all. A squash merge leaves
+commits that look unmerged by ancestry: the merged pull request is the
+evidence, so say when that is the case.
+
+**3. Show one table and ask.** Repository, item (worktree path or branch),
+removable or kept, and why. Delete nothing until the user approves the list;
+they may approve part of it. Deleting a remote branch is a separate yes,
+because it cannot be undone from this machine and other people may use it.
+
+**4. Remove what was approved,** per item with the single-repository steps
+above (`git worktree remove`, then `git branch -d`, `-D` only for a merged
+squash branch), never `--force` on a worktree with changes. Then `git
+worktree prune` and `git fetch --prune` in each repository touched.
+
+**5. Report** the counts per repository: removed, kept, and why each kept
+item stayed.
 
 ## Notes
 
