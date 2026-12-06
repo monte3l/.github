@@ -15,6 +15,12 @@ updates:
       default-days: 7
     labels:
       - dependencies
+    # Patch and minor updates arrive as one pull request per entry each week,
+    # which the dependabot-automerge workflow approves and merges. A major update
+    # stays a pull request of its own and waits for a person.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
 
   # Example for a pinned CI tool folder (see "Tool pins" in blueprint/README.md).
   # - package-ecosystem: npm
@@ -27,3 +33,6 @@ updates:
   #     default-days: 1
   #   labels:
   #     - dependencies
+  #   groups:
+  #     minor-and-patch:
+  #       update-types: [minor, patch]

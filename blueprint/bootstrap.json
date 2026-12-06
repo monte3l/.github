@@ -291,6 +291,10 @@
       "name": "dco"
     },
     {
+      "name": "dependabot-automerge",
+      "requires": "public"
+    },
+    {
       "name": "dependency-review",
       "requires": "public"
     },
