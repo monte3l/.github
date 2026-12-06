@@ -1,0 +1,6 @@
+{
+  "name": "Dependabot auto-merge",
+  "description": "Approve patch and minor Dependabot updates and merge them once the required checks pass, using the organization's shared workflow.",
+  "iconName": "octicon git-merge",
+  "categories": ["Automation"]
+}
