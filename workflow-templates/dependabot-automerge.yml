@@ -34,7 +34,7 @@ jobs:
     permissions:
       contents: read # the shared job's GITHUB_TOKEN reads the commit
       pull-requests: read # and the pull request; every write uses the App token
-    uses: monte3l/.github/.github/workflows/dependabot-merge.yml@0983493f2cc41035a6fde66119ecfe54cbcb823e # dependabot-merge (PR 274 head; re-pin to its merge commit)
+    uses: monte3l/.github/.github/workflows/dependabot-merge.yml@8ca2e8f9a94e295d5f6ae70ad914d31990ed42e2 # dependabot-merge
     secrets:
       DEPENDABOT_APP_CLIENT_ID: ${{ secrets.DEPENDABOT_APP_CLIENT_ID }}
       DEPENDABOT_APP_PRIVATE_KEY: ${{ secrets.DEPENDABOT_APP_PRIVATE_KEY }}
