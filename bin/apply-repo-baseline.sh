@@ -157,6 +157,56 @@ else
   security_feature "security: private vulnerability reporting" private-vulnerability-reporting
 fi
 
+# file_content PATH: the file's text, or nothing and a failing status when absent.
+file_content() {
+  gh api "repos/$repo/contents/$1" --jq .content 2>/dev/null | base64 -d 2>/dev/null
+}
+
+# --- workflows (read once, before the rulesets) -------------------------------
+# The ruleset below turns on a merge queue, which needs every required check to
+# listen to merge_group, so the workflows are read first. The report items that
+# use them come later, with the other repository files.
+workflows_text=""
+workflow_names=""
+scancode_wf=""
+# The required checks a workflow of this repository runs (the `main` ruleset's
+# GitHub Actions contexts, not CodeQL's). The merge queue runs them again on
+# its merge commit, so a workflow that defines one must listen to merge_group,
+# or the queue waits for a check that never reports.
+required_jobs_alt="$(jq -r '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.integration_id == 15368) | .context' "$here/rulesets/main-branch.json" | paste -sd'|' -)"
+merge_group_missing=""
+# note_merge_group WF TEXT: records WF when it defines a required job and has no
+# merge_group trigger.
+note_merge_group() {
+  # A required job by its name (quoted or not, maybe with a comment) or, with no
+  # name, by its job id; merge_group in the on: block or in a flow list.
+  if grep -Eq "^ {4}name: *[\"']?(${required_jobs_alt})[\"']? *(#.*)?\$|^ {2}(${required_jobs_alt}): *(#.*)?\$" <<<"$2" \
+    && ! grep -Eq '^ {2}merge_group:|^on: *\[.*merge_group' <<<"$2"; then
+    merge_group_missing+="$1, "
+  fi
+}
+# check_merge_queue_triggers: the item, from what note_merge_group recorded.
+check_merge_queue_triggers() {
+  if [[ -n "$merge_group_missing" ]]; then
+    drift=$((drift + 1))
+    printf 'DRIFT  merge queue: required checks: %s run a required check without a merge_group trigger\n' "${merge_group_missing%, }"
+    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: add merge_group to the on: block, as the templates have it, before the ruleset turns the merge queue on\n' "$repo"
+  else
+    printf 'OK     merge queue: required checks\n'
+    ok=$((ok + 1))
+  fi
+}
+while IFS= read -r wf; do
+  wf_text="$(file_content ".github/workflows/$wf" || true)"
+  workflows_text+="$wf_text"$'\n'
+  workflow_names+="$wf"$'\n'
+  note_merge_group "$wf" "$wf_text"
+  # The workflow that runs ScanCode, for `ScanCode: last run`.
+  if [[ -z "$scancode_wf" ]] && grep -q 'aboutcode-org/scancode-action' <<<"$wf_text"; then
+    scancode_wf="$wf"
+  fi
+done < <(gh api "repos/$repo/contents/.github/workflows" --jq '.[] | select(.type == "file") | .name' 2>/dev/null || true)
+
 # --- rulesets ----------------------------------------------------------------
 normalize_ruleset() {
   jq -S '{name, target, enforcement, bypass_actors, conditions, rules: (.rules | sort_by(.type))}'
@@ -176,6 +226,20 @@ for file in "$here"/rulesets/*.json; do
   [[ -n "$existing" ]] || break
   desired="$(normalize_ruleset <"$file")"
   name="$(jq -r .name <<<"$desired")"
+  # A merge queue in a repository whose required checks do not listen to
+  # merge_group stops every merge, so --apply leaves the ruleset alone until
+  # `merge queue: required checks` is clean.
+  # A private repository may be on a plan without a merge queue; its ruleset
+  # leaves the rule out rather than fail the whole run.
+  if [[ "$private" == "true" ]] && jq -e 'any(.rules[]; .type == "merge_queue")' <<<"$desired" >/dev/null; then
+    desired="$(jq -S '.rules |= map(select(.type != "merge_queue"))' <<<"$desired")"
+    skip "ruleset: $name: merge queue" "private repository: a merge queue needs a public repository or Enterprise Cloud"
+  fi
+  if [[ "$mode" == "apply" && -n "$merge_group_missing" ]] && jq -e 'any(.rules[]; .type == "merge_queue")' <<<"$desired" >/dev/null; then
+    drift=$((drift + 1))
+    printf 'DRIFT  ruleset: %s: not applied: its merge queue would stop every merge until %s listen to merge_group\n' "$name" "${merge_group_missing%, }"
+    continue
+  fi
   id="$(jq -r --arg n "$name" '.[] | select(.name == $n) | .id' <<<"$existing")"
   if [[ -z "$id" ]]; then
     settle "ruleset: $name" '{"missing": true}' '{"missing": false}' POST "repos/$repo/rulesets" "$desired"
@@ -258,11 +322,6 @@ fi
 # GitHub never inherits these, so the script can only say which are missing. The
 # starting points live in blueprint/files/ and workflow-templates/.
 
-# file_content PATH: the file's text, or nothing and a failing status when absent.
-file_content() {
-  gh api "repos/$repo/contents/$1" --jq .content 2>/dev/null | base64 -d 2>/dev/null
-}
-
 # report_file LABEL HINT PATH...: OK when any PATH exists, DRIFT otherwise.
 report_file() {
   local label="$1" hint="$2" path
@@ -279,7 +338,7 @@ report_file() {
   [[ "$mode" == "check" ]] || printf '         needs a commit in %s: %s\n' "$repo" "$hint"
 }
 
-report_file "CODEOWNERS" "start from blueprint/files/CODEOWNERS; the main ruleset requires a code-owner approval" \
+report_file "CODEOWNERS" "start from blueprint/files/CODEOWNERS; GitHub asks the code owners to review each pull request" \
   .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS
 report_file "security policy" "start from blueprint/files/SECURITY.md, with an absolute advisory URL; the org default has no link, so a repository inheriting it scores 4 on Scorecard's Security-Policy" \
   SECURITY.md .github/SECURITY.md docs/SECURITY.md
@@ -432,44 +491,8 @@ check_committed_dist
 
 # The checks below look for the control, not a file name: a repository may run
 # it from its own workflow (for example a `reuse lint` step inside `verify.yml`)
-# and a second copy of the template would only duplicate it.
-workflows_text=""
-workflow_names=""
-scancode_wf=""
-# The required checks a workflow of this repository runs (the `main` ruleset's
-# GitHub Actions contexts, not CodeQL's). The merge queue runs them again on
-# its merge commit, so a workflow that defines one must listen to merge_group,
-# or the queue waits for a check that never reports.
-required_jobs_alt="$(jq -r '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.integration_id == 15368) | .context' "$here/rulesets/main-branch.json" | paste -sd'|' -)"
-merge_group_missing=""
-# note_merge_group WF TEXT: records WF when it defines a required job and has no
-# merge_group trigger.
-note_merge_group() {
-  if grep -Eq "^ {4}name: (${required_jobs_alt})\$" <<<"$2" && ! grep -Eq '^ {2}merge_group:' <<<"$2"; then
-    merge_group_missing+="$1, "
-  fi
-}
-# check_merge_queue_triggers: the item, from what note_merge_group recorded.
-check_merge_queue_triggers() {
-  if [[ -n "$merge_group_missing" ]]; then
-    drift=$((drift + 1))
-    printf 'DRIFT  merge queue: required checks: %s run a required check without a merge_group trigger\n' "${merge_group_missing%, }"
-    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: add merge_group to the on: block, as the templates have it, before the ruleset turns the merge queue on\n' "$repo"
-  else
-    printf 'OK     merge queue: required checks\n'
-    ok=$((ok + 1))
-  fi
-}
-while IFS= read -r wf; do
-  wf_text="$(file_content ".github/workflows/$wf" || true)"
-  workflows_text+="$wf_text"$'\n'
-  workflow_names+="$wf"$'\n'
-  note_merge_group "$wf" "$wf_text"
-  # The workflow that runs ScanCode, for `ScanCode: last run`.
-  if [[ -z "$scancode_wf" ]] && grep -q 'aboutcode-org/scancode-action' <<<"$wf_text"; then
-    scancode_wf="$wf"
-  fi
-done < <(gh api "repos/$repo/contents/.github/workflows" --jq '.[] | select(.type == "file") | .name' 2>/dev/null || true)
+# and a second copy of the template would only duplicate it. The workflows were
+# read before the rulesets (see "workflows" above).
 
 # report_workflow LABEL HINT PATTERN...: OK when every PATTERN (an extended
 # regex) matches somewhere in the repository's workflows, DRIFT otherwise.
@@ -767,7 +790,7 @@ fi
 check_dependabot_groups() {
   local entries groups
   entries="$(grep -Ec '^ *- package-ecosystem:' <<<"$dependabot" || true)"
-  groups="$(grep -Ec '^ +update-types:' <<<"$dependabot" || true)"
+  groups="$(grep -Ec '^ +groups:' <<<"$dependabot" || true)"
   if [[ "${entries:-0}" -eq 0 ]]; then
     skip "Dependabot: grouped updates" "no Dependabot entry"
   elif [[ "${groups:-0}" -ge "$entries" ]]; then

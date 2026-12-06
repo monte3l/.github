@@ -1141,7 +1141,10 @@ repository calls it from a small workflow of its own.
    ones left.
 2. Then `--apply` the ruleset and `allow_auto_merge` per repository. A ruleset
    with a merge queue in a repository whose checks do not listen to
-   `merge_group` stops every merge.
+   `merge_group` stops every merge, so `--apply` leaves the `main` ruleset
+   alone (and reports it) while `merge queue: required checks` is drift. A
+   private repository's ruleset leaves the merge queue out, because its plan
+   may not have one.
 
 ## Why ScanCode and not the other scanners
 
@@ -1760,7 +1763,7 @@ A list that every change touches is a merge conflict waiting to happen: the one 
 - **Check scripts by glob, not by name.** `bash -n` reads one script and takes the rest as arguments, so a list on one line checked only the first. Loop over `bin/**/*.sh` with `shopt -s globstar nullglob` and pass the same array to `shellcheck`. Fail when a glob matches nothing, so a moved folder cannot turn the check into a pass. `.github/workflows/verify.yml` is the example.
 - **A file that only grows at its end can merge by union.** In `.gitattributes`, `docs/log.md merge=union` keeps both sides' added lines instead of conflicting. Git does not order them, so use it only where a check or a reader copes with that (`knowledge/log.md` here, whose entries `bin/knowledge-parity.mjs` checks for date order). The `gitattributes` starter carries the line as a comment, because a path other repositories lack would be noise.
 
-A merge queue would remove the remaining catch-up merges. It is not adopted: every required workflow needs a `merge_group` trigger first.
+The `main` ruleset now merges through a merge queue, which removes the remaining catch-up merges: every workflow that runs a required check listens to `merge_group` (see [Dependabot auto-merge](#dependabot-auto-merge)).
 
 ## Claude Code managed settings
 

@@ -88,6 +88,12 @@ describe("Dependabot: grouped updates", () => {
     assert.match(out, /DRIFT  Dependabot: grouped updates: 1 of 2 entries group their updates\n/);
   });
 
+  it("does not count an ignore rule's update-types as a group", () => {
+    const ignore = `  - package-ecosystem: npm\n    directory: /\n    ignore:\n      - dependency-name: "*"\n        update-types: ["version-update:semver-major"]\n`;
+    const { out } = groups(`version: 2\nupdates:\n${entry("github-actions", true)}${ignore}`);
+    assert.match(out, /DRIFT  Dependabot: grouped updates: 1 of 2 entries/);
+  });
+
   it("ignores a commented-out entry", () => {
     const { out } = groups(`version: 2\nupdates:\n${entry("github-actions", true)}  # - package-ecosystem: npm\n`);
     assert.match(out, /OK {5}Dependabot: grouped updates\n/);
@@ -116,10 +122,48 @@ describe("merge queue: required checks", () => {
     assert.match(out, /counts ok=0 drift=1/);
   });
 
+  it("finds a required job by a quoted name or by its job id, and reads a flow-style on: list", () => {
+    const quoted = `on:\n  pull_request:\njobs:\n  x:\n    name: "Gitleaks" # the required check\n`;
+    const byId = `on:\n  pull_request:\njobs:\n  verify:\n    runs-on: ubuntu-latest\n`;
+    const flow = `on: [pull_request, merge_group]\njobs:\n  x:\n    name: Commit lint\n`;
+    const { out } = triggers({ "a.yml": quoted, "b.yml": byId, "c.yml": flow });
+    assert.match(out, /DRIFT  merge queue: required checks: a\.yml, b\.yml run/);
+  });
+
   it("is clean for this repository's own workflows", () => {
     const names = ["verify", "dco", "commit-lint", "gitleaks", "dependency-review", "labeler"];
     const files = Object.fromEntries(names.map((n) => [`${n}.yml`, read(`.github/workflows/${n}.yml`)]));
     assert.match(triggers(files).out, /OK {5}merge queue: required checks\n/);
+  });
+});
+
+/** Runs the script's rulesets section against a repository with no ruleset; settle only records its label. */
+function rulesets({ mode, missing = "", isPrivate = false }) {
+  const section = script.slice(script.indexOf("# --- rulesets"), script.indexOf("# --- labels"));
+  return bash(`mode=${mode} private=${isPrivate} merge_group_missing=${JSON.stringify(missing)}
+gh() { echo '[]'; }
+settle() { printf 'SETTLE %s %s\\n' "$1" "$(jq -c '[.rules[]? | .type]' <<<"\${6:-{\"rules\":[]}}")"; }
+${section}`);
+}
+
+describe("--apply and the merge queue", () => {
+  it("does not apply a ruleset with a merge queue while a required check misses merge_group", () => {
+    const { status, out, err } = rulesets({ mode: "apply", missing: "verify.yml, " });
+    assert.equal(status, 0, err);
+    assert.match(out, /DRIFT  ruleset: main: not applied: its merge queue would stop every merge until verify\.yml listen/);
+    assert.doesNotMatch(out, /SETTLE ruleset: main/);
+  });
+
+  it("applies it once the triggers are there, and a check run still reports it", () => {
+    assert.match(rulesets({ mode: "apply" }).out, /SETTLE ruleset: main .*"merge_queue"/);
+    assert.match(rulesets({ mode: "check", missing: "verify.yml, " }).out, /SETTLE ruleset: main/);
+  });
+
+  it("leaves the merge queue out of a private repository's ruleset", () => {
+    const { out } = rulesets({ mode: "apply", isPrivate: true, missing: "verify.yml, " });
+    assert.match(out, /SKIP {3}ruleset: main: merge queue/);
+    assert.match(out, /SETTLE ruleset: main /);
+    assert.doesNotMatch(out, /SETTLE ruleset: main .*merge_queue/);
   });
 });
 
