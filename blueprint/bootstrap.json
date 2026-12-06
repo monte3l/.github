@@ -76,6 +76,10 @@
       "to": "tools/ci/vitest-summary.mjs"
     },
     {
+      "from": "blueprint/files/working-tracker-items.md",
+      "to": ".claude/skills/working-tracker-items/SKILL.md"
+    },
+    {
       "from": "blueprint/files/ROADMAP.md",
       "to": "ROADMAP.md",
       "substitute": [
