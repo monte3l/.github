@@ -49,6 +49,7 @@ export default {
     { glob: "blueprint/files/ROADMAP.md", reason: "ROADMAP.md skeleton with placeholders, copied rather than read" },
     { glob: "blueprint/files/decisions/**", reason: "decision-record skeletons with placeholders, copied rather than read" },
     { glob: "blueprint/files/design.md", reason: "design-document skeleton with placeholders, copied rather than read" },
+    { glob: "blueprint/files/working-tracker-items.md", reason: "Claude Code skill starter, copied to .claude/skills/ rather than read" },
     { glob: "blueprint/files/knowledge/**", reason: "knowledge-base skeleton with placeholders, copied rather than read" },
     { glob: ".github/pull_request_template.md", reason: "GitHub pull request template" },
     { glob: ".github/PULL_REQUEST_TEMPLATE/**", reason: "GitHub pull request template variants, chosen with ?template=" },

@@ -138,3 +138,23 @@ describe("guard starters", () => {
     });
   }
 });
+
+describe("working-tracker-items skill starter", () => {
+  const live = ".claude/skills/working-tracker-items/SKILL.md";
+  it("is identical to the skill that runs here, and bootstrap.json and sync.json write it to the same path", () => {
+    // Every org repository gets this copy through the template sync, so a starter that
+    // drifted from the live skill would hand out a different close-out rule than the one used here.
+    assert.equal(read("blueprint/files/working-tracker-items.md"), read(live));
+    const entry = JSON.parse(read("blueprint/bootstrap.json")).starters.find((s) => s.from === "blueprint/files/working-tracker-items.md");
+    assert.equal(entry?.to, live);
+    const starter = JSON.parse(read("blueprint/sync.json")).starters["working-tracker-items.md"];
+    assert.equal(starter?.mode, "managed");
+    assert.equal(starter.paths[0], live, "the first sync path is where bootstrap writes it");
+  });
+
+  it("names itself as its folder does, and keeps tracker detail out of public text", () => {
+    const skill = read(live);
+    assert.match(skill, /^---\nname: working-tracker-items\n/);
+    assert.match(skill, /Nothing private crosses into public text/);
+  });
+});
