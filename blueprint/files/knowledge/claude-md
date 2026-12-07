@@ -57,4 +57,4 @@ Setting `reviewed` means you re-read the sources, or checked that they have not 
 
 ## Checks
 
-None yet. This skeleton ships without a parity check, because the repository has no `verify` lane until the groundwork bootstrap. When one exists, wire a check for frontmatter, existing sources, the index and log order into it.
+None yet. No parity check covers the wiki, so nothing checks its frontmatter, its sources, the index or the log order. When the repository adds one, wire it into the `verify` workflow.

@@ -548,8 +548,8 @@ The rules for edits are under [Changing a default](#changing-a-default). See
 - [`design/README.md`](design/README.md) -- this repository's m3l-design marker.
 - [`profile/README.md`](profile/README.md) -- the organization profile page,
   which is also the home page of monte3l.com.
-- [`CLAUDE.md`](CLAUDE.md) -- the script's internals and conventions, written
-  for Claude Code agents.
+- [`CLAUDE.md`](CLAUDE.md) -- the conventions, written for Claude Code agents.
+  The script's internals are in `.claude/rules/blueprint-internals.md`.
 
 ## License
 
