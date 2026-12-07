@@ -23,7 +23,7 @@ No TypeScript toolchain files (tsconfig, ESLint or vitest config, verify steps) 
 
 ## Existing Claude Code harness
 
-State after this run (the table in `CLAUDE.md` is the authoritative list; the "Harness grade" below is the CLI's pre-install count and is kept verbatim):
+State after this run (the table in `.claude/rules/harness.md`, moved there from `CLAUDE.md`, is the authoritative list; the "Harness grade" below is the CLI's pre-install count and is kept verbatim):
 
 - **Agents:** `template-invariants-reviewer` (read-only, `claude-opus-5-5`) and `Explore` (read-only search, `claude-haiku-5-5`, overrides the built-in; new this run).
 - **Skills (13):** `creating-projects`, `creating-prs`, `customize` (1.6.1 copy), `finishing-work`, `harness-guidance`, `knowledge`, `org-drift`, `reviewing-dependabot-prs`, `triaging-ci`, `triaging-scan-alerts`, `watching-pr-checks`, `writing-commits`, plus the `subagent-rows` mod (`statusline` pack).
