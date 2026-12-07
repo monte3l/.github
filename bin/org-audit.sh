@@ -32,12 +32,13 @@
 #
 # Exit codes: 0 no drift, 1 drift, 2 usage or a missing tool, 3 a repository
 # could not be checked (takes precedence over 1, so a broken audit is never
-# read as a clean one).
+# read as a clean one). A baseline that printed no OK, DRIFT or SKIP line
+# counts as could not be checked, whatever its exit code.
 set -eEuo pipefail
 trap 'exit 3' ERR
 
 usage() {
-  sed -n '5,35p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '5,36p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -87,8 +88,17 @@ for name in $names; do
   code=0
   "$baseline" "$owner/$name" >"$work/$name.out" 2>"$work/$name.err" || code=$?
 
-  if [[ "$code" -ne 0 && "$code" -ne 1 ]]; then
+  n_ok="$(grep -c '^OK  ' "$work/$name.out" || true)"
+  n_drift="$(grep -c '^DRIFT  ' "$work/$name.out" || true)"
+  n_skip="$(grep -c '^SKIP  ' "$work/$name.out" || true)"
+
+  # A baseline that exits 0 or 1 but printed no OK, DRIFT or SKIP line checked
+  # nothing. Counting it as checked would read as a clean repository.
+  if [[ "$code" -ne 0 && "$code" -ne 1 ]] || [[ $((n_ok + n_drift + n_skip)) -eq 0 ]]; then
     reason="$(grep -v '^[[:space:]]*$' "$work/$name.err" | tail -n 1 || true)"
+    if [[ -z "$reason" && ( "$code" -eq 0 || "$code" -eq 1 ) ]]; then
+      reason="the baseline exited with code $code and printed no OK, DRIFT or SKIP line"
+    fi
     [[ -n "$reason" ]] || reason="the baseline exited with code $code"
     error_rows+="| $name | $(cell "$reason") |"$'\n'
     summary+="| $name | - | - | - |"$'\n'
@@ -96,9 +106,6 @@ for name in $names; do
     continue
   fi
 
-  n_ok="$(grep -c '^OK  ' "$work/$name.out" || true)"
-  n_drift="$(grep -c '^DRIFT  ' "$work/$name.out" || true)"
-  n_skip="$(grep -c '^SKIP  ' "$work/$name.out" || true)"
   summary+="| $name | $n_ok | $n_drift | $n_skip |"$'\n'
   total_skipped=$((total_skipped + n_skip))
   total_drift=$((total_drift + n_drift))
