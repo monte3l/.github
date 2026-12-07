@@ -12,7 +12,7 @@ sources:
 
 **Status:** Decision · **Reviewed:** 2026-12-03
 
-The organization plans to move its secret scanning from Gitleaks to Betterleaks v2, and to start only when v2.0.0 is released and at least seven days old. Betterleaks is [maintained by the people who made Gitleaks](../raw/betterleaks-readme.md), but [v2 changes how a config is found and written](../raw/betterleaks-v2-migration.md), so a move to v1 first would mean migrating every config twice. [No Betterleaks GitHub Action from the project was found](../raw/betterleaks-goreleaser-and-releases.md), so the plan runs a pinned release binary and checks its signature. This page records what the sources say. The steps are tracked outside this repository.
+The organization plans to move its secret scanning from Gitleaks to Betterleaks v2, and to start only when v2.0.0 is released and at least seven days old. Betterleaks is [maintained by the people who made Gitleaks](../raw/betterleaks-readme.md), but [v2 changes how a config is found and written](../raw/betterleaks-v2-migration.md). A move to v1 first would therefore mean migrating every config twice. [No Betterleaks GitHub Action from the project was found](../raw/betterleaks-goreleaser-and-releases.md) in a search on one day. The plan therefore runs a pinned release binary and checks its signature. This page records what the sources say. The steps are tracked outside this repository.
 
 ## What the sources say
 

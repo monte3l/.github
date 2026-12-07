@@ -24,8 +24,8 @@ The settings the baseline checks (rulesets, merge settings, Actions policy, labe
 
 | Option | What it would add | Why not |
 | --- | --- | --- |
-| [OpenSSF Allstar](../raw/ossf-allstar.md) | Enforcement of branch protection, SECURITY.md and similar | Its list of policies has no rulesets, merge settings, labels or REUSE, and it has to be self-hosted |
-| [safe-settings](../raw/github-safe-settings.md) | Policy as code with drift reversion | It is built to apply settings (it can dry-run and revert drift), not to audit read-only, and has to be run as an App or a scheduled Action |
+| [OpenSSF Allstar](../raw/ossf-allstar.md) | Enforcement of branch protection, SECURITY.md and similar | Its list of ten policies names no rulesets, merge settings, labels or REUSE, and the hosted app is reported as retired, so it would have to be self-hosted |
+| [safe-settings](../raw/github-safe-settings.md) | Policy as code with drift reversion | It is built to apply settings (it can dry-run on pull requests and revert drift), its page describes no read-only audit mode, and it has to be run as an App or a scheduled Action |
 | [scorecard-monitor](../raw/ossf-scorecard-monitor.md) | Score aggregation | Still a beta, with no release in about two and a half years |
 | Organization rulesets | Central enforcement | [Needs the Team plan](../raw/github-rulesets-plans.md): the organization is on Free and the API answered 403 |
 
@@ -49,7 +49,7 @@ The lesson is to get the real item names before fixing. They cannot come from th
 
 **Organization custom properties can be defined on the Free plan.** On 2026-11-25 `PUT /orgs/monte3l/properties/schema/zz-plan-probe` answered 200, and the property was deleted again ([the observation](../raw/github-custom-properties-observation.md)). Reading the schema had already worked the day before.
 
-GitHub's own pages state no plan rule. [The guide](../raw/github-custom-properties-guide.md) names a plan only for Copilot's suggested values, and [the REST page](../raw/github-custom-properties-rest.md) asks only for an organization administrator or the `custom_properties_org_definitions_manager` permission. So the answer rests on the observation, and a later plan change would not show in the docs.
+GitHub's own pages state no plan rule. [The guide](../raw/github-custom-properties-guide.md) names a plan only for Copilot's suggested values, and [the REST page](../raw/github-custom-properties-rest.md), as summarized, asks an organization administrator or the `custom_properties_org_definitions_manager` permission to define properties and states no plan. So the answer rests on the observation, and a later plan change would not show in the docs.
 
 This does not change the decision above. Custom properties would be a way to tag repositories (for example by kind), not a way to enforce or audit settings, and the audit stays a script.
 

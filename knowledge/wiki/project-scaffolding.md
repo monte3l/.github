@@ -17,7 +17,7 @@ A new project is scaffolded in three steps, and the groundwork bootstrap comes a
 
 - The baseline adds the `main` ruleset, which requires `verify` among its checks ([ruleset](../../blueprint/rulesets/main-branch.json)). The `verify` workflow a new repository gets fails on purpose until a real step replaces its placeholder ([template](../../workflow-templates/verify.yml)).
 - So after the baseline, a pull request that adds the design document, the README or the knowledge files cannot merge, and fixing `verify` is bootstrap work. The first push is the only direct push a repository gets.
-- The script therefore writes everything into a folder first and refuses to create the repository while five gated documents (README, ROADMAP, `SECURITY.md`, `docs/design.md`, `.claude/CLAUDE.md`) still hold placeholders. `SECURITY.md` joined the first four after a real run left its prompts as baseline drift ([trial](../raw/scaffolding-trial-observation.md)). The mechanics are in [New repository](../../blueprint/README.md#new-repository) and [Starting a new project](../../blueprint/new-project.md).
+- The script therefore writes everything into a folder first and refuses to create the repository while five gated documents (README, ROADMAP, `SECURITY.md`, `docs/design.md`, `.claude/CLAUDE.md`) still hold placeholders. A real run left `SECURITY.md` with unfilled prompts, reported as baseline drift, which led to gating it ([trial](../raw/scaffolding-trial-observation.md)). The other four were gated before that run. The mechanics are in [New repository](../../blueprint/README.md#new-repository) and [Starting a new project](../../blueprint/new-project.md).
 
 ## What the documents follow
 
@@ -27,7 +27,7 @@ A new project is scaffolded in three steps, and the groundwork bootstrap comes a
 
 ## Why the bootstrap is an adopt run, and what that costs
 
-- Fresh mode refuses a folder that is not empty, and a `.git` entry makes the CLI choose adopt mode ([groundwork](../raw/groundwork-modes-observation.md)). A scaffolded repository has both, so the old `--scaffold` flag, which ran the CLI inside the script, was removed: scaffolding and bootstrapping are separate phases.
+- Fresh mode refuses a folder that is not empty unless `--force` is given, and a `.git` entry makes the CLI choose adopt mode ([groundwork](../raw/groundwork-modes-observation.md)). A scaffolded repository has both, so the old `--scaffold` flag, which ran the CLI inside the script, was removed: scaffolding and bootstrapping are separate phases.
 - Adopt mode surveys the repository and never overwrites a project file. It reads the README, `CONTRIBUTING.md`, the `CLAUDE.md` headings, the `.claude/` tree and the decision records, and does not read `ROADMAP.md`, `design/` or `knowledge/`.
 - Adopt mode does not write the lock and base snapshot that fresh mode writes, but updates accept an adopted project. The cost is that the update classifier marks changes to files the project owns as `review` instead of applying them, so later updates need more attention.
 
