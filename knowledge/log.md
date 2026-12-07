@@ -125,3 +125,7 @@ Five cards: the README, the v2 migration guide, the configuration reference (the
 ## [2026-12-03] decision | Move to Betterleaks v2 once v2.0.0 is seven days old
 
 Secret scanning will move to Betterleaks v2 only after v2.0.0 is released and has been out seven days, which matches the pin freshness rule. v2 is at release candidate 16 and changes config discovery, so a move to v1 first would mean two config migrations. The page records the plan's facts and what is unverified. The work is tracked outside this repository.
+
+## [2026-12-07] lint | Claim check of 48 claims, 12 partial
+
+The claim check judged 48 claims: 36 supported, 12 partial, none unsupported. Ten sentences now say only what their card says, or move the page's own conclusion into a sentence of its own. Two partial verdicts are left as written, because the bold label they carry is a decision this organization made. No `reviewed` date was changed.
