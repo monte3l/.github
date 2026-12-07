@@ -120,7 +120,13 @@ fails on `.git/worktrees/<name>`, which leaves it half removed (M3L-166). The
 managed policy lists `git worktree remove *` and `git worktree prune` in
 `sandbox.excludedCommands`, but an exclusion applies only when every command
 in the call matches it, so a `git worktree remove x && git worktree prune`
-stays sandboxed. `git worktree unlock` is not excluded: if it fails on
+stays sandboxed. Use the plain form, from inside the repository:
+`git -C <repo> worktree remove <path>` and `cd <repo> && git worktree remove
+<path>` both stay sandboxed (M3L-173), because the entry matches only when
+`worktree` is git's first argument and Claude Code keeps any call with a `cd`
+in the sandbox. To clean up another repository, `cd` into it in a call of its
+own, then run the `git worktree` command in the next call.
+`git worktree unlock` is not excluded: if it fails on
 `Operation not permitted`, retry it the same way. On a machine
 where that policy is not live yet, the remove fails with `Operation not
 permitted`: retry that one command with the sandbox off, which asks for
@@ -225,7 +231,8 @@ because it cannot be undone from this machine and other people may use it.
 above (`git worktree remove`, then `git branch -d`, `-D` only for a merged
 squash branch), never `--force` on a worktree with changes. Each `git
 worktree` command is its own call, outside the sandbox, as described there.
-Then `git worktree prune` and `git fetch --prune` in each repository touched.
+Then `git worktree prune` and `git fetch --prune` in each repository touched,
+from inside that repository (a `cd` in its own call first, never `git -C`).
 
 **5. Report** the counts per repository: removed, kept, and why each kept
 item stayed.
