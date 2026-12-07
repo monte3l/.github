@@ -136,6 +136,7 @@ describe("managed settings: sandbox", () => {
       "git add *", "git checkout *", "git switch *", "git merge *", "git rebase *", "git reset *",
       "git restore *", "git stash *", "git branch *", "git tag *", "git rm *", "git mv *",
       "git cherry-pick *", "git revert *",
+      "git worktree remove *", "git worktree prune",
       "gh *", "docker *",
     ]);
   });

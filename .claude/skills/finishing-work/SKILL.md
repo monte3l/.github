@@ -112,6 +112,28 @@ git worktree remove <worktree-path>          # confirm with the user first -- se
 git worktree prune
 ```
 
+**Run each `git worktree` command as its own Bash call, outside the
+sandbox.** The Claude Code sandbox leaves the repository's `.git/worktrees`
+read-only, apart from the worktree the session itself is in. A sandboxed
+`git worktree remove` of any other worktree deletes its files first and then
+fails on `.git/worktrees/<name>`, which leaves it half removed (M3L-166). The
+managed policy lists `git worktree remove *` and `git worktree prune` in
+`sandbox.excludedCommands`, but an exclusion applies only when every command
+in the call matches it, so a `git worktree remove x && git worktree prune`
+stays sandboxed. `git worktree unlock` is not excluded: if it fails on
+`Operation not permitted`, retry it the same way. On a machine
+where that policy is not live yet, the remove fails with `Operation not
+permitted`: retry that one command with the sandbox off, which asks for
+approval, rather than leaving it.
+
+If a remove did fail halfway, the directory is gone or partial while
+`git worktree list` still shows the entry. Do not recreate the folder. Check
+that nothing on its branch is lost (`git log <branch> ^origin/main
+--oneline`), then run `git worktree prune` outside the sandbox: it drops the
+entries whose directory no longer exists. A partial directory that is still
+there needs `git worktree remove --force <path>`, and only after the user
+confirms, because `--force` discards whatever is left in it.
+
 Then delete the branch itself:
 
 ```bash
@@ -201,8 +223,9 @@ because it cannot be undone from this machine and other people may use it.
 
 **4. Remove what was approved,** per item with the single-repository steps
 above (`git worktree remove`, then `git branch -d`, `-D` only for a merged
-squash branch), never `--force` on a worktree with changes. Then `git
-worktree prune` and `git fetch --prune` in each repository touched.
+squash branch), never `--force` on a worktree with changes. Each `git
+worktree` command is its own call, outside the sandbox, as described there.
+Then `git worktree prune` and `git fetch --prune` in each repository touched.
 
 **5. Report** the counts per repository: removed, kept, and why each kept
 item stayed.

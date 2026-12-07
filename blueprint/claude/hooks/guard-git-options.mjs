@@ -43,7 +43,7 @@ import { pathToFileURL } from "node:url";
 /** The git subcommands in `sandbox.excludedCommands`. A test keeps this list equal to that one. */
 export const EXCLUDED_SUBCOMMANDS = [
   "push", "fetch", "pull", "commit", "add", "checkout", "switch", "merge", "rebase", "reset",
-  "restore", "stash", "branch", "tag", "rm", "mv", "cherry-pick", "revert",
+  "restore", "stash", "branch", "tag", "rm", "mv", "cherry-pick", "revert", "worktree",
 ];
 
 const BUILTIN_STRATEGIES = new Set(["ort", "recursive", "resolve", "octopus", "ours", "subtree"]);
