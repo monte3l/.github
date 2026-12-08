@@ -241,8 +241,17 @@ describe("claimFindings", () => {
 
   it("reports a check that is too old and one dated in the future", () => {
     const clean = { ...counts, partial: 0, unsupported: 0, not_checked_uncited: 0, not_checked_own: 0 };
-    assert.match(claimFindings({ ...input, counts: clean, today: "2027-06-01" })[0], /last ran on 2026-11-30, 183 days ago/);
-    assert.match(claimFindings({ ...input, counts: clean, today: "2026-11-01" })[0], /after today/);
+    assert.deepEqual(claimFindings({ ...input, counts: clean, today: "2027-06-01" }), ["CLAIMS  the claim check last ran on 2026-11-30 (limit 180 days)"]);
+    assert.deepEqual(claimFindings({ ...input, counts: clean, today: "2026-11-01" }), ["CLAIMS  the claim check is dated 2026-11-30, which is in the future"]);
+  });
+
+  it("prints the same text for the same findings on any day, so the issue is not edited", () => {
+    const clean = { ...counts, partial: 0, unsupported: 0, not_checked_uncited: 0, not_checked_own: 0 };
+    const at = (today) => claimFindings({ ...input, counts: { ...clean, unsupported: 1 }, staleClaims: 2, today }).join("\n");
+    assert.equal(at("2027-06-01"), at("2027-06-02"));
+    const future = (today) => claimFindings({ ...input, counts: clean, today }).join("\n");
+    assert.equal(future("2026-11-01"), future("2026-11-02"));
+    assert.doesNotMatch(at("2027-06-01") + future("2026-11-01"), /2027-06-01|2026-11-01|days ago|today/);
   });
 
   it("reports stale claims even when the check never ran", () => {
@@ -478,6 +487,22 @@ describe("bin/knowledge-report.mjs and the claim check", () => {
       assert.equal(report.status, 0, report.stdout + report.stderr);
       assert.match(report.stdout, /NOTE {4}45 sentences were not checked: 42 cite no card, 3 are our own statements/);
       assert.match(report.stdout, /\n0 to review/);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  it("prints the same report on two days when nothing changed, so the tracking issue is left alone", () => {
+    const counts = '{"checked_on":"2026-11-30","checked":2,"partial":0,"unsupported":1,"not_checked_uncited":0,"not_checked_own":0}\n';
+    const root = sandbox({ ...WIKI, ...CARDS, "knowledge/claims-check.json": counts });
+    try {
+      const first = run(root, "knowledge-report.mjs", ["--today", "2027-08-01"]);
+      const second = run(root, "knowledge-report.mjs", ["--today", "2027-08-02"]);
+      assert.equal(first.status, 1, first.stdout + first.stderr);
+      assert.match(first.stdout, /last ran on 2026-11-30 \(limit 180 days\)/);
+      assert.equal(second.status, first.status);
+      assert.equal(second.stdout, first.stdout);
+      assert.doesNotMatch(first.stdout, /2027-08-01|days ago|today/);
     } finally {
       rmSync(root, { recursive: true });
     }

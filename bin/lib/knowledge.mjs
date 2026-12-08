@@ -188,6 +188,10 @@ export function daysBetween(from, to) {
  * good), a page whose date cannot be read, cards no wiki page cites, and a page
  * that cites a card that is gone.
  *
+ * A line names only dates that stay put (the `reviewed` date), never today or an
+ * age in days, so the same findings give the same text on any day and the
+ * tracking issue, which is edited only when its body changes, stays quiet.
+ *
  * @param {{ pages: Array<{ rel: string, reviewed: string | null, sources: string[] }>, cards: string[], today: string, maxAgeDays: number }} input
  * @returns {string[]} one line each: `STALE`, `FUTURE`, `INVALID`, `ORPHAN` or `DEAD`
  */
@@ -199,8 +203,8 @@ export function reviewFindings({ pages, cards, today, maxAgeDays }) {
       findings.push(`INVALID ${page.rel}: its frontmatter cannot be read, see node design/source/docs-kit/build.mjs --check`);
     } else {
       const age = daysBetween(page.reviewed, today);
-      if (age > maxAgeDays) findings.push(`STALE   ${page.rel}: reviewed ${page.reviewed}, ${age} days ago (limit ${maxAgeDays})`);
-      if (age < 0) findings.push(`FUTURE  ${page.rel}: reviewed ${page.reviewed}, which is after today (${today}); a date ahead of time hides the page from this report`);
+      if (age > maxAgeDays) findings.push(`STALE   ${page.rel}: reviewed ${page.reviewed} (limit ${maxAgeDays} days)`);
+      if (age < 0) findings.push(`FUTURE  ${page.rel}: reviewed ${page.reviewed}, which is in the future; a date ahead of time hides the page from this report`);
     }
     for (const source of page.sources) {
       if (source.startsWith("raw/") && !cards.includes(source)) findings.push(`DEAD    ${page.rel}: cites ${source}, which does not exist`);

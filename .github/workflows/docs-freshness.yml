@@ -94,8 +94,9 @@ jobs:
           gh label create freshness --color b77610 --description "A scheduled check found something to update" 2>/dev/null || true
           gh label create area:docs --color 692746 --description "Documentation and the docs site" 2>/dev/null || true
           if [ -n "$existing" ]; then
-            # Only when the report text changed. It names today's date and each page's
-            # age in days, so a later run usually does edit; an edit sends no notice.
+            # Only when the report text changed. It names no moving date (not today,
+            # not an age in days), so unchanged findings leave the issue untouched;
+            # an edit sends no notice.
             if [ "$(gh issue view "$existing" --json body --jq .body)" != "$(cat "$RUNNER_TEMP/report.md")" ]; then
               gh issue edit "$existing" --body-file "$RUNNER_TEMP/report.md" --add-label freshness --add-label area:docs
             fi
