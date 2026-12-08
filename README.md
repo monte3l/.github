@@ -268,8 +268,8 @@ See [Workflow template sync](blueprint/README.md#workflow-template-sync).
 
 ### Scheduled checks
 
-Each workflow below runs every Monday (UTC), except the answer sync, which runs
-daily. Findings go to one tracking issue each, which a later clean run closes,
+Each workflow below runs every Monday (UTC), except the answer sync and the
+schedule watch, which run daily. Findings go to one tracking issue each, which a later clean run closes,
 and never block a merge. The template sync and the answer sync open pull requests
 instead.
 
@@ -282,6 +282,7 @@ instead.
 | `freshness.yml`, job `roadmaps` | 05:15 | **Roadmaps disagree with their issues**: counts only. A Now entry with no issue or tracker item, an entry whose issues are all closed and that names no tracker item, an open Feature or Task no roadmap lists, a claim undated or unchecked for 90 days, a passed revisit date on an entry with no tracker item. See [Tracking work](blueprint/tracking.md#keeping-the-roadmap-and-the-issues-in-step) |
 | `org-audit.yml` | 05:45 | **Org baseline drift**: counts only, because this repository is public |
 | `template-sync.yml` | 06:15 | A pull request in each repository with a stale copy |
+| `schedule-watch.yml` | daily 09:50 | **Scheduled runs were missed**: a workflow here whose cron time passed more than a day ago with no scheduled run after it, or whose schedules GitHub disabled. GitHub can delay or drop a `schedule` event, and a dropped one leaves no failed run |
 | `bestpractices-sync.yml` | daily 05:30 | A pull request in each project where bestpractices.dev holds a newer answer than `.bestpractices.json`, and a tracking issue with a link to save where the file does |
 
 See [OpenSSF Best Practices sync](blueprint/README.md#openssf-best-practices-sync),
@@ -440,6 +441,7 @@ One row per file or group of files. **Delivery** is one of:
 | Template sync | `blueprint/sync.json`, `bin/template-sync.mjs`, `bin/lib/template-sync.mjs`, `bin/template-sync-pr.sh`, `.github/workflows/template-sync.yml` | **Not delivered**. Opens pull requests in repositories that hold a stale managed copy | Review and merge them | `shellcheck` and `node --check` in `verify.yml`; `bin/sync-parity.mjs` in the docs check; `tests/` |
 | Best Practices answer sync | `bin/bestpractices-sync.mjs`, `bin/lib/bestpractices.mjs`, `bin/bestpractices-sync-pr.sh`, `bin/bestpractices-settle.mjs`, `.github/workflows/bestpractices-sync.yml` | **Not delivered**. Keeps `.bestpractices.json` and bestpractices.dev in step, both ways | Review and merge the pull requests, click Save on a proposal link | `shellcheck` and `node --check` in `verify.yml`; `tests/` |
 | Pins and upstream policies | `blueprint/pins.json`, `blueprint/upstream.json`, `bin/pin-freshness.sh`, `bin/upstream-watch.sh`, `bin/lib/upsert-issue.sh`, `.github/workflows/freshness.yml` | **Not delivered**. Weekly tracking issues | Nothing | `shellcheck` in `verify.yml`; `bin/pin-parity.mjs` in the docs check |
+| Schedule watch | `bin/schedule-watch.mjs`, `bin/lib/schedule-watch.mjs`, `.github/workflows/schedule-watch.yml` | **Not delivered**. A daily tracking issue when a scheduled workflow here did not run | Nothing | `node --check` in `verify.yml`; `tests/` |
 | Org audit | `bin/org-audit.sh`, `.github/workflows/org-audit.yml` | **Not delivered**. The script over every repository, as a weekly counts-only issue | Nothing | `shellcheck` in `verify.yml` |
 | Knowledge base | `knowledge/`, `bin/knowledge-parity.mjs`, `bin/knowledge-report.mjs`, `bin/lib/knowledge.mjs` | **Not delivered**. Decisions and research | Nothing | `bin/knowledge-parity.mjs` in the docs check; staleness reported weekly; `tests/` |
 | Docs generators and parity | `bin/site/`, `bin/doc-parity.mjs`, `docs.config.mjs` | **Not delivered**. Build the catalog pages and keep the docs and the code in step | Nothing | `build.mjs --check` in `verify.yml` |

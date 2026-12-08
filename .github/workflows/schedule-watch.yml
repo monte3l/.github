@@ -1,0 +1,72 @@
+name: Schedule watch (Scheduled)
+
+# What this does: once a day, checks that every scheduled workflow in this
+# repository actually ran (bin/schedule-watch.mjs). GitHub can delay a
+# `schedule` event under load and can drop it, and a dropped event leaves no
+# failed run, so nothing else notices: the Monday template sync did not run on
+# 2026-12-07 and nobody saw it. A cron time that passed more than a day ago with
+# no scheduled run after it, or a workflow GitHub disabled, opens or updates the
+# "Scheduled runs were missed" issue; a clean run closes it. The report names
+# only this repository's own workflow files. It never starts a missed run: a
+# person decides whether to run it by hand. If this workflow is itself dropped,
+# the next day's run reports it.
+#
+# A run fails only when it cannot check; a finding is reported by its issue.
+on:
+  schedule:
+    # 09:50 UTC daily, away from the top of the hour and the Monday jobs.
+    - cron: "50 9 * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: schedule-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Missed scheduled runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # the workflow list and its runs
+      contents: read
+      issues: write # the tracking issue is the only write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Find missed scheduled runs and update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          code=0
+          node bin/schedule-watch.mjs --findings "$RUNNER_TEMP/missed.txt" >"$RUNNER_TEMP/out.txt" || code=$?
+          cat "$RUNNER_TEMP/out.txt" >>"$GITHUB_STEP_SUMMARY"
+          case "$code" in
+            0) bin/lib/upsert-issue.sh "Scheduled runs were missed" area:ci,freshness "$RUNNER_TEMP/missed.txt" --clean ;;
+            1)
+              {
+                cat <<'TEXT'
+          GitHub did not run these scheduled workflows. A `MISSED` line is a cron time that passed more than a day ago with no scheduled run after it. A `DISABLED` line is a workflow whose schedules no longer fire.
+
+          ```text
+          TEXT
+                cat "$RUNNER_TEMP/missed.txt"
+                cat <<'TEXT'
+          ```
+
+          Start a missed workflow by hand if its work cannot wait for the next schedule (most have a `workflow_dispatch` with a dry-run default: read its inputs first). Enable a disabled one under Actions. GitHub documents that a `schedule` event can be delayed or dropped under load, so one miss needs no fix; the same workflow missing week after week does.
+          TEXT
+              } >"$RUNNER_TEMP/body.md"
+              bin/lib/upsert-issue.sh "Scheduled runs were missed" area:ci,freshness "$RUNNER_TEMP/body.md"
+              ;;
+            *) printf 'schedule-watch.mjs failed with exit code %s\n' "$code" >&2; exit "$code" ;;
+          esac
