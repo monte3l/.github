@@ -16,4 +16,9 @@ check("an unreadable date is INVALID, not stale on an invented date", reviewFind
 check("an INVALID page that still lists its source does not orphan the card", reviewFindings({ ...base, pages: [page(null)] }).filter((l) => l.startsWith("ORPHAN")), []);
 check("a dead citation", reviewFindings({ ...base, pages: [page("2026-11-19", ["raw/gone.md"])] }).filter((l) => l.startsWith("DEAD")).length, 1);
 check("an orphan card", reviewFindings({ ...base, pages: [page("2026-11-19", [])] }).filter((l) => l.startsWith("ORPHAN")).length, 1);
+check("a stale page names its reviewed date and the limit, nothing that moves", reviewFindings({ ...base, pages: [page("2026-01-01")] }), ["STALE   p: reviewed 2026-01-01 (limit 180 days)"]);
+check("a future page names its reviewed date, not today", reviewFindings({ ...base, pages: [page("2027-01-01")] }), ["FUTURE  p: reviewed 2027-01-01, which is in the future; a date ahead of time hides the page from this report"]);
+const mixed = [page("2026-01-01"), { rel: "q", reviewed: "2099-01-01", sources: ["raw/gone.md"] }, page(null)];
+check("the same findings on two days give the same text", reviewFindings({ ...base, pages: mixed, today: "2026-11-19" }), reviewFindings({ ...base, pages: mixed, today: "2026-11-20" }));
+check("no line names today or an age in days", reviewFindings({ ...base, pages: mixed }).filter((l) => /2026-11-19|days ago|today/.test(l)), []);
 console.log(failed ? `${failed} FAILED` : "ALL REPORT CASES BEHAVE"); process.exit(failed ? 1 : 0);

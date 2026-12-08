@@ -250,7 +250,9 @@ export function countsProblems(value) {
 /**
  * What the weekly report adds for the claim check. Counts only, like everything
  * this repository publishes. A repository that never ran the check has no counts
- * file and gets no line for it, so adopting the check is a choice.
+ * file and gets no line for it, so adopting the check is a choice. A line names
+ * only the date the check ran, never today or an age in days, so the same counts
+ * give the same text on any day.
  *
  * @param {{ counts: { checked_on: string, checked: number, partial: number, unsupported: number, not_checked_uncited: number, not_checked_own: number } | null, staleClaims: number, today: string, maxAgeDays: number }} input
  * @returns {string[]} lines starting `CLAIMS`
@@ -261,8 +263,8 @@ export function claimFindings({ counts, staleClaims, today, maxAgeDays }) {
     if (counts.unsupported > 0) findings.push(`CLAIMS  ${counts.unsupported} of ${counts.checked} claims were not supported by the card they cite (checked ${counts.checked_on})`);
     if (counts.partial > 0) findings.push(`CLAIMS  ${counts.partial} of ${counts.checked} claims say more than the card they cite (checked ${counts.checked_on})`);
     const age = daysBetween(counts.checked_on, today);
-    if (age > maxAgeDays) findings.push(`CLAIMS  the claim check last ran on ${counts.checked_on}, ${age} days ago (limit ${maxAgeDays})`);
-    else if (age < 0) findings.push(`CLAIMS  the claim check is dated ${counts.checked_on}, which is after today (${today})`);
+    if (age > maxAgeDays) findings.push(`CLAIMS  the claim check last ran on ${counts.checked_on} (limit ${maxAgeDays} days)`);
+    else if (age < 0) findings.push(`CLAIMS  the claim check is dated ${counts.checked_on}, which is in the future`);
   }
   if (staleClaims > 0) findings.push(`CLAIMS  ${staleClaims} claims cite a card that a later card replaces`);
   return findings;
