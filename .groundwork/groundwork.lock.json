@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "kind": "m3l-groundwork/lock",
-  "baseVersion": "1.6.1",
+  "baseVersion": "1.7.0",
   "origin": "adopt",
   "tokens": {
     "PROJECT_NAME": ".github",
     "YEAR": "2026"
   },
   "via": "update",
-  "updatedAt": "2026-11-29T12:34:43.385Z",
+  "updatedAt": "2026-12-09T15:12:18.398Z",
   "skip": [],
   "files": [
     {
@@ -38,7 +38,7 @@
     {
       "path": ".claude/hooks/guard-secret-writes.mjs",
       "source": "core",
-      "baseSha256": "8137b9cc41044165e568573dbc6e2fc66f1c535a32434e1c554cba7e78dee91a",
+      "baseSha256": "eead0949ba923e699d17ce316e3fee361e3a5d37b0c1ec650655086e6d21295a",
       "status": "kept"
     },
     {
@@ -62,7 +62,7 @@
     {
       "path": ".claude/skills/customize/domain-map.ts",
       "source": "skill",
-      "baseSha256": "ba76945b1245cbc5648ea759a63a816fc64f8dd48eca11e0e6fd7535411b48e0",
+      "baseSha256": "60b3bbc10369c267338c3f06a7aebc11eb3d751b89b0c0a838d4b66b224f2f31",
       "status": "installed"
     },
     {
@@ -80,7 +80,7 @@
     {
       "path": ".claude/skills/customize/pack-map.ts",
       "source": "skill",
-      "baseSha256": "e9fa45d46356e6583e222fdc0a6a25e5a9642ff4e2e166a8ad91517962826e4e",
+      "baseSha256": "58f21e636f54f65e7d7730f0de65385aa81cc1946b065802a87413cf7ae86136",
       "status": "installed"
     },
     {
@@ -110,7 +110,7 @@
     {
       "path": ".claude/skills/customize/update.md",
       "source": "skill",
-      "baseSha256": "f5e65cfc3db15a78ff63d5d90dfa1d0ae1e6a1958dabfd62abb624638316b696",
+      "baseSha256": "c93346f2af31a576617fe80529f58591d61c25daf206bda5acd1afb7109cb298",
       "status": "installed"
     },
     {
@@ -158,7 +158,7 @@
     {
       "path": ".github/workflows/dependency-review.yml",
       "source": "core",
-      "baseSha256": "7d5db4b6f7056ed45f9cb2e93c058dc9fdd9ecbedb5a11e2eb831f43c3765766",
+      "baseSha256": "470b1c350001a4ed55394b1a5b4bdd3f460d6d218b4d1e690e2f2572308a0fae",
       "status": "kept"
     },
     {
@@ -182,7 +182,7 @@
     {
       "path": "CLAUDE.md",
       "source": "core",
-      "baseSha256": "6e671ae738dab5769fa87d2438de6d7963477ef744c1b0cbfbd398f55c7ed073",
+      "baseSha256": "7bcb173eaa812889b162ef62be87e8f5829e0ac562d99f5be06a30dcd852b5c4",
       "status": "kept"
     },
     {
