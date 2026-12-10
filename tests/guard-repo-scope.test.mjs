@@ -1,0 +1,265 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l
+// SPDX-License-Identifier: MIT
+
+// The managed repository-scope hook (M3LI-13): writes and git writes stay inside a monte3l repository.
+// The cases follow the checks that sent the first design back: V9 (threads with no repository and clone
+// setup), V10 (the directory after an in-call cd or -C, as cloud threads run git) and V11 (a .git file,
+// a submodule, an unreadable .git, no origin).
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { decide, findConfig, isMonte3lOrigin, originUrl, redirections } from "../blueprint/claude/hooks/guard-repo-scope.mjs";
+import { parse } from "../blueprint/claude/hooks/guard-git-options.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const settings = JSON.parse(fs.readFileSync(path.join(root, "blueprint/claude/managed-settings.json"), "utf8"));
+const source = path.join(root, "blueprint/claude/hooks/guard-repo-scope.mjs");
+
+// A home of its own with a workspace root of clones. The hook resolves real paths, so they have to exist.
+const fixture = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "repo-scope-")));
+after(() => fs.rmSync(fixture, { recursive: true, force: true }));
+const HOME = path.join(fixture, "home");
+const ROOT = path.join(HOME, "workspaces/monte3l");
+const SCRATCH = path.join(fixture, "scratch");
+const at = (...p) => path.join(ROOT, ...p);
+
+function repo(dir, origin) {
+  fs.mkdirSync(path.join(dir, ".git"), { recursive: true });
+  const remote = origin ? `[remote "origin"]\n\turl = ${origin}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n` : "";
+  fs.writeFileSync(path.join(dir, ".git/config"), `[core]\n\tbare = false\n${remote}`);
+}
+repo(at("app"), "git@github.com:monte3l/app.git");
+repo(at("foreign"), "https://github.com/someone/else.git");
+repo(at("fresh"), null);
+repo(at("cloud"), "http://local_proxy@127.0.0.1:43123/git/monte3l/cloud");
+// a linked worktree: .git is a file, and its gitdir holds no config, only commondir
+fs.mkdirSync(at("app/.git/worktrees/wt"), { recursive: true });
+fs.writeFileSync(at("app/.git/worktrees/wt/commondir"), "../..\n");
+fs.mkdirSync(at("app/.claude/worktrees/wt"), { recursive: true });
+fs.writeFileSync(at("app/.claude/worktrees/wt/.git"), `gitdir: ${at("app/.git/worktrees/wt")}\n`);
+// a submodule: .git is a file with a relative gitdir, and the module keeps its own config
+fs.mkdirSync(at("app/.git/modules/vendor"), { recursive: true });
+fs.writeFileSync(at("app/.git/modules/vendor/config"), '[remote "origin"]\n\turl = https://github.com/someone/vendor.git\n');
+fs.mkdirSync(at("app/vendor"), { recursive: true });
+fs.writeFileSync(at("app/vendor/.git"), "gitdir: ../.git/modules/vendor\n");
+// a .git file the hook cannot read as one
+fs.mkdirSync(at("broken"), { recursive: true });
+fs.writeFileSync(at("broken/.git"), "not a gitdir line\n");
+fs.mkdirSync(at("plain"), { recursive: true });
+fs.mkdirSync(path.join(HOME, ".claude"), { recursive: true });
+fs.mkdirSync(SCRATCH, { recursive: true });
+// links from outside the root into it, and from inside a repository out of it
+fs.symlinkSync(ROOT, path.join(HOME, "clones"));
+fs.symlinkSync(at("app"), path.join(HOME, "app-link"));
+
+const WHERE = { home: HOME, roots: [ROOT], allow: [path.join(HOME, ".claude"), SCRATCH, at("app-cache")] };
+const run = (tool, input, cwd = ROOT) => decide({ tool_name: tool, tool_input: input, cwd }, WHERE);
+const write = (file, cwd) => run("Write", { file_path: file, content: "x" }, cwd);
+const bash = (command, cwd) => run("Bash", { command }, cwd);
+const deny = (reason, what) => assert.ok(reason, `should refuse: ${what}`);
+const pass = (reason, what) => assert.equal(reason, null, `should allow: ${what} (${reason})`);
+
+describe("guard-repo-scope: Write, Edit, NotebookEdit judge the target path", () => {
+  it("allows a write inside a monte3l work tree, from any cwd", () => {
+    pass(write(at("app/src/x.ts"), "/"), "app file");
+    pass(run("Edit", { file_path: at("app/README.md"), old_string: "a", new_string: "b" }, SCRATCH), "edit");
+    pass(run("NotebookEdit", { notebook_path: at("app/n.ipynb"), new_source: "" }), "notebook");
+    pass(write(at("app/new/dir/file.md")), "a file in a directory that does not exist yet");
+    pass(write(at("cloud/x")), "the git proxy origin of a cloud clone");
+  });
+
+  it("refuses a write in the root itself or in a folder under it that is no repository", () => {
+    deny(write(at("notes.md")), "parent file");
+    deny(write(at(".claude/settings.json")), "parent .claude");
+    deny(write(at("plain/x.md")), "plain folder");
+    deny(write("notes.md", ROOT), "relative path from the root");
+    deny(run("NotebookEdit", { notebook_path: at("n.ipynb") }), "notebook in the root");
+  });
+
+  it("refuses a repository with a foreign origin, and allows one with no origin yet", () => {
+    deny(write(at("foreign/x")), "foreign origin");
+    pass(write(at("fresh/x")), "no origin");
+  });
+
+  it("follows a worktree's .git file through gitdir and commondir, and a submodule's to its own config", () => {
+    pass(write(at("app/.claude/worktrees/wt/src/x.ts")), "worktree");
+    deny(write(at("app/vendor/lib.js")), "a submodule whose origin is foreign");
+  });
+
+  it("resolves symlinks before it judges", () => {
+    deny(write(path.join(HOME, "clones/notes.md"), "/"), "a link into the root");
+    pass(write(path.join(HOME, "clones/app/x"), "/"), "a link into a repository");
+    pass(write(path.join(HOME, "app-link/x"), "/"), "a link to a repository");
+  });
+
+  it("allows everything outside the roots and on the allow-list", () => {
+    pass(write(path.join(HOME, "elsewhere/x")), "outside the roots");
+    pass(write(path.join(SCRATCH, "x")), "scratch");
+    pass(write("~/.claude/plans/p.md"), "~/.claude");
+    pass(write(at("app-cache/x")), "an allow-listed path under the root wins");
+  });
+
+  it("judges an allow-listed path by where it leads, so a link from the allow-list into the root is refused", () => {
+    fs.symlinkSync(ROOT, path.join(SCRATCH, "into-root"));
+    deny(write(path.join(SCRATCH, "into-root/notes.md"), "/"), "scratch link to the root");
+    pass(write(path.join(SCRATCH, "into-root/app/x"), "/"), "scratch link into a repository");
+  });
+
+  it("fails open on a .git it cannot read, a missing path and an unknown tool", () => {
+    pass(write(at("broken/x")), "unreadable .git");
+    pass(run("Write", {}), "no file_path");
+    pass(run("Read", { file_path: at("notes.md") }), "a tool it does not judge");
+    pass(decide(null, WHERE), "no payload");
+    pass(decide({ tool_name: "Write", tool_input: null }, WHERE), "null input");
+  });
+});
+
+describe("guard-repo-scope: Bash judges git writes and redirections where they run", () => {
+  it("refuses a git write in the root and allows it in a repository (V10: cd and -C in the call)", () => {
+    deny(bash("git commit -m x", ROOT), "commit in the root");
+    pass(bash("git commit -m x", at("app")), "commit in a repository");
+    pass(bash(`cd ${at("app")} && git commit -m x`, "/workspace-like"), "cd into the clone first, as cloud threads do");
+    pass(bash(`git -C ${at("app")} add .`, ROOT), "git -C into the clone");
+    pass(bash(`env -C ${at("app")} git add .`, ROOT), "env -C into the clone");
+    deny(bash(`cd ${at("app")} && cd .. && git add .`, "/"), "cd back up to the root");
+    deny(bash(`git -C ${at("app")} -C .. add .`, "/"), "a second -C relative to the first");
+    deny(bash(`cd ${at("foreign")}; git push`, "/"), "a foreign repository");
+    pass(bash("cd app && git push", ROOT), "relative cd from the root");
+  });
+
+  it("passes git reads, clone setup and everything that is not a git write (V9)", () => {
+    pass(bash("git status && git log -1 && git diff", ROOT), "reads");
+    pass(bash(`mkdir -p ${at("new")} && git clone https://github.com/monte3l/new ${at("new")}`, "/"), "clone setup");
+    pass(bash("git init x", ROOT), "init is not an excluded write");
+    pass(bash("ls -la && cat README.md", ROOT), "plain commands");
+  });
+
+  it("stops judging git once the directory comes from something it cannot see", () => {
+    pass(bash('cd "$CLONE" && git commit -m x', ROOT), "cd to a variable");
+    pass(bash("cd - && git commit -m x", ROOT), "cd -");
+    pass(bash("popd && git add .", ROOT), "popd");
+    deny(bash(`cd "$CLONE" && cd ${ROOT} && git add .`, "/"), "an absolute cd after it is judged again");
+  });
+
+  it("judges redirections from the directory the command runs in", () => {
+    deny(bash("echo hi > notes.md", ROOT), "redirect into the root");
+    deny(bash(`echo hi >>${at("plain/x")}`, "/"), "append without a space");
+    deny(bash(`cat <<EOF > ${at("x.md")}\nhi\nEOF`, "/"), "heredoc into the root");
+    pass(bash("echo hi > notes.md", at("app")), "redirect inside a repository");
+    pass(bash(`cd ${at("app")} && echo hi > notes.md`, ROOT), "redirect after cd");
+    pass(bash("ls 2>/dev/null >&2", ROOT), "descriptors and /dev");
+    pass(bash('echo hi > "$OUT"', ROOT), "a target from an expansion");
+  });
+
+  it("looks into bash -c, sh -c, eval and env -S", () => {
+    deny(bash("bash -c 'git commit -m x'", ROOT), "bash -c");
+    deny(bash("sh -lc \"git add .\"", ROOT), "sh -lc");
+    deny(bash("eval git add .", ROOT), "eval");
+    deny(bash("env -S 'git add .'", ROOT), "env -S");
+    pass(bash(`bash -c 'cd ${at("app")} && git commit -m x'`, ROOT), "cd inside bash -c");
+  });
+
+  it("fails open on a command it cannot read", () => {
+    pass(bash('git commit -m "unterminated', ROOT), "unterminated quote: guard-git-options denies it, this hook does not");
+    pass(run("Bash", { command: 42 }), "a command that is not text");
+  });
+
+  it("reads redirection words the way the parser leaves them", () => {
+    const targets = (cmd) => parse(cmd).flatMap(redirections);
+    assert.deepEqual(targets("echo a > f; echo b >>g; echo c 2>h &>i >&2 >/dev/null"), ["f", "g", "h", "i"]);
+  });
+});
+
+describe("guard-repo-scope: folder-access device tools (untested against a live thread)", () => {
+  const device = (command) => run("mcp__remote-devices__device_bash", { command });
+  it("refuses a git write anywhere in a device_bash command, whatever the directory", () => {
+    deny(device("git commit -m x"), "a plain git write");
+    deny(device("cd ~/workspaces/monte3l/app && git push origin main"), "push after cd");
+    deny(device("bash -c 'git add .'"), "bash -c");
+    deny(device('git commit -m "unterminated'), "a command it cannot parse still names a git write");
+    pass(device("git status && ls ~/workspaces/monte3l"), "reads");
+    pass(device("cat notes.txt"), "plain");
+  });
+
+  it("refuses a device_commit_files path under ~/workspaces/monte3l, at any depth of the input", () => {
+    const commit = (input) => run("mcp__remote-devices__device_commit_files", input);
+    deny(commit({ files: [{ devicePath: "~/workspaces/monte3l/app/README.md", content: "x" }] }), "tilde path");
+    deny(commit({ devicePath: "/Users/someone/workspaces/monte3l/notes.md" }), "absolute path");
+    pass(commit({ files: [{ devicePath: "~/Documents/notes.md" }] }), "elsewhere on the device");
+    pass(commit({ files: [{ devicePath: "~/workspaces/monte3l-archive/x" }] }), "a folder that only starts with the name");
+  });
+});
+
+describe("guard-repo-scope: repository detection helpers", () => {
+  it("reads the origin url of a config as text", () => {
+    assert.equal(originUrl('[core]\n\tbare = false\n[remote "upstream"]\n\turl = a\n[remote "origin"]\n\turl = b\n'), "b");
+    assert.equal(originUrl('[remote "origin"]\n\tfetch = x\n'), null);
+    assert.equal(originUrl(""), null);
+  });
+
+  it("knows a monte3l origin over https, ssh and the cloud git proxy, and nothing else", () => {
+    for (const url of ["git@github.com:monte3l/.github.git", "https://github.com/monte3l/m3l-design", "ssh://git@github.com/monte3l/x.git", "http://local_proxy@127.0.0.1:1234/git/monte3l/x"]) {
+      assert.ok(isMonte3lOrigin(url), url);
+    }
+    for (const url of ["https://github.com/monte3lx/a", "https://gitlab.com/monte3l/a", "https://github.com/someone/monte3l", "http://example.com/git/monte3l/x"]) {
+      assert.ok(!isMonte3lOrigin(url), url);
+    }
+  });
+
+  it("does not walk above the root, so a .git around the clones does not count", () => {
+    repo(HOME, "git@github.com:monte3l/dotfiles.git");
+    try {
+      assert.equal(findConfig(at("plain"), ROOT), null);
+      deny(write(at("plain/x")), "a repository above the root");
+    } finally {
+      fs.rmSync(path.join(HOME, ".git"), { recursive: true, force: true });
+    }
+  });
+});
+
+describe("guard-repo-scope: the hook as Claude Code runs it", () => {
+  // Only paths that exist on every machine: the real roots are ~/workspaces/monte3l, /workspace and /root.
+  const payload = (command, cwd) => JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd });
+  const decision = (out) => (out.stdout ? JSON.parse(out.stdout).hookSpecificOutput : null);
+
+  it("prints one deny decision for a refused call, nothing otherwise, and always exits 0", () => {
+    const script = (input) => spawnSync(process.execPath, [source], { input, encoding: "utf8" });
+    const bad = script(payload("cd /workspace && git commit -m x", "/"));
+    assert.equal(bad.status, 0);
+    assert.equal(decision(bad).permissionDecision, "deny");
+    assert.match(decision(bad).permissionDecisionReason, /^monte3l managed policy: git commit: /);
+    const good = script(payload("git commit -m x", os.tmpdir()));
+    assert.equal(good.status, 0);
+    assert.equal(good.stdout, "");
+    const unreadable = script("{not json");
+    assert.equal(unreadable.status, 0);
+    assert.equal(unreadable.stdout, "", "an unreadable payload fails open");
+  });
+
+  it("does the same through the command embedded in managed-settings.json, with the parser loaded once", () => {
+    const entry = settings.hooks?.PreToolUse?.find((e) => e.matcher.split("|").includes("Write"))?.hooks?.[0];
+    assert.ok(entry, "managed-settings.json should carry the repository-scope hook: run node bin/managed-hook.mjs --write");
+    assert.equal(entry.onFailure, undefined, "this hook fails open, so a hook that cannot start must not block");
+    const code = /^node --input-type=module -e "(.*)"$/s.exec(entry.command)?.[1];
+    assert.ok(code, 'the command should be node --input-type=module -e "..."');
+    assert.doesNotMatch(code, /["`$\\]/, "nothing the shell would read inside the double quotes");
+    const inline = (input) => spawnSync(process.execPath, ["--input-type=module", "-e", code], { input, encoding: "utf8" });
+    // a command guard-git-options would also refuse: only this hook's decision may be printed
+    const bad = inline(payload("git -c x=y commit -m x", "/workspace"));
+    assert.equal(bad.status, 0);
+    assert.equal(decision(bad).permissionDecision, "deny");
+    assert.match(decision(bad).permissionDecisionReason, /the folder that holds the clones/);
+    assert.equal(inline(payload("git commit -m x", os.tmpdir())).stdout, "");
+    assert.equal(inline(JSON.stringify({ tool_name: "mcp__remote-devices__device_bash", tool_input: { command: "git push" } })).stdout.length > 0, true);
+  });
+
+  it("is matched for Bash, the file tools and both device tools", () => {
+    const entry = settings.hooks.PreToolUse.find((e) => e.matcher.split("|").includes("Write"));
+    assert.deepEqual(entry.matcher.split("|").sort(), ["Bash", "Edit", "NotebookEdit", "Write", "mcp__remote-devices__device_bash", "mcp__remote-devices__device_commit_files"].sort());
+  });
+});
