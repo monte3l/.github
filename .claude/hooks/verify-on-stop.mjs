@@ -64,9 +64,9 @@ const TESTS = [
   [/^(bin|bin\/lib|tests)\/[^/]+\.sh$/, ["shell-mktemp-template", "shell-process-substitution"]],
   // A test that makes a git commit must switch signing off, or the sandbox (no gpg) fails it on a machine with commit.gpgsign on.
   [/^tests\/[^/]+\.test\.mjs$/, ["fixture-git-signing"]],
-  // The managed git hook, its generator, and the settings it is embedded in. "managed-" is a prefix, so it
+  // The managed hooks, their generator, and the settings they are embedded in. "managed-" is a prefix, so it
   // runs managed-hook.test.mjs and managed-settings.test.mjs.
-  [/^blueprint\/claude\/|^bin\/managed-hook\.mjs$/, ["guard-git-options", "managed-"]],
+  [/^blueprint\/claude\/|^bin\/managed-hook\.mjs$/, ["guard-git-options", "guard-repo-scope", "managed-"]],
   // The guard starters in blueprint/files/ and the push guard's helper are copies of, or used by, the hooks.
   [/^\.claude\/hooks\/|^bin\/lib\/signed-range\.mjs$|^blueprint\/files\//, ["harness-"]],
 ];

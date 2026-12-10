@@ -1,0 +1,387 @@
+#!/usr/bin/env node
+/**
+ * Managed PreToolUse hook (Bash, Write, Edit, NotebookEdit, and the device tools of a folder-access
+ * thread): keeps file writes and git writes inside a monte3l repository, never in the folder that holds
+ * the clones (tracker: M3LI-13).
+ *
+ * A session started in the parent folder (`~/workspaces/monte3l`, or `/workspace` in a cloud thread)
+ * runs that folder's harness and none of a repository's guards, and its sandbox may write to every
+ * repository below it. This hook refuses only what it can judge from the call itself:
+ *
+ *   - Write, Edit, NotebookEdit: the target path. Refused when it lies under a workspace root
+ *     (`~/workspaces/monte3l`, `/workspace`, `/root`) and not inside a work tree whose origin is a
+ *     monte3l repository. Anything outside those roots, or on the allow-list, passes.
+ *   - Bash: the git subcommands that write (`EXCLUDED_SUBCOMMANDS`) and the file redirections it can
+ *     read, judged from the directory the command runs in after an in-call `cd`, `pushd`, `git -C` or
+ *     `env -C`, falling back to the payload's `cwd`. Every other command passes: the sandbox limits where
+ *     it writes. Clone setup (`mkdir -p DIR && git clone URL DIR`) passes because neither is a git write.
+ *   - mcp__remote-devices__device_bash: a git write subcommand anywhere in the command text. The hook
+ *     runs in the cloud container, not on the device, so it judges the text only. Untested.
+ *   - mcp__remote-devices__device_commit_files: a `devicePath` under `~/workspaces/monte3l`. Untested.
+ *
+ * Allow-list: `/mnt/project-files`, `/tmp` and `$TMPDIR` (scratchpad, downloads, fixtures),
+ * `~/.claude`, and the package caches (`~/.cache`, `~/.npm`, the pnpm store, corepack, `~/Library/Caches`).
+ *
+ * A repository is found without running git: walk up to `.git`, follow a `.git` file through `gitdir:`
+ * and then `commondir`, and read the origin URL from the config as text. A work tree with no origin
+ * (a repository made but not yet pushed) passes; one with a foreign origin under a root does not.
+ *
+ * Unlike guard-git-options it fails open: any internal error, an unreadable payload or `.git`, lets the
+ * call through. A fail-closed bug would block every write in every session until a revert reaches them.
+ *
+ * It ships inline beside guard-git-options, whose shell parser it uses: `bin/managed-hook.mjs --write`
+ * embeds both. Keep it self-contained (only `node:` imports and that library) and edit it here.
+ */
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+/** The shell parser of guard-git-options: given by the inline command, or imported beside this file. */
+async function library() {
+  if (globalThis.monte3lLibrary?.gitOptions) return globalThis.monte3lLibrary.gitOptions;
+  return import(new URL("./guard-git-options.mjs", import.meta.url).href);
+}
+
+let lib = null;
+try {
+  lib = await library();
+} catch {
+  lib = null; // fail open: without the parser the Bash and device_bash checks pass everything
+}
+
+const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
+const MAX_DEPTH = 8;
+const DEVICE_BASH = "mcp__remote-devices__device_bash";
+const DEVICE_COMMIT = "mcp__remote-devices__device_commit_files";
+const FILE_TOOLS = { Write: "file_path", Edit: "file_path", NotebookEdit: "notebook_path" };
+
+/** An origin of a monte3l repository: github.com over https or ssh, or the git proxy of a cloud session. */
+export function isMonte3lOrigin(url) {
+  return (
+    /github\.com[:/]+monte3l\/[^/\s]+/i.test(url) ||
+    /^https?:\/\/(?:[^@/]*@)?(?:127\.0\.0\.1|localhost)(?::\d+)?\/git\/monte3l\/[^/\s]+/i.test(url)
+  );
+}
+
+/** The `url` of `[remote "origin"]` in a git config text, or null. */
+export function originUrl(configText) {
+  let inOrigin = false;
+  for (const raw of configText.split(/\r?\n/)) {
+    const line = raw.replace(/^\s+/, "");
+    if (line.startsWith("[")) {
+      inOrigin = /^\[\s*remote\s+"origin"\s*\]/i.test(line);
+      continue;
+    }
+    const m = inOrigin && /^url\s*=\s*(.*?)\s*$/i.exec(line);
+    if (m) return m[1].replace(/^"(.*)"$/, "$1");
+  }
+  return null;
+}
+
+function within(p, dir) {
+  return p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
+}
+
+function real(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
+/** The path with the symlinks of its longest existing prefix resolved, and the rest appended as written. */
+function realOfNearest(p) {
+  let head = p;
+  const tail = [];
+  for (;;) {
+    try {
+      return path.join(realpathSync(head), ...tail);
+    } catch {
+      const parent = path.dirname(head);
+      if (parent === head) return p;
+      tail.unshift(path.basename(head));
+      head = parent;
+    }
+  }
+}
+
+/** The places this hook knows about, for one call. `roots` and `allow` replace the defaults (tests). */
+export function context({ cwd, home, tmp, roots: rootList, allow: allowList } = {}) {
+  const h = home || process.env.HOME || homedir();
+  const allow = allowList ?? [
+    "/mnt/project-files",
+    "/tmp",
+    "/private/tmp",
+    tmp || process.env.TMPDIR || tmpdir(),
+    path.join(h, ".claude"),
+    path.join(h, ".cache"),
+    path.join(h, ".npm"),
+    path.join(h, ".pnpm-store"),
+    path.join(h, ".local", "share", "pnpm"),
+    path.join(h, "Library", "pnpm"),
+    path.join(h, "Library", "Caches"),
+  ];
+  const roots = rootList ?? [path.join(h, "workspaces", "monte3l"), "/workspace", "/root"];
+  const both = (list) => [...new Set(list.flatMap((p) => [path.resolve(p), real(path.resolve(p))]))];
+  return { cwd: cwd || process.cwd(), home: h, allow: both(allow), roots: both(roots) };
+}
+
+/**
+ * The git config of the work tree that holds `dir`, walking up to (not into) `stop`: its path, or null
+ * when there is no `.git` on the way. A `.git` file is followed through `gitdir:` and `commondir`. Throws
+ * when a `.git` is there but cannot be read, so the caller fails open.
+ */
+export function findConfig(dir, stop) {
+  for (let d = dir; within(d, stop) && d !== stop; d = path.dirname(d)) {
+    const dotgit = path.join(d, ".git");
+    let st;
+    try {
+      st = lstatSync(dotgit);
+    } catch (error) {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") continue;
+      throw error;
+    }
+    if (st.isSymbolicLink()) st = statSync(dotgit);
+    if (st.isDirectory()) return path.join(dotgit, "config");
+    const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotgit, "utf8"));
+    if (!m) throw new Error(`${dotgit} has no gitdir line`);
+    const gitdir = path.resolve(d, m[1]);
+    let common = gitdir;
+    try {
+      common = path.resolve(gitdir, readFileSync(path.join(gitdir, "commondir"), "utf8").trim());
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error; // a submodule's gitdir holds its own config
+    }
+    return path.join(common, "config");
+  }
+  return null;
+}
+
+/**
+ * Judge a path that a call writes (`isDir`: the directory a git command runs in). Returns a reason to
+ * refuse it, or null. Throws on a `.git` it cannot read (the caller fails open).
+ */
+export function judgePath(target, ctx, isDir = false) {
+  if (typeof target !== "string" || target === "") return null;
+  const written = target === "~" || target.startsWith("~/") ? ctx.home + target.slice(1) : target;
+  if (written.startsWith("~")) return null; // ~user: cannot be judged here
+  const abs = path.resolve(ctx.cwd, written);
+  const resolved = realOfNearest(abs);
+  // judged on the resolved path only: a link on the allow-list (`/tmp/x -> ~/workspaces/monte3l`) must not pass
+  if (ctx.allow.some((a) => within(resolved, a))) return null;
+  const root = ctx.roots.find((r) => within(resolved, r));
+  if (!root) return null;
+  const what = isDir ? "a git command in" : "a write to";
+  if (resolved === root) return `${what} ${target}, the folder that holds the clones and not a repository: cd into the repository first`;
+  const config = findConfig(isDir ? resolved : path.dirname(resolved), root);
+  if (!config) return `${what} ${target}, which is under ${root} but in no repository: work inside a monte3l repository (cd into its clone first)`;
+  const origin = originUrl(readFileSync(config, "utf8"));
+  if (origin === null || isMonte3lOrigin(origin)) return null;
+  return `${what} ${target}, which is in a repository whose origin is not a monte3l repository`;
+}
+
+/** The redirection targets in a command's words: `>f`, `> f`, `2>>f`, `&>f`, `>|f`. Descriptors and /dev are skipped. */
+export function redirections(words) {
+  const out = [];
+  for (let k = 0; k < words.length; k++) {
+    const w = words[k];
+    if (w.dynamic && !/^(?:\d*|&)>/.test(w.prefix)) continue;
+    const m = /^(?:\d*|&)>>?\|?(.*)$/s.exec(w.dynamic ? w.prefix : w.value);
+    if (!m) continue;
+    let target = m[1];
+    let dynamic = w.dynamic;
+    if (target === "" && !w.dynamic) {
+      const next = words[++k];
+      if (!next) break;
+      target = next.value;
+      dynamic = next.dynamic;
+    }
+    if (dynamic || target === "" || target.startsWith("&") || target.startsWith("/dev/")) continue;
+    out.push(target);
+  }
+  return out;
+}
+
+/** The directory an excluded git command runs in, and its subcommand: `{ dir, sub }`, `dir` null when unknown. */
+function gitTarget(args, dir) {
+  let d = dir;
+  for (let j = 0; j < args.length; j++) {
+    const w = args[j];
+    if (w.dynamic) return { dir: d, sub: null };
+    const v = w.value;
+    if (v === "-C") {
+      const t = args[++j];
+      d = !t || t.dynamic || d === null ? null : path.resolve(d, t.value);
+    } else if (v === "-c") j++;
+    else if (v.startsWith("--")) {
+      if (["--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix", "--attr-source"].includes(v)) j++;
+    } else if (!v.startsWith("-")) return { dir: d, sub: v };
+  }
+  return { dir: d, sub: null };
+}
+
+function tilde(v, ctx) {
+  return v === "~" || v.startsWith("~/") ? ctx.home + v.slice(1) : v;
+}
+
+/**
+ * Judge a Bash command run from `cwd`. Returns a reason, or null. The directory follows each `cd` and
+ * `pushd` in order; one the hook cannot see (an expansion, `cd -`, `popd`) stops the judging of git
+ * commands until the next absolute `cd`.
+ */
+export function evaluateBash(command, ctx, state = { dir: ctx.cwd }, depth = 0) {
+  if (!lib || depth > MAX_DEPTH) return null;
+  for (const words of lib.parse(command)) {
+    const { dirs, i, script } = lib.leading(words);
+    let dir = state.dir;
+    for (const d of dirs) dir = d.value === null || dir === null ? null : path.resolve(dir, tilde(d.value, ctx));
+    if (dir !== null) {
+      for (const target of redirections(words)) {
+        const problem = judgePath(target, { ...ctx, cwd: dir });
+        if (problem) return problem;
+      }
+    }
+    if (script !== null) {
+      const problem = evaluateBash(script, ctx, { dir }, depth + 1);
+      if (problem) return problem;
+      continue;
+    }
+    const head = words[i];
+    if (!head || head.dynamic) continue;
+    const name = head.value.split("/").pop();
+    const rest = words.slice(i + 1);
+    if (name === "cd" || name === "pushd") {
+      const t = rest.find((w) => w.dynamic || !w.value.startsWith("-") || w.value === "-");
+      if (!t) state.dir = name === "cd" ? ctx.home : null;
+      else state.dir = t.dynamic || t.value === "-" ? null : state.dir === null && !path.isAbsolute(tilde(t.value, ctx)) ? null : path.resolve(state.dir ?? "/", tilde(t.value, ctx));
+    } else if (name === "popd") state.dir = null;
+    else if (name === "git") {
+      const { dir: gitDir, sub } = gitTarget(rest, dir);
+      if (sub && gitDir !== null && lib.EXCLUDED_SUBCOMMANDS.includes(sub)) {
+        const problem = judgePath(gitDir, ctx, true);
+        if (problem) return `git ${sub}: ${problem}`;
+      }
+    } else if (SHELLS.has(name)) {
+      const flag = rest.findIndex((w) => /^-[A-Za-z]*c[A-Za-z]*$/.test(w.value));
+      if (flag >= 0 && rest[flag + 1] && !rest[flag + 1].dynamic) {
+        const problem = evaluateBash(rest[flag + 1].value, ctx, { dir }, depth + 1);
+        if (problem) return problem;
+      }
+    } else if (name === "eval") {
+      const problem = evaluateBash(rest.map((w) => w.value).join(" "), ctx, state, depth + 1);
+      if (problem) return problem;
+    }
+  }
+  return null;
+}
+
+/** A git write subcommand anywhere in a device_bash command, or null. Text only: the device is elsewhere. */
+export function evaluateDeviceBash(command, depth = 0) {
+  if (!lib || depth > MAX_DEPTH) return null;
+  let commands;
+  try {
+    commands = lib.parse(command);
+  } catch {
+    const sub = lib.EXCLUDED_SUBCOMMANDS.find((s) => new RegExp(`\\bgit\\b[^\\n;&|]*\\s${s}(?:\\s|$)`).test(command));
+    return sub ? `git ${sub} through folder access: a repository on the device is edited only from a thread started in it` : null;
+  }
+  for (const words of commands) {
+    const { i, script } = lib.leading(words);
+    if (script !== null) {
+      const problem = evaluateDeviceBash(script, depth + 1);
+      if (problem) return problem;
+      continue;
+    }
+    const head = words[i];
+    if (!head || head.dynamic) continue;
+    const name = head.value.split("/").pop();
+    const rest = words.slice(i + 1);
+    if (name === "git") {
+      const { sub } = gitTarget(rest, "/");
+      if (sub && lib.EXCLUDED_SUBCOMMANDS.includes(sub)) {
+        return `git ${sub} through folder access: a repository on the device is edited only from a thread started in it`;
+      }
+    } else if (SHELLS.has(name) || name === "eval") {
+      const flag = rest.findIndex((w) => /^-[A-Za-z]*c[A-Za-z]*$/.test(w.value));
+      const inner = name === "eval" ? rest.map((w) => w.value).join(" ") : flag >= 0 ? rest[flag + 1]?.value : null;
+      const problem = inner ? evaluateDeviceBash(inner, depth + 1) : null;
+      if (problem) return problem;
+    }
+  }
+  return null;
+}
+
+/** Every string under a `devicePath` key, at any depth of the tool input. */
+function devicePaths(value, out = []) {
+  if (Array.isArray(value)) for (const v of value) devicePaths(v, out);
+  else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      if (k === "devicePath" && typeof v === "string") out.push(v);
+      else devicePaths(v, out);
+    }
+  }
+  return out;
+}
+
+/** A devicePath under ~/workspaces/monte3l on the device, judged as text, or null. */
+export function evaluateDeviceCommit(input) {
+  const hit = devicePaths(input).find((p) => /(?:^|\/)workspaces\/monte3l(?:\/|$)/.test(p));
+  return hit ? `a device write to ${hit}: a repository on the device is edited only from a thread started in it` : null;
+}
+
+/**
+ * Judge one hook payload. Returns a reason to refuse the call, or null. Never throws: an internal error
+ * lets the call through.
+ */
+export function decide(payload, where = {}) {
+  try {
+    const tool = payload?.tool_name;
+    const input = payload?.tool_input ?? {};
+    const ctx = context({ cwd: typeof payload?.cwd === "string" ? payload.cwd : undefined, ...where });
+    if (tool in FILE_TOOLS) return judgePath(input[FILE_TOOLS[tool]], ctx);
+    if (tool === "Bash") return typeof input.command === "string" ? evaluateBash(input.command, ctx) : null;
+    if (tool === DEVICE_BASH) return typeof input.command === "string" ? evaluateDeviceBash(input.command) : null;
+    if (tool === DEVICE_COMMIT) return evaluateDeviceCommit(input);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function main() {
+  let raw = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => (raw += chunk));
+  process.stdin.on("end", () => {
+    let payload;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return; // fail open
+    }
+    const reason = decide(payload);
+    if (!reason) return;
+    process.stdout.write(
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: `monte3l managed policy: ${reason}`,
+        },
+      }),
+    );
+  });
+}
+
+// Run when started as a script, or inline (`node -e`, where argv[1] is not set); not when imported.
+const isEntry = (() => {
+  if (!process.argv[1]) return true;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+})();
+if (isEntry) main();

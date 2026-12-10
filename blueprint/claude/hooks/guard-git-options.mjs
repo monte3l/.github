@@ -14,7 +14,8 @@
  * It ships inline: `bin/managed-hook.mjs --write` embeds this file in
  * `blueprint/claude/managed-settings.json` as a base64 data URL, because server
  * managed settings are JSON and cannot deliver a file. Keep it self-contained
- * (only `node:` imports) and edit it here, never in the settings file.
+ * (only `node:` imports) and edit it here, never in the settings file. Its shell parser (`parse`,
+ * `leading`) is also the library of `guard-repo-scope.mjs`, which the embedder ships beside it.
  *
  * Unlike the repository guards it fails closed: a command it cannot read that
  * mentions git is denied, and so is a payload it cannot read.
@@ -676,7 +677,7 @@ function envOption(words, i) {
  * the value, which must not hide the command), `if`/`do`/`!`, and wrappers. Returns the assignments,
  * the index of the command word, and the script of an `env -S` string, which env splits into a command.
  */
-function leading(words) {
+export function leading(words) {
   const env = [];
   const dirs = [];
   let script = null;
@@ -834,9 +835,11 @@ function main() {
   });
 }
 
-// Run when started as a script, or inline (`node -e`, where argv[1] is not set); not when imported.
+// Run when started as a script, or inline (`node -e`, where argv[1] is not set); not when imported. The
+// repository-scope hook imports this file inline as a library (bin/managed-hook.mjs): the command sets
+// `globalThis.monte3lLibrary` before the import, so this module does not read stdin as a second hook.
 const isEntry = (() => {
-  if (!process.argv[1]) return true;
+  if (!process.argv[1]) return !globalThis.monte3lLibrary;
   try {
     return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
   } catch {
