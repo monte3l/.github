@@ -129,3 +129,7 @@ Secret scanning will move to Betterleaks v2 only after v2.0.0 is released and ha
 ## [2026-12-07] lint | Claim check of 48 claims, 12 partial
 
 The claim check judged 48 claims: 36 supported, 12 partial, none unsupported. Ten sentences now say only what their card says, or move the page's own conclusion into a sentence of its own. Two partial verdicts are left as written, because the bold label they carry is a decision this organization made. No `reviewed` date was changed.
+
+## [2026-12-10] lint | Claim check of 48 claims, 5 partial
+
+The claim check ran again: 43 supported, 5 partial, none unsupported. The two bold decision labels on the template-sync page now stand apart from the cited sentence, and both of those claims pass. The five partial claims are different ones, and their sentences now say only what their cards say. The check was not run on the edited text. No `reviewed` date was changed.
