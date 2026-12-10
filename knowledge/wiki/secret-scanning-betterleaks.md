@@ -21,7 +21,7 @@ The organization plans to move its secret scanning from Gitleaks to Betterleaks 
 | Who maintains it | The [README](../raw/betterleaks-readme.md) says the people who made Gitleaks, including the original author |
 | Which line is stable | On 2026-12-03 the newest stable release was v1.10.1 and v2 was at release candidate 16, with no v2.0.0 ([the release list](../raw/betterleaks-goreleaser-and-releases.md)) |
 | Does a candidate move the stable channels | No. Candidates do not update the Docker `latest` or `v2` tags, the Homebrew cask or GitHub's latest release ([the migration guide](../raw/betterleaks-v2-migration.md)) |
-| Is there an official Action | None was found. The README lists package managers, a container, `go install` and a source build ([README](../raw/betterleaks-readme.md)) |
+| Is there an official Action | None is listed in the README's installation section, which lists package managers, a container, `go install` and a source build ([README](../raw/betterleaks-readme.md)) |
 | What do releases carry | Archives for six platforms, a `checksums.txt` and a `checksums.txt.sigstore.json` ([the release list](../raw/betterleaks-goreleaser-and-releases.md)) |
 | How are the checksums signed | The GoReleaser config signs `checksums.txt` with `cosign sign-blob` ([the release list](../raw/betterleaks-goreleaser-and-releases.md)), and the [release workflow](../raw/betterleaks-release-workflow.md) runs on a `v2.*` tag |
 

@@ -31,7 +31,7 @@ The organization's docs serve agents with two layers. The first is deterministic
 
 ## Layer one: llms.txt
 
-The docs kit in `monte3l/m3l-design` writes `llms.txt`, a `.md` copy of every Markdown page, an optional `llms-full.txt` and a `sitemap.xml`, all opt-in. It follows [llmstxt.org](../raw/llmstxt-org.md): an H1, a blockquote summary, then link lists per section, with an Optional section agents may skip.
+The docs kit in `monte3l/m3l-design` writes `llms.txt`, a `.md` copy of every Markdown page, an optional `llms-full.txt` and a `sitemap.xml`, all opt-in. The format at [llmstxt.org](../raw/llmstxt-org.md) is an H1, a blockquote summary, then link lists per section, with an Optional section agents may skip. The kit's output is meant to follow it.
 
 Observed on the deployed design site (design.monte3l.com) on 2026-11-19: the files answer 200 with content types `text/plain`, `application/xml` and `text/markdown`, none with a declared charset, and the home page advertises them with `rel="describedby"` and `rel="alternate"` links. The organization site (monte3l.com) answered 404 for `/llms.txt` that morning, before it had adopted kit 1.4.0 and opted in. It opted in later the same day, so it publishes them from that deploy (see the [log](../log.md)).
 
@@ -41,7 +41,7 @@ Karpathy gives the index approach a scale of about 100 sources and hundreds of p
 
 ## What is unverified
 
-- **No provider is confirmed to read llms.txt.** [The proposal](../raw/llmstxt-org.md) does not say any does. [Google says](../raw/google-llms-txt-statement.md) Search ignores it, and [Anthropic publishes its own](../raw/anthropic-docs-llms-files.md) without that showing it reads others'. The files are cheap and harmless, and their benefit to agents is real but not guaranteed.
+- **No source here says a provider reads llms.txt.** [The proposal](../raw/llmstxt-org.md) does not say any does. [Google says](../raw/google-llms-txt-statement.md) Search ignores it, and [Anthropic publishes its own](../raw/anthropic-docs-llms-files.md) without that showing it reads others'. The files are cheap and harmless, and their benefit to agents is real but not guaranteed.
 - **llms-full.txt is a convention,** not part of the proposal, which is why it has its own switch.
 - **A wiki can lose detail.** One commenter on the gist reports a wiki-only setup scoring below a retrieval pipeline, and says compiling drops detail. That is an anecdote. It is the reason every claim here cites a card with a link, so the detail is one click away.
 - **DeepWiki** ([Devin's docs](../raw/deepwiki-devin-docs.md)) was not tried. Its site answered 429 when fetched.

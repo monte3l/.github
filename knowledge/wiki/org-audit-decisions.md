@@ -47,7 +47,7 @@ The lesson is to get the real item names before fixing. They cannot come from th
 
 ## Custom properties on the Free plan
 
-**Organization custom properties can be defined on the Free plan.** On 2026-11-25 `PUT /orgs/monte3l/properties/schema/zz-plan-probe` answered 200, and the property was deleted again ([the observation](../raw/github-custom-properties-observation.md)). Reading the schema had already worked the day before.
+**One probe defined an organization custom property on the Free plan.** On 2026-11-25 `PUT /orgs/monte3l/properties/schema/zz-plan-probe` answered 200, and the property was deleted again ([the observation](../raw/github-custom-properties-observation.md)). Reading the schema had already worked the day before.
 
 GitHub's own pages state no plan rule. [The guide](../raw/github-custom-properties-guide.md) names a plan only for Copilot's suggested values, and [the REST page](../raw/github-custom-properties-rest.md), as summarized, asks an organization administrator or the `custom_properties_org_definitions_manager` permission to define properties and states no plan. So the answer rests on the observation, and a later plan change would not show in the docs.
 
