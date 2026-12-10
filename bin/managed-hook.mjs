@@ -35,7 +35,7 @@ const END = "\n  },\n";
 /**
  * The managed PreToolUse hooks, in order. `onFailure: "block"` makes a hook that cannot start block the
  * call (guard-git-options fails closed); the repository-scope hook fails open, so it leaves it out. The
- * device tools of a folder-access thread share the repository-scope entry, so its 70 KB command is in the
+ * device tools of a folder-access thread share the repository-scope entry, so its 81 KB command is in the
  * file once; that part of the matcher is untested (M3LI-13, V7).
  */
 export const DEVICE_TOOLS = ["mcp__remote-devices__device_bash", "mcp__remote-devices__device_commit_files"];

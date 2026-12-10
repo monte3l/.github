@@ -15,8 +15,12 @@
  *     read, judged from the directory the command runs in after an in-call `cd`, `pushd`, `git -C` or
  *     `env -C`, falling back to the payload's `cwd`. Every other command passes: the sandbox limits where
  *     it writes. Clone setup (`mkdir -p DIR && git clone URL DIR`) passes because neither is a git write.
- *   - mcp__remote-devices__device_bash: a git write subcommand anywhere in the command text. The hook
- *     runs in the cloud container, not on the device, so it judges the text only. Untested.
+ *   - mcp__remote-devices__device_bash: a git write subcommand anywhere in the command text, and a shell
+ *     write (a redirection, `tee`, `sed -i`, `perl -i`, `rm`, `mv`, `cp`, `touch`, `dd of=`, `find -delete`,
+ *     ...) to a path under `workspaces/monte3l`, the same paths device_commit_files may not write
+ *     (tracker: M3L-265). The hook runs in the cloud container, not on the device, so it judges the text
+ *     only: a relative path counts only after a `cd` in the same call, and a write made by a program
+ *     (`python -c`, `node -e`, a script) is not seen. Untested against a live thread.
  *   - mcp__remote-devices__device_commit_files: a `devicePath` under `~/workspaces/monte3l`. Untested.
  *
  * Allow-list: `/mnt/project-files`, `/tmp` and `$TMPDIR` (scratchpad, downloads, fixtures),
@@ -277,20 +281,139 @@ export function evaluateBash(command, ctx, state = { dir: ctx.cwd }, depth = 0) 
   return null;
 }
 
-/** A git write subcommand anywhere in a device_bash command, or null. Text only: the device is elsewhere. */
-export function evaluateDeviceBash(command, depth = 0) {
+const DEVICE_REASON = "a repository on the device is edited only from a thread started in it";
+
+/** A device path, as text, that lies under `workspaces/monte3l` (the clones and the folder that holds them). */
+export function isDeviceRepoPath(text) {
+  return typeof text === "string" && /(?:^|\/)workspaces\/monte3l(?:\/|$)/.test(path.posix.normalize(text));
+}
+
+// Device commands that write the files they name. `all`: every operand. `last`: the last operand, or
+// the value of `-t`/`--target-directory` (cp and its kin copy from the rest, which is only a read).
+const DEVICE_WRITERS = {
+  all: new Set(["rm", "rmdir", "unlink", "shred", "touch", "mkdir", "truncate", "tee", "mv", "chmod", "chown", "chgrp"]),
+  last: new Set(["cp", "ln", "install", "rsync", "scp"]),
+};
+// Short options of those commands that take the next word as their value, so that word is no operand.
+const DEVICE_VALUE_FLAGS = { truncate: ["-s", "-r"], install: ["-m", "-o", "-g", "-S"], rsync: ["-e"], scp: ["-i", "-P", "-o", "-F", "-c", "-l"] };
+
+/** The operands of a command: words that are not options, everything after `--`. Values of `valueFlags` are skipped. */
+function operands(rest, valueFlags = []) {
+  const out = [];
+  for (let k = 0; k < rest.length; k++) {
+    const v = rest[k].value;
+    if (v === "--") return out.concat(rest.slice(k + 1).map((w) => w.value));
+    if (valueFlags.includes(v)) k++;
+    else if (!v.startsWith("-") || v === "-") out.push(v);
+  }
+  return out;
+}
+
+/** The files a sed or perl call edits in place (`-i`, `-i.bak`, `--in-place`, `-pi`), or none. */
+function inPlaceTargets(name, rest) {
+  const inPlace = rest.some((w) => /^-[A-Za-z]*i/.test(w.value) || w.value.startsWith("--in-place"));
+  if (!inPlace) return [];
+  const out = [];
+  let script = name === "sed"; // sed's first operand is its script unless -e or -f gave one
+  for (let k = 0; k < rest.length; k++) {
+    const v = rest[k].value;
+    if (v === "--") {
+      out.push(...rest.slice(k + 1).map((w) => w.value));
+      break;
+    }
+    if (v.startsWith("-")) {
+      // a value in the next word: sed -e/-f/-l, perl -e/-E/-M/-I, also at the end of a cluster (`-pie`)
+      const takes = name === "sed" ? /^-[A-Za-z]*[efl]$|^--(?:expression|file|line-length)$/ : /^-[A-Za-z]*[eE]$|^-[MI]$/;
+      if (takes.test(v)) {
+        k++;
+        if (name === "sed" && /[ef]$|^--(?:expression|file)$/.test(v)) script = false;
+        if (name === "perl") script = false;
+      } else if (name === "sed" && /^-[A-Za-z]*[ef].|^--(?:expression|file)=/.test(v)) script = false;
+      continue;
+    }
+    if (script) script = false;
+    else out.push(v);
+  }
+  return out;
+}
+
+/** The paths one device command writes, as written (relative ones still relative). */
+export function deviceWriteTargets(words, i) {
+  const out = [];
+  for (let k = 0; k < words.length; k++) {
+    const m = /^(?:\d*|&)>>?\|?(.*)$/s.exec(words[k].value);
+    if (!m) continue;
+    const target = m[1] === "" ? words[++k]?.value : m[1];
+    if (target && !target.startsWith("&") && !target.startsWith("/dev/")) out.push(target);
+  }
+  const head = words[i];
+  if (!head || head.dynamic) return out;
+  const name = head.value.split("/").pop();
+  // the arguments without the redirections, and without the target word of a bare `>`
+  const rest = [];
+  for (let k = i + 1; k < words.length; k++) {
+    const m = /^(?:\d*|&)>>?\|?(.*)$/s.exec(words[k].value);
+    if (!m) rest.push(words[k]);
+    else if (m[1] === "") k++;
+  }
+  if (DEVICE_WRITERS.all.has(name)) out.push(...operands(rest, DEVICE_VALUE_FLAGS[name]));
+  else if (DEVICE_WRITERS.last.has(name)) {
+    const t = rest.findIndex((w) => w.value === "-t" || w.value === "--target-directory");
+    const eq = rest.find((w) => w.value.startsWith("--target-directory="));
+    if (t >= 0 && rest[t + 1]) out.push(rest[t + 1].value);
+    else if (eq) out.push(eq.value.slice("--target-directory=".length));
+    else {
+      const ops = operands(rest, DEVICE_VALUE_FLAGS[name]);
+      if (ops.length > 1) out.push(ops[ops.length - 1]);
+    }
+  } else if (name === "sed" || name === "perl") out.push(...inPlaceTargets(name, rest));
+  else if (name === "dd") out.push(...rest.filter((w) => w.value.startsWith("of=")).map((w) => w.value.slice(3)));
+  else if (name === "curl" || name === "wget") {
+    const flags = name === "curl" ? ["-o", "--output"] : ["-O", "--output-document"];
+    for (let k = 0; k < rest.length; k++) {
+      if (flags.includes(rest[k].value) && rest[k + 1]) out.push(rest[k + 1].value);
+      else if (rest[k].value.startsWith(`${flags[1]}=`)) out.push(rest[k].value.slice(flags[1].length + 1));
+    }
+  }
+  return out;
+}
+
+/** A device path as text: `dir` joined in front of a relative one, null when that directory is unknown. */
+function deviceResolve(target, dir) {
+  if (target.startsWith("/") || target.startsWith("~") || target.startsWith("$")) return target;
+  return dir === null ? null : path.posix.join(dir, target);
+}
+
+/**
+ * A git write subcommand anywhere in a device_bash command, or a shell write to a path under
+ * `workspaces/monte3l` (a redirection, `tee`, `sed -i`, `rm`, `mv`, `cp` and the rest of
+ * `DEVICE_WRITERS`), or null. Text only: the device is elsewhere, so a path is judged by how it is
+ * written, and a relative one only after a `cd` in the same call. An expansion stays in the text
+ * (`$HOME/workspaces/monte3l/app/x` is still seen).
+ */
+export function evaluateDeviceBash(command, state = { dir: null }, depth = 0) {
   if (!lib || depth > MAX_DEPTH) return null;
   let commands;
   try {
     commands = lib.parse(command);
   } catch {
     const sub = lib.EXCLUDED_SUBCOMMANDS.find((s) => new RegExp(`\\bgit\\b[^\\n;&|]*\\s${s}(?:\\s|$)`).test(command));
-    return sub ? `git ${sub} through folder access: a repository on the device is edited only from a thread started in it` : null;
+    if (sub) return `git ${sub} through folder access: ${DEVICE_REASON}`;
+    const writes = /(?:>|\b(?:rm|rmdir|unlink|shred|touch|mkdir|truncate|tee|mv|cp|ln|install|rsync|dd|chmod|chown)\b|\bsed\b[^\n;&|]*\s-[A-Za-z]*i|\bperl\b[^\n;&|]*\s-[A-Za-z]*i)/;
+    return writes.test(command) && /(?:^|[\s/"'=])workspaces\/monte3l(?:[/\s"']|$)/.test(command)
+      ? `a write under workspaces/monte3l through folder access, in a command the hook cannot read: ${DEVICE_REASON}`
+      : null;
   }
   for (const words of commands) {
-    const { i, script } = lib.leading(words);
+    const { dirs, i, script } = lib.leading(words);
+    let dir = state.dir;
+    for (const d of dirs) dir = d.value === null ? null : deviceResolve(d.value, dir);
+    for (const target of deviceWriteTargets(words, i)) {
+      const where = deviceResolve(target, dir);
+      if (where !== null && isDeviceRepoPath(where)) return `a write to ${target} through folder access: ${DEVICE_REASON}`;
+    }
     if (script !== null) {
-      const problem = evaluateDeviceBash(script, depth + 1);
+      const problem = evaluateDeviceBash(script, { dir }, depth + 1);
       if (problem) return problem;
       continue;
     }
@@ -298,16 +421,24 @@ export function evaluateDeviceBash(command, depth = 0) {
     if (!head || head.dynamic) continue;
     const name = head.value.split("/").pop();
     const rest = words.slice(i + 1);
-    if (name === "git") {
+    if (name === "cd" || name === "pushd") {
+      const t = rest.find((w) => !w.value.startsWith("-") || w.value === "-");
+      if (!t) state.dir = name === "cd" ? "~" : null;
+      else state.dir = t.value === "-" ? null : deviceResolve(t.value, state.dir);
+    } else if (name === "popd") state.dir = null;
+    else if (name === "git") {
       const { sub } = gitTarget(rest, "/");
-      if (sub && lib.EXCLUDED_SUBCOMMANDS.includes(sub)) {
-        return `git ${sub} through folder access: a repository on the device is edited only from a thread started in it`;
-      }
+      if (sub && lib.EXCLUDED_SUBCOMMANDS.includes(sub)) return `git ${sub} through folder access: ${DEVICE_REASON}`;
     } else if (SHELLS.has(name) || name === "eval") {
       const flag = rest.findIndex((w) => /^-[A-Za-z]*c[A-Za-z]*$/.test(w.value));
       const inner = name === "eval" ? rest.map((w) => w.value).join(" ") : flag >= 0 ? rest[flag + 1]?.value : null;
-      const problem = inner ? evaluateDeviceBash(inner, depth + 1) : null;
+      const problem = inner ? evaluateDeviceBash(inner, name === "eval" ? state : { dir }, depth + 1) : null;
       if (problem) return problem;
+    } else if (name === "xargs" || name === "find") {
+      // xargs rm, find -exec rm / -delete: the operands come from elsewhere, so judge the paths named
+      const runs = name === "find" ? rest.some((w) => ["-delete", "-exec", "-execdir", "-ok", "-okdir"].includes(w.value)) : rest.some((w) => DEVICE_WRITERS.all.has(w.value) || DEVICE_WRITERS.last.has(w.value) || w.value === "sed");
+      const hit = runs && rest.map((w) => deviceResolve(w.value, dir)).find((p) => p !== null && isDeviceRepoPath(p));
+      if (hit) return `a ${name} that writes under ${hit} through folder access: ${DEVICE_REASON}`;
     }
   }
   return null;

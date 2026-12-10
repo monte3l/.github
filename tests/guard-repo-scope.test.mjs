@@ -186,6 +186,43 @@ describe("guard-repo-scope: folder-access device tools (untested against a live 
     pass(device("cat notes.txt"), "plain");
   });
 
+  // M3L-265: a shell write through device_bash is refused where device_commit_files is
+  it("refuses a shell write to a path under ~/workspaces/monte3l, as device_commit_files does", () => {
+    deny(device("echo x > ~/workspaces/monte3l/app/README.md"), "redirection");
+    deny(device("echo x >>/Users/someone/workspaces/monte3l/app/f"), "append without a space");
+    deny(device('printf x > "$HOME/workspaces/monte3l/app/f"'), "a target with an expansion in front");
+    deny(device("echo x | tee -a ~/workspaces/monte3l/app/f"), "tee");
+    deny(device("sed -i 's/a/b/' ~/workspaces/monte3l/app/f"), "sed -i");
+    deny(device("sed -i.bak -e s/a/b/ ~/workspaces/monte3l/app/f"), "sed -i.bak -e");
+    deny(device("perl -pi -e 's/a/b/' ~/workspaces/monte3l/app/f"), "perl -pi -e");
+    deny(device("rm -rf ~/workspaces/monte3l/app/dist"), "rm");
+    deny(device("touch ~/workspaces/monte3l/notes.md"), "a file in the folder that holds the clones");
+    deny(device("mv ~/workspaces/monte3l/app/f /tmp/f"), "mv out of a repository");
+    deny(device("cp /tmp/f ~/workspaces/monte3l/app/"), "cp into a repository");
+    deny(device("cp -t ~/workspaces/monte3l/app /tmp/f"), "cp -t");
+    deny(device("dd if=/dev/zero of=~/workspaces/monte3l/app/f count=1"), "dd of=");
+    deny(device("curl -o ~/workspaces/monte3l/app/f https://example.com"), "curl -o");
+    deny(device("find ~/workspaces/monte3l/app -name '*.log' -delete"), "find -delete");
+    deny(device("cd ~/workspaces/monte3l/app && echo x > f"), "a relative path after cd");
+    deny(device("cd ~/workspaces/monte3l && cd app && sed -i s/a/b/ f"), "relative cd after an absolute one");
+    deny(device("env -C ~/workspaces/monte3l/app touch f"), "env -C");
+    deny(device("bash -c 'echo x > ~/workspaces/monte3l/app/f'"), "bash -c");
+    deny(device("eval 'rm ~/workspaces/monte3l/app/f'"), "eval");
+    deny(device("cd ~/workspaces/monte3l/app; echo \"x > ~/workspaces/monte3l/app/f"), "a command it cannot parse that names a write there");
+  });
+
+  it("passes device reads and device writes outside the clones", () => {
+    pass(device("cat ~/workspaces/monte3l/app/README.md && grep -r x ~/workspaces/monte3l"), "reads");
+    pass(device("cp ~/workspaces/monte3l/app/f /tmp/f"), "cp out of a repository is a read there");
+    pass(device("cd ~/workspaces/monte3l/app && cat f > /tmp/out 2>/dev/null"), "a redirection outside after cd");
+    pass(device("echo x > /tmp/x && rm -f /tmp/x && touch ~/notes.md"), "writes elsewhere");
+    pass(device("sed 's/a/b/' ~/workspaces/monte3l/app/f > /tmp/f"), "sed without -i only reads");
+    pass(device("find ~/workspaces/monte3l -name '*.md'"), "find without -delete");
+    pass(device("echo x > ~/workspaces/monte3l-archive/f"), "a folder that only starts with the name");
+    pass(device("cd ~/workspaces/monte3l/app && cd /tmp && echo x > f"), "cd out again");
+    pass(device("echo x > f"), "a relative path with no cd: the device's directory is not known here");
+  });
+
   it("refuses a device_commit_files path under ~/workspaces/monte3l, at any depth of the input", () => {
     const commit = (input) => run("mcp__remote-devices__device_commit_files", input);
     deny(commit({ files: [{ devicePath: "~/workspaces/monte3l/app/README.md", content: "x" }] }), "tilde path");
@@ -256,6 +293,9 @@ describe("guard-repo-scope: the hook as Claude Code runs it", () => {
     assert.match(decision(bad).permissionDecisionReason, /the folder that holds the clones/);
     assert.equal(inline(payload("git commit -m x", os.tmpdir())).stdout, "");
     assert.equal(inline(JSON.stringify({ tool_name: "mcp__remote-devices__device_bash", tool_input: { command: "git push" } })).stdout.length > 0, true);
+    const deviceWrite = (command) => decision(inline(JSON.stringify({ tool_name: "mcp__remote-devices__device_bash", tool_input: { command } })));
+    assert.match(deviceWrite("echo x > ~/workspaces/monte3l/app/f").permissionDecisionReason, /a write to .* through folder access/);
+    assert.equal(deviceWrite("echo x > /tmp/f"), null);
   });
 
   it("is matched for Bash, the file tools and both device tools", () => {
