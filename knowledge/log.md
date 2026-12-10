@@ -133,3 +133,7 @@ The claim check judged 48 claims: 36 supported, 12 partial, none unsupported. Te
 ## [2026-12-10] lint | Claim check of 48 claims, 5 partial
 
 The claim check ran again: 43 supported, 5 partial, none unsupported. The two bold decision labels on the template-sync page now stand apart from the cited sentence, and both of those claims pass. The five partial claims are different ones, and their sentences now say only what their cards say. The check was not run on the edited text. No `reviewed` date was changed.
+
+## [2026-12-10] lint | Claim check of 49 claims, 1 partial
+
+The claim check ran again: 48 supported, 1 partial, none unsupported. The partial claim gave the lagging-list cause of the probe's second issue as fact, and its card only infers it, so the page now says that. The check was not run on the edited text. No `reviewed` date was changed.
