@@ -16,7 +16,6 @@ What this repository intends to do, and not do, over roughly the next year. It l
 ## Known limits
 
 - **The script cannot set what needs an organization owner.** That is secrets, GitHub App installations, code scanning default setup, and organization policy (default repository permission, secret visibility, allowed actions). See [Not covered](blueprint/README.md#not-covered). (tracker: M3L-119)
-- **The weekly checks publish counts only.** This repository is public, so per-repository drift is never in an issue, a summary, a log or an artifact. The detail needs a local run of `bin/org-audit.sh`. (tracker: M3L-120)
 - **Scorecard's check list can change under a stable name.** A check's behaviour can change without its name or risk level changing, which the upstream watcher cannot see. See [Pinned tools and upstream policies](knowledge/wiki/pin-and-policy-freshness.md). (tracker: M3L-121)
 - **Some harness hardening items are deferred by owner decision.** None is breakage. They are listed with the reason each was deferred in `docs/research/harness-refresh.md`, under "Deferred", which is the one place to count them. (tracker: M3L-122)
 - **A custom copy of a workflow is never refreshed.** The template sync updates only a copy that strictly matches an older template version, so one that was changed on purpose is left alone and is not reported as stale. See [Keeping copied workflows current](knowledge/wiki/template-sync-options.md). (tracker: M3L-123)
