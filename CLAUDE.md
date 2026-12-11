@@ -36,6 +36,8 @@ bin/new-repo.sh NAME [--kind K] [--claude] [--private] [--docs] [--prepare | --a
 node bin/bootstrap-render.mjs NAME --scan DIR [same options]   # read-only: which gated documents in DIR still hold a placeholder, and which files it lacks
 ```
 
+A test run that looks stuck may only be slow, because the sandbox hides other processes: send long output to a log file (`node --test --test-timeout=120000 "tests/*.test.mjs" > "${TMPDIR:-/tmp}/tests.log" 2>&1`) and read its tail to see progress, and let `--test-timeout` turn a real hang into a named failure.
+
 Needs `gh` (repo admin) and `jq`. Validate edits with `bash -n bin/apply-repo-baseline.sh`, `jq . <file>` on each blueprint JSON, `shellcheck`/`actionlint` if available (not installed by default), `node --test --test-timeout=120000 "tests/*.test.mjs"` for the tests, and `node design/source/docs-kit/build.mjs --check` for the site and its parity checks (Node 26, `.node-version`; CI also runs both on the Maintenance lines, `lts/-1` and `lts/-2`). A change to a script under `bin/` or a parity module needs its case in `tests/`: a test that was only ever run by hand is not a test, and the real runs found bugs (a corrupt lockfile, a branch taken over a tag) that stubs cannot, so a bug found that way gets a test for its cause.
 
 ## Blueprint script internals
