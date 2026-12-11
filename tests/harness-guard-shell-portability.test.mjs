@@ -17,11 +17,15 @@ const MAC_ZSH = { shell: "/bin/zsh", platform: "darwin" };
 const LINUX_BASH = { shell: "/bin/bash", platform: "linux" };
 
 const problems = (command, env) => findProblems(command, env);
+// The hook reads process.platform itself. When env.platform is set, a preload
+// overrides it in the child, so a macOS-only path also runs on Linux CI.
+const platformPreload = (platform) =>
+  `data:text/javascript,Object.defineProperty(process,"platform",{value:${JSON.stringify(platform)}});`;
 const run = (command, env, stdin) =>
-  spawnSync("node", [hook], {
+  spawnSync("node", [...(env.platform ? ["--import", platformPreload(env.platform)] : []), hook], {
     input: stdin ?? JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
     encoding: "utf8",
-    env: { ...process.env, SHELL: env.shell, ...(env.platform ? {} : {}) },
+    env: { ...process.env, SHELL: env.shell },
   });
 
 describe("parseCommands", () => {
@@ -349,12 +353,14 @@ describe("guard-shell-portability: gh in a compound call on macOS", () => {
     assert.deepEqual(problems("gh api /rate_limit | head -1", LINUX_BASH), []);
   });
 
-  it("reaches the process through dangerouslyDisableSandbox", { skip: process.platform !== "darwin" }, () => {
+  it("reaches the process through dangerouslyDisableSandbox", () => {
     const call = (extra) => JSON.stringify({ tool_name: "Bash", tool_input: { command: "gh api /rate_limit | head -1", ...extra } });
-    const blocked = run("", { shell: "/bin/bash" }, call({}));
+    const blocked = run("", MAC_BASH, call({}));
     assert.equal(blocked.status, 2);
     assert.match(blocked.stderr, /own Bash call/);
-    assert.equal(run("", { shell: "/bin/bash" }, call({ dangerouslyDisableSandbox: true })).status, 0);
+    assert.equal(run("", MAC_BASH, call({ dangerouslyDisableSandbox: true })).status, 0);
+    // The same payload on Linux is never blocked, so the darwin preload is what makes the first call fail.
+    assert.equal(run("", LINUX_BASH, call({})).status, 0);
   });
 });
 
