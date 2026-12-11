@@ -14,9 +14,11 @@ tmp/
 .claude/worktrees/
 .claude/settings.local.json
 
-# m3l-groundwork: keep the two reports, drop the disposable staging
+# m3l-groundwork: keep the two reports, the lock, the pack ledger and the base
+# snapshot; drop the disposable staging and inventory
 .groundwork/*
 !.groundwork/adoption-report.md
 !.groundwork/customization-report.md
 !.groundwork/groundwork.lock.json
+!.groundwork/installed-packs.json
 !.groundwork/base/

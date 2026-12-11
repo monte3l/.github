@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "packs": [
+    {
+      "name": "github",
+      "installedAt": "2026-12-11T08:31:58.582Z",
+      "via": "register",
+      "cliVersion": "1.8.1",
+      "manifestSha256": "d0bafe9c7df3d6f8f83b62305005887ebe3c8f2951d77d066c239a15328f21ca",
+      "files": [
+        {
+          "path": ".claude/skills/reviewing-dependabot-prs/SKILL.md",
+          "sha256": "15f1bb7922ad2db21c0bf490d0af9906029c602ce2987854b8562d9c5e82b70d"
+        },
+        {
+          "path": ".claude/skills/triaging-scan-alerts/SKILL.md",
+          "sha256": "19253050fdb8695b130f110ee2095ba31082dd19ca7ebd414e1e9a52e268927b"
+        },
+        {
+          "path": ".claude/skills/watching-pr-checks/SKILL.md",
+          "sha256": "3a17518b9e06b0ecfec06b4cfcaa417312b57aa90b5e35a9fd479a6fba8db44a"
+        }
+      ],
+      "wiring": {
+        "applied": [],
+        "skipped": []
+      },
+      "dropped": []
+    },
+    {
+      "name": "statusline",
+      "installedAt": "2026-12-11T08:32:03.895Z",
+      "via": "register",
+      "cliVersion": "1.8.1",
+      "manifestSha256": "9da65ce480ff3aa7914b13167e6fa81e811c08ffbc1ab538f447560a50aa0bcd",
+      "files": [
+        {
+          "path": ".claude/hooks/statusline-layout.mjs",
+          "sha256": "709ca53a70fc79124f719e7eff864d700fa45543b2f1edb2b70a16fbdf2f95dc"
+        },
+        {
+          "path": ".claude/hooks/statusline.mjs",
+          "sha256": "ea6f4af769a46aece0c3881c3ca9031246590bcae6a7e8c9764a56264eb4765b"
+        },
+        {
+          "path": ".claude/skills/subagent-rows/.claude-plugin/plugin.json",
+          "sha256": "58afa49b36276f950d5f31525f528970de0a480b680918eb9e342a10ee8eeded"
+        },
+        {
+          "path": ".claude/skills/subagent-rows/hooks/hooks.json",
+          "sha256": "8637ac3cd170c14cfc163513ec5a5ff6285d3dc02dad244ccc44a1eee45ca152"
+        },
+        {
+          "path": ".claude/skills/subagent-rows/hooks/register.mjs",
+          "sha256": "361c16eb8541ed0ced5806d0f62a5381139214740f80f760198140ef2a510943"
+        },
+        {
+          "path": ".claude/skills/subagent-rows/hooks/row-format.mjs",
+          "sha256": "b1bac6187cacd8dfd52037d51d4f3ee8352c968bf20117b952e84beb77a032c4"
+        }
+      ],
+      "wiring": {
+        "applied": [],
+        "skipped": [
+          {
+            "item": "settingsTopLevel:statusLine",
+            "reason": "not checked: the pack was registered, not installed"
+          }
+        ]
+      },
+      "dropped": []
+    },
+    {
+      "name": "harness-extras",
+      "installedAt": "2026-12-11T08:32:04.600Z",
+      "via": "register",
+      "cliVersion": "1.8.1",
+      "manifestSha256": "ce048f26460171060228e0af4bb87ee849c1e11cf47671f93b684eeea5baee9b",
+      "files": [
+        {
+          "path": ".claude/hooks/guard-shell-portability.mjs",
+          "sha256": "2f02ac1711681f9c7f1f79d8686c24f51f12ba12a55361d2031e30639ca650d7"
+        },
+        {
+          "path": ".claude/hooks/reinject-compact-handoff.mjs",
+          "sha256": "e12a23d07ecde4c51256e1b7e0727ff359b44351ec0202a274730157b11a934d"
+        },
+        {
+          "path": ".claude/hooks/write-compact-handoff.mjs",
+          "sha256": "82dbd447d1d2bf4e98ac8ce2cee9763872127e4785a7bc6e2ce1bd25332af223"
+        }
+      ],
+      "wiring": {
+        "applied": [],
+        "skipped": [
+          {
+            "item": "settings:PreCompact",
+            "reason": "not checked: the pack was registered, not installed"
+          },
+          {
+            "item": "settings:SessionStart",
+            "reason": "not checked: the pack was registered, not installed"
+          },
+          {
+            "item": "settings:PreToolUse",
+            "reason": "not checked: the pack was registered, not installed"
+          }
+        ]
+      },
+      "dropped": [
+        {
+          "path": ".claude/hooks/guard-readonly-bash.mjs",
+          "reason": "not in the project when the pack was registered"
+        }
+      ]
+    },
+    {
+      "name": "licensing",
+      "installedAt": "2026-12-11T08:32:05.306Z",
+      "via": "register",
+      "cliVersion": "1.8.1",
+      "manifestSha256": "719e2a7c275a892f915d7bae87d40f9155300fc337717c832e589360d020a6c8",
+      "files": [
+        {
+          "path": "REUSE.toml",
+          "sha256": "3b5e1a6af60b09ca0d38f4abe63fa44bf63ef925ba595d337fa8b2a56c9652bf"
+        }
+      ],
+      "wiring": {
+        "applied": [],
+        "skipped": [
+          {
+            "item": "verifySteps:license-headers",
+            "reason": "not checked: the pack was registered, not installed"
+          }
+        ]
+      },
+      "dropped": [
+        {
+          "path": "bin/check-license-headers.mjs",
+          "reason": "not in the project when the pack was registered"
+        }
+      ]
+    },
+    {
+      "name": "supply-chain",
+      "installedAt": "2026-12-11T08:32:06.014Z",
+      "via": "register",
+      "cliVersion": "1.8.1",
+      "manifestSha256": "02a17fbff9871b703df156a307648c02d60338fad3183fc2f23154032fbe0eb0",
+      "files": [
+        {
+          "path": ".github/workflows/gitleaks.yml",
+          "sha256": "dfa9f25417dcd9964a198d78b2e5430ae445b34cf3afc8d9d824f9a56ef06551"
+        },
+        {
+          "path": ".github/workflows/scorecard.yml",
+          "sha256": "478f9a0c0a863a0fc31f911396e0fb5660ec709b9c20fd5433b0a873ca61facd"
+        },
+        {
+          "path": ".gitleaks.toml",
+          "sha256": "27630a96d6c55755cc37620f3933d5cab94b1eb78a726a32e11212972525d76e"
+        }
+      ],
+      "wiring": {
+        "applied": [],
+        "skipped": []
+      },
+      "dropped": [
+        {
+          "path": ".github/workflows/osv-scanner.yml",
+          "reason": "not in the project when the pack was registered"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[
+  {
+    "id": "license-headers",
+    "group": "lint",
+    "name": "Check SPDX license headers",
+    "cmd": ["node", "bin/check-license-headers.mjs"]
+  }
+]
