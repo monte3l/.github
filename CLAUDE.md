@@ -52,6 +52,7 @@ The per-file list of hooks, agents, skills and workflows under `.claude/` is in 
 - `guard-protected-paths.mjs` blocks edits to `design/source/**`, `design/tokens.css`, `design/SHA256SUMS` and `_site/`; re-sync with `sync-design.sh` instead.
 - `.claude/settings.json` asks before outward actions (`gh workflow run`, `gh pr merge`, `gh api` writes, `gh repo create|delete`, `bin/new-repo.sh --apply`).
 - Run the `template-invariants-reviewer` agent before a PR touching templates, blueprint, design or workflows.
+- `enabledPlugins` in `.claude/settings.json` lists `claude-plugins-official` plugins only (each contributor installs them once with `claude plugin install <name>@claude-plugins-official --scope project`). The `m3l-*` plugins from the `monte3l` marketplace stay out of it: to use one here, run `claude plugin marketplace add monte3l/m3l-plugins`, then `claude plugin install <name>@monte3l --scope local`, which enables it in the gitignored `.claude/settings.local.json` for that clone only.
 
 ## Conventions
 
