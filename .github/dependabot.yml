@@ -1,25 +1,14 @@
 version: 2
 updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ci
-    cooldown:
-      default-days: 7
-    labels:
-      - dependencies
-    # Patch and minor updates arrive as one pull request per entry each week,
-    # which the dependabot-automerge workflow approves and merges. A major update
-    # stays a pull request of its own and waits for a person.
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+  # One entry covers this repository's workflows and the templates, because a
+  # test requires the two copies of a workflow to carry the same pins: two
+  # entries split one bump into two pull requests that each fail verify.
   # Dependabot only reads .github/workflows for `/`. A non-root directory is
   # read directly (one level, *.yml), which is how the templates get covered.
   - package-ecosystem: github-actions
-    directory: /workflow-templates
+    directories:
+      - /
+      - /workflow-templates
     schedule:
       interval: weekly
     commit-message:
@@ -28,9 +17,14 @@ updates:
       default-days: 7
     labels:
       - dependencies
+    # `group-by: dependency-name` makes one pull request per action across both
+    # directories. The dependabot-automerge workflow approves and merges a patch
+    # or minor one; a major one gets the `major-update` label and waits for a
+    # person.
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      by-dependency:
+        group-by: dependency-name
+        update-types: [major, minor, patch]
   # tools/deploy/ pins the exact wrangler version docs.yml installs,
   # through a committed lockfile. Its job holds a Cloudflare API token, so it
   # gets a one-day cooldown.
