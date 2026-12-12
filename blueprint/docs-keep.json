@@ -1,0 +1,98 @@
+{
+  "$comment": "The documentation each repository keeps on GitHub, read by the `docs: keep list` item of bin/apply-repo-baseline.sh through bin/lib/docs-keep.mjs. A Markdown file is checked against notDocs, then leaving, then keep; a file none of them names is drift. A pattern without `repos` applies to every repository. `*` stays inside one folder and `**` crosses folders. blueprint/README.md, under Docs keep list, says what each reason means. tracker: M3L-291",
+  "docs": ["**/*.md", "**/*.mdx", "**/*.markdown"],
+  "reasons": {
+    "Required": "A badge, Scorecard or the GitHub community profile reads the file in the repository",
+    "Conditional": "A Best Practices or Baseline answer, or an outside reader, needs a public URL, and the private space has none",
+    "Agent": "Agent instructions or state that a skill diffs",
+    "Agent-read": "A skill, rule, hook or CLAUDE.md links it, and a local thread cannot reach the private space",
+    "Parity": "A doc-parity module reads it",
+    "Packaged": "Shipped in a package; the registry page shows it",
+    "Functional": "A script, the audit or GitHub reads it",
+    "Generated": "A tool writes it"
+  },
+  "notDocs": [
+    { "paths": [".claude/**"], "why": "Agent instructions, skills, rules and agents" },
+    { "paths": [".groundwork/**"], "why": "groundwork ledger state" },
+    { "paths": [".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE/**", ".github/ISSUE_TEMPLATE/**"], "why": "Issue and pull request templates" },
+    { "paths": ["design/source/**"], "why": "Design-system payload, replaced only by sync-design.sh" },
+    { "paths": ["blueprint/files/**"], "repos": [".github"], "why": "Starter files copied into new repositories" },
+    { "paths": ["source/**"], "repos": ["m3l-design"], "why": "The design system itself (source tier)" },
+    { "paths": ["agents/**", "skills/**", "output-styles/**"], "repos": ["m3l-mentor"], "why": "Plugin content shipped to users" },
+    { "paths": ["skills/**", "plugin-evals/**"], "repos": ["m3l-output-governor"], "why": "Plugin content and eval fixtures" },
+    { "paths": ["evals/**", "packages/plugin/evals/**", "packages/plugin/skills/**", "templates/**"], "repos": ["m3l-groundwork"], "why": "Eval fixtures, plugin skills and the templates shipped into bootstrapped projects" }
+  ],
+  "keep": [
+    { "paths": ["README.md"], "reason": "Required", "why": "Holds the badges; community profile; Best Practices description_good, interact, documentation_basics" },
+    { "paths": ["LICENSE.md", "AUTHORS.md", "**/BRAND-LICENSE.md"], "reason": "Required", "why": "License location: Scorecard License, OSPS-LE-03.01, REUSE" },
+    { "paths": ["SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md"], "reason": "Required", "why": "Scorecard Security-Policy reads the file; community profile; OSPS-VM" },
+    { "paths": ["CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/CONTRIBUTING.md"], "reason": "Required", "why": "Community profile; GitHub links it on every issue and pull request; OSPS-GV-03" },
+    { "paths": ["CODE_OF_CONDUCT.md", ".github/CODE_OF_CONDUCT.md", "docs/CODE_OF_CONDUCT.md"], "reason": "Required", "why": "Community profile; Best Practices code_of_conduct" },
+    { "paths": ["SUPPORT.md", ".github/SUPPORT.md", "docs/SUPPORT.md"], "reason": "Required", "why": "Community profile default" },
+    { "paths": ["GOVERNANCE.md", "docs/GOVERNANCE.md"], "reason": "Conditional", "why": "Best Practices governance, roles_responsibilities; OSPS-GV-01" },
+    { "paths": ["ROADMAP.md", "docs/ROADMAP.md"], "reason": "Conditional", "why": "Best Practices documentation_roadmap; the roadmap items of the baseline read it" },
+    { "paths": ["docs/architecture.md", "docs/design.md"], "reason": "Conditional", "why": "Best Practices documentation_architecture; OSPS-SA-01" },
+    { "paths": ["docs/assurance-case.md", "docs/security-review.md"], "reason": "Conditional", "why": "Best Practices assurance_case, documentation_security, security_review; OSPS-SA-03" },
+    { "paths": ["PRIVACY.md"], "reason": "Conditional", "why": "A privacy notice must stay publicly readable" },
+    { "paths": ["CLAUDE.md"], "reason": "Agent", "why": "Agent instructions" },
+    { "paths": ["docs/research/*-refresh.md"], "reason": "Agent", "why": "State file the harness-guidance and typescript-guidance skills diff on each sweep" },
+    { "paths": ["CHANGELOG.md", "packages/*/CHANGELOG.md"], "reason": "Generated", "why": "Written by release-please; Best Practices release_notes" },
+    { "paths": ["design/README.md"], "reason": "Functional", "why": "Design-tier record that the baseline audit and doc-parity read" },
+    { "paths": ["profile/README.md"], "repos": [".github"], "reason": "Functional", "why": "The organization's profile page" },
+    { "paths": ["blueprint/*.md", "knowledge/**"], "repos": [".github"], "reason": "Agent-read", "why": "The control plane and the knowledge base: skills, rules and parity checks read them" },
+    { "paths": ["avatars/README.md"], "repos": ["m3l-design"], "reason": "Functional", "why": "Describes the assets beside it" },
+    { "paths": ["editor/README.md"], "repos": ["m3l-dev"], "reason": "Conditional", "why": "Best Practices documentation_basics and OSPS-DO-01 cite it" },
+    { "paths": ["extension/README.md", "editor/extension-pack/README.md"], "repos": ["m3l-dev"], "reason": "Packaged", "why": "The extension's Marketplace page" },
+    { "paths": ["docs/decisions/0002-generator-terrazzo.md"], "repos": ["m3l-themes"], "reason": "Agent-read", "why": ".claude/CLAUDE.md reads it" },
+    { "paths": ["vscode/README.md"], "repos": ["m3l-themes"], "reason": "Packaged", "why": "The extension's Marketplace page" },
+    { "paths": ["docs/spec.md"], "repos": ["m3l-mentor"], "reason": "Parity", "why": "scripts/doc-parity.mjs checks it against the schema; Best Practices documentation_interface" },
+    { "paths": ["evals/README.md"], "repos": ["m3l-mentor"], "reason": "Conditional", "why": "The guide outside contributors follow to run the evals" },
+    { "paths": ["UNVERIFIED.md", "evals/results.md"], "repos": ["m3l-output-governor"], "reason": "Parity", "why": "scripts/doc-parity.mjs reads it" },
+    { "paths": ["UNVERIFIED.md", "docs/research-notes.md"], "repos": ["m3l-prompt-optimizer"], "reason": "Agent-read", "why": ".claude/CLAUDE.md, rules and skills read it" },
+    { "paths": ["evals/results.md"], "repos": ["m3l-prompt-optimizer"], "reason": "Generated", "why": "The eval runner writes it next to its data" },
+    { "paths": ["docs/cloudflare-docs.md", "docs/environment-janitor.md", "docs/github-blueprint.md", "docs/known-gaps.md", "docs/repository-layout.md"], "repos": ["m3l-groundwork"], "reason": "Agent-read", "why": "CLAUDE.md and the rules in .claude/rules/ read it" },
+    { "paths": ["docs/glossary.md"], "repos": ["m3l-groundwork"], "reason": "Conditional", "why": "packages/cli/README.md, which ships to npm, links it" },
+    { "paths": ["packages/*/README.md"], "repos": ["m3l-groundwork"], "reason": "Packaged", "why": "The package's registry page" }
+  ],
+  "leaving": {
+    "why": "Decision records and empty knowledge scaffolds that move to the private space. Each repository's move removes its own lines here",
+    "files": {
+      "m3l-design": ["docs/decisions/0000-template.md", "docs/decisions/README.md"],
+      "m3l-dev": [
+        "docs/decisions/0000-template.md",
+        "docs/decisions/0001-mise-is-the-only-tool-pin.md",
+        "docs/decisions/0002-doctor-checks-live-in-one-module.md",
+        "docs/decisions/0003-dev-container-per-repository.md",
+        "docs/decisions/0004-doctor-applies-settings-on-request.md",
+        "docs/decisions/README.md",
+        "knowledge/CLAUDE.md",
+        "knowledge/README.md",
+        "knowledge/log.md"
+      ],
+      "m3l-themes": [
+        "docs/decisions/0000-template.md",
+        "docs/decisions/0001-syntax-colours-from-existing-roles.md",
+        "docs/decisions/0003-publish-both-registries.md",
+        "docs/decisions/0004-ansi-palette-from-existing-scales.md",
+        "docs/decisions/0005-workbench-colours-from-semantic-roles.md",
+        "docs/decisions/0006-icon-themes-from-the-glyph-font.md",
+        "docs/decisions/0007-highlights-capped-for-syntax-colours.md",
+        "docs/decisions/README.md",
+        "knowledge/CLAUDE.md",
+        "knowledge/README.md",
+        "knowledge/log.md"
+      ],
+      "m3l-mentor": ["docs/decisions/0000-template.md", "docs/decisions/README.md"],
+      "m3l-output-governor": ["docs/decisions/0000-template.md", "docs/decisions/README.md"],
+      "m3l-plugins": ["docs/decisions/0000-template.md", "docs/decisions/README.md"],
+      "m3l-prompt-optimizer": ["docs/decisions/0000-template.md", "docs/decisions/README.md"],
+      "m3l-groundwork": [
+        "docs/decisions/0000-template.md",
+        "docs/decisions/0001-add-pack-stages-only.md",
+        "docs/decisions/0002-update-stages-three-way.md",
+        "docs/decisions/0003-register-pack-writes-the-ledger.md",
+        "docs/decisions/README.md"
+      ]
+    }
+  }
+}

@@ -33,6 +33,7 @@ export const INLINE_ITEMS = [
   "Scorecard alerts",
   "REUSE API",
   "roadmap: sections",
+  "docs: keep list",
   "ScanCode: last run",
   "plugin: root CLAUDE.md",
   "plugin: marketplace.json",

@@ -420,6 +420,43 @@ else
   fi
 fi
 
+# --- docs keep list (blueprint/docs-keep.json) ---------------------------------
+# Every Markdown file of the repository is either not documentation (agent
+# files, templates, fixtures), on its way to the private space (`leaving`, exact
+# paths), or kept with a reason. Anything else is a new doc nobody decided on,
+# such as a new decision record, so it is drift. bin/lib/docs-keep.mjs does the
+# sorting and the tests cover it; this only reads its JSON answer. Report only.
+check_docs_keep() {
+  local tree answer code=0 count shown
+  if ! command -v node >/dev/null 2>&1; then
+    skip "docs: keep list" "node is not installed"
+    return
+  fi
+  tree="$(gh api "repos/$repo/git/trees/HEAD?recursive=1" --jq 'if .truncated then "TRUNCATED" else (.tree[] | select(.type == "blob") | .path) end')"
+  # A failed call is not swallowed: it reaches the ERR trap (exit 3, "could not be checked").
+  if [[ -z "$tree" || "$tree" == "TRUNCATED" ]]; then
+    skip "docs: keep list" "the file list of the repository is empty or too large to read"
+    return
+  fi
+  answer="$(node "$here/../bin/lib/docs-keep.mjs" "${repo#*/}" "$here/docs-keep.json" <<<"$tree")" || code=$?
+  if [[ "$code" -ne 0 ]]; then
+    printf 'docs: keep list: bin/lib/docs-keep.mjs failed (exit %s)\n' "$code" >&2
+    exit 3
+  fi
+  count="$(jq -r '.unlisted | length' <<<"$answer")"
+  if [[ "$count" -eq 0 ]]; then
+    printf 'OK     docs: keep list: %s\n' "$(jq -r '"\(.kept) kept" + (if .leaving > 0 then ", \(.leaving) leaving" else "" end)' <<<"$answer")"
+    ok=$((ok + 1))
+    return
+  fi
+  shown="$(jq -r '.unlisted[:5] | join(", ")' <<<"$answer")"
+  [[ "$count" -le 5 ]] || shown+=" and $((count - 5)) more"
+  drift=$((drift + 1))
+  printf 'DRIFT  docs: keep list: %s doc file(s) not on the list: %s\n' "$count" "$shown"
+  [[ "$mode" == "check" ]] || printf '         needs a decision for %s: add each file to blueprint/docs-keep.json with its reason, or move it to the private space; blueprint/README.md, Docs keep list, says which\n' "$repo"
+}
+check_docs_keep
+
 # A repository with any file in .github/ISSUE_TEMPLATE gets none of the org's
 # forms, not even the ones it has no copy of. .github is where the defaults
 # live, so it is the one repository that has the folder.

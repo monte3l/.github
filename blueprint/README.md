@@ -22,6 +22,7 @@ in `m3l-groundwork`.
 | `node.json`              | The Node line `.node-version` pins (`active`, the Active LTS) and each Maintenance line with its end-of-life date. The script checks the pin and a CI lane per line that has not reached its end of life, never applies them. See [Node LTS policy](#node-lts-policy) |
 | `release.json`           | The shared release workflows the script looks for in each repository's workflows (`workflow` is prepare, `finalize` lists the files that end a release), and the repositories exempt from releasing, each with its reason. Checked by the script, never applied. See [Releases](#releases) |
 | `dependabot-exemptions.json` | The lockfile folders a repository leaves out of `dependabot.yml` on purpose, each with its reason, keyed by repository and folder. The `Dependabot: lockfile folders` item reads it. A folder that is not here and has no `npm` entry is drift |
+| `docs-keep.json`         | The documentation each repository keeps on GitHub, each pattern with its reason, the Markdown that is not documentation, and the files on their way to the private space. The `docs: keep list` item reads it through `../bin/lib/docs-keep.mjs`. A Markdown file it does not name is drift. See [Docs keep list](#docs-keep-list) |
 | `projects.json`          | Every monte3l repository: its docs-site URL, card line, description and topics, and `roadmap`, the path of its ROADMAP when that is not `ROADMAP.md` (the Project README links it). The org site's project cards, `profile/README.md`'s table and each repository's GitHub description and topics are checked against it. See [Descriptions](#descriptions) |
 | `openssf.json`           | The OpenSSF Best Practices level every public repository should reach (`minimum`: a metal level and a Baseline level), and the repositories exempt from it, each with its reason. Checked by the script, never applied |
 | `pins.json`              | The tool versions pinned by hand because Dependabot does not read them (`GITLEAKS_VERSION`, the actionlint image, zizmor): the version, the upstream repository, the text each listed file must contain. `bin/pin-parity.mjs` checks every copy offline, and `.github/workflows/freshness.yml` reports a stale pin weekly. Never applied by the script |
@@ -289,6 +290,48 @@ The script reports a repository that has a `docs.config.mjs` and lacks the
 vendored tier marker, the kit gate in a workflow, the deploy and smoke jobs, a
 scheduled live check, or a `homepage` set to its `monte3l.com` URL. Those are
 the `docs site` items below.
+
+## Docs keep list
+
+Internal records, such as decision records, live in a private Confluence space.
+That space is on a plan with no anonymous access, so it cannot serve a page to
+an outside reader, a badge or a scorer. Everything those readers need stays on
+GitHub. [`docs-keep.json`](docs-keep.json) is that list, and the
+`docs: keep list` item reports a Markdown file it does not name, so a new
+document gets a decision instead of landing by habit.
+
+Each Markdown file (`docs`) is checked against these sections in order, and the
+first section that names it decides:
+
+| Section | Holds | A match means |
+| ------- | ----- | ------------- |
+| `notDocs` | Markdown that is not documentation: `.claude/`, groundwork state, issue and pull request templates, the vendored design payload, starters, plugin content and eval fixtures | Not checked |
+| `leaving` | Exact paths, per repository, of files that move to the private space | OK for now. A pattern is refused, so a new file in the same folder is still drift. The move that deletes a file also removes its line |
+| `keep` | Patterns with a `reason` and a `why` | OK |
+
+A pattern without `repos` applies to every repository. `*` stays inside one
+folder and `**` crosses folders. The reasons:
+
+| Reason | The file stays because |
+| ------ | ---------------------- |
+| Required | A badge, Scorecard or the GitHub community profile reads it in the repository |
+| Conditional | A Best Practices or Baseline answer, or an outside reader, needs a public URL |
+| Agent | It is agent instructions, or state a skill diffs |
+| Agent-read | A skill, rule, hook or `CLAUDE.md` links it, and a local Claude Code session has no Confluence connector |
+| Parity | A doc-parity module reads it |
+| Packaged | It ships in a package and the registry page shows it |
+| Functional | A script, the audit or GitHub reads it |
+| Generated | A tool writes it |
+
+To keep a new document, add its path to the `keep` entry with the right reason,
+or a new entry with a `why`. To move one, copy it to the private space and
+delete it in the same pull request that removes any line naming it. A file is
+judged by its path, not its text, so renaming a kept file needs a new entry.
+
+> [!NOTE]
+> The `decision records` item still asks for `docs/decisions/README.md`. Once a
+> repository's decision records have moved, that item reports drift until it
+> changes too.
 
 ## Descriptions
 
@@ -982,6 +1025,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Commit lint | `commit lint` | A pull request's title and every non-merge commit are Conventional Commits, because the release workflow reads them. The job `name:` is `Commit lint` and the workflow does not filter by path. It is a required check in the `main` ruleset: see [Releases](#releases) | `workflow-templates/commit-lint.yml` |
 | Roadmap | `roadmap`, `roadmap: sections` | `ROADMAP.md` in the root or in `docs/`, with the sections Now, Next 12 months, Known limits, Unverified and What this project will not do, in that order, and a `reviewed:` date in its frontmatter, no two entries in one section with the same title, and only real `checked:` and `revisit:` dates (see [Entries](tracking.md#entries)). A heading may carry a qualifier (`## Now: the 1.x series`). Where each kind of item goes is in [Tracking work](tracking.md). Age is not judged here: the docs kit's page-freshness report (m3l-design 1.5.0 and later, reaching a repository with its design re-sync) covers a page that has not been reviewed for 180 days | `files/ROADMAP.md` |
 | Decision records | `decision records` | `docs/decisions/README.md`, with one numbered MADR file per decision. `.github` keeps its decisions in `knowledge/`, so `knowledge/README.md` counts there | `files/decisions/` |
+| Docs keep list | `docs: keep list` | Every Markdown file is on `docs-keep.json`: kept with a reason, not documentation, or listed by its exact path as leaving for the private space. A new file it does not name, such as a new decision record, is drift until someone decides where it lives. Skipped when node is missing or the file list is empty or too large to read. See [Docs keep list](#docs-keep-list) | `docs-keep.json` |
 | Issue forms | `issue forms: org defaults` | No `.github/ISSUE_TEMPLATE/` of its own. GitHub gives a repository the org forms only when it has none, so one local file hides all of them, and with them the issue type that the forms set. `.github` holds the defaults, so it is skipped | The forms in `.github/ISSUE_TEMPLATE/` of this repository |
 | Pull request template | `pull request template: org checklist` | Either no template of its own, so the org's applies, or one that keeps the org's three items: the sign-off (`git commit -s`), the Conventional Commit title and the regression test. A local template replaces the org's the way a local issue form does, so a repository may add its own checks but not drop these. Several templates in `.github/PULL_REQUEST_TEMPLATE/` replace it too. `.github` itself is skipped | `.github/pull_request_template.md` of this repository |
 | Build output | `build output: dist not committed` | No `dist/` in the repository. Compiled output goes stale against `src/` and cannot be reviewed as a diff, and OpenSSF Baseline OSPS-QA-05.01 names generated executable artifacts. The package and the release assets are built in CI | `.gitignore` |
