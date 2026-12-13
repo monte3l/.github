@@ -21,7 +21,7 @@ Compare every repository in the `monte3l` organization against this repo's bluep
 1. Confirm the working directory is this repo (`bin/apply-repo-baseline.sh` exists) and that `gh auth status` succeeds.
 2. List the repos: `gh repo list monte3l --json name,isArchived,isFork --limit 200`. Skip archived repos and forks, and say how many were skipped.
 3. For each remaining repo, run `bin/apply-repo-baseline.sh monte3l/<repo>` and capture the output and exit code. Run them one after another: the script makes many `gh api` calls and parallel runs risk rate limits.
-4. Parse each output line by its prefix. The script prints `OK`, `DRIFT` or `SKIP`, then the item label. The last line is a summary count.
+4. Parse each output line by its prefix. The script prints `OK`, `DRIFT`, `SKIP` or `CHECK`, then the item label. The last line is a summary count. `CHECK` lines are the same four owner-only settings for every repo: never count them as drift, and mention them once at the end of the report, not per repo.
 5. Report the results as described below.
 
 ## Report
