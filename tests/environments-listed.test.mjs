@@ -31,7 +31,17 @@ test("every environment this repository's workflows use is listed in environment
   assert.deepEqual(missing, []);
 });
 
-test("every listed environment is used by a workflow", () => {
+/**
+ * Environments no workflow uses any more, kept listed on purpose until a person deletes them. An unlisted one
+ * that holds secrets is left alone and reported every week, and one without is deleted by the cleanup: either
+ * way the deletion would happen by automation, and deleting an environment and its secrets is the owner's step.
+ * Remove the entry here and in environments.json in the same change, once the environment is gone.
+ */
+const RETIRED = new Map([["docs-cloudflare", "this repository's docs site was retired (tracker: M3L-298)"]]);
+
+test("every listed environment is used by a workflow, or is retired with a reason", () => {
   const names = new Set(used(".github/workflows").map(({ name }) => name));
-  assert.deepEqual(listed.filter((name) => !names.has(name)), []);
+  assert.deepEqual(listed.filter((name) => !names.has(name) && !RETIRED.has(name)), []);
+  // A retired name that a workflow uses again is no longer retired.
+  assert.deepEqual([...RETIRED.keys()].filter((name) => names.has(name) || !listed.includes(name)), []);
 });

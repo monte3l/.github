@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l
 // SPDX-License-Identifier: MIT
 
-// The root community files are published on monte3l.com and inherited by every repository that has no
+// The root community files are public and inherited by every repository that has no
 // copy of its own, so a placeholder such as `[conduct address: to be set]` must never reach `main`.
 // A change that still holds one fails here until the real value is written.
 // Run with: node --test "tests/*.test.mjs"

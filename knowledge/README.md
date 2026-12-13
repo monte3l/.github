@@ -17,7 +17,7 @@ The [engineering standard](../blueprint/README.md) is not here. It is written by
 
 ## How it is kept
 
-- **Every claim cites a source card.** A card under `knowledge/raw/` records one external page: its URL, the date it was read, what it says and what it does not. A card is never rewritten to say something else. A later reading is recorded as a `Re-read` line at its end, and a reading that changes the facts is a new card. They are not on this site, and the [cards are on GitHub](https://github.com/monte3l/.github/tree/main/knowledge/raw).
+- **Every claim cites a source card.** A card under `knowledge/raw/` records one external page: its URL, the date it was read, what it says and what it does not. A card is never rewritten to say something else. A later reading is recorded as a `Re-read` line at its end, and a reading that changes the facts is a new card. The cards are in [`knowledge/raw/`](raw/).
 - **Every page has a review date**, shown under its title. A page not reviewed for 180 days is reported once a week in one issue, which never blocks a merge.
 - **Every change goes through a pull request,** like any other documentation, and passes the same checks. The [log](log.md) records what was added, checked or decided, oldest first.
 - **Unverified claims are marked** as such, in a section of their own on each page.

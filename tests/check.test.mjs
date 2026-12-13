@@ -36,12 +36,14 @@ test("the command prints ok and exits 0 here", () => {
   assert.match(r.stdout, /ok {2}parity, links, anchors, emphasis, alerts and the design copy all pass/);
 });
 
-test("every parity module the docs config listed still runs", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const config = await readFile(path.join(root, "docs.config.mjs"), "utf8").catch(() => null);
-  if (config === null) return;
-  const listed = /parity:\s*\[([^\]]*)\]/.exec(config)?.[1].match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
-  assert.deepEqual([...listed].sort(), [...PARITY].sort());
+test("every parity module under bin/ is in PARITY", async () => {
+  const { readdirSync } = await import("node:fs");
+  const modules = readdirSync(path.join(root, "bin"))
+    .filter((name) => /-parity\.mjs$/.test(name))
+    .map((name) => `bin/${name}`)
+    // A weekly report in freshness.yml, never a merge gate: a ROADMAP lags its issues by design.
+    .filter((rel) => rel !== "bin/roadmap-parity.mjs");
+  for (const rel of modules) assert.ok(PARITY.includes(rel), `${rel} is not in PARITY`);
 });
 
 const tracked = trackedSet(["README.md", "docs/a.md", "blueprint/README.md", "blueprint/files/x.md", "bin/check.mjs"]);
@@ -152,9 +154,7 @@ test("an underscore in a URL or a link definition is not italic", () => {
   assert.deepEqual(italicProblems("a.md", "see https://x.y/_a_/b and <https://x.y/_b_>\n[r]: https://x.y/_c_"), []);
 });
 
-test("the site config goes to the parity modules while docs.config.mjs exists", async () => {
-  const { readFile } = await import("node:fs/promises");
-  if ((await readFile(path.join(root, "docs.config.mjs"), "utf8").catch(() => null)) === null) return;
+test("an injected site config reaches the parity modules", async () => {
   // A config whose pages leave out every wiki page: knowledge-parity must notice, so the config reached it.
   const problems = await checkProblems({ config: { pages: [] } });
   assert.ok(problems.some((p) => /not in "pages" of docs\.config\.mjs/.test(p)), problems.join("\n"));

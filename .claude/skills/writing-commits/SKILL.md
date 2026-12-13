@@ -38,8 +38,8 @@ across a branch.
 
 | Type | Use when |
 | --- | --- |
-| `feat` | New or changed behavior that other repos or the site see: a blueprint setting, a workflow template, a community-file default |
-| `fix` | A defect in a script, template, blueprint file or the docs site |
+| `feat` | New or changed behavior that other repos see: a blueprint setting, a workflow template, a community-file default |
+| `fix` | A defect in a script, template, blueprint file or the documentation |
 | `ci` | This repo's own `.github/workflows/` only |
 | `docs` | Prose only: README, CONTRIBUTING, `blueprint/*.md`, CLAUDE.md |
 | `chore` | Dependency bumps, `.claude/` harness, vendored design re-syncs, formatting |

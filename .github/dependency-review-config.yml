@@ -3,9 +3,10 @@
 # The allowed licenses are in the workflow. See blueprint/files/dependency-review-config.yml.
 #
 # Per-package, not per-license: wrangler pulls in sharp's prebuilt libvips
-# binaries, which carry LGPL-3.0-or-later. They are only installed
-# (--ignore-scripts) in a CI job that uploads static HTML to Cloudflare, never
-# shipped to anyone.
+# binaries, which carry LGPL-3.0-or-later. Here they sit in the lockfile of the
+# deploy-tools starter (blueprint/files/deploy-tools/), which a new docs site
+# copies and only installs (--ignore-scripts) in the job that uploads static
+# HTML to Cloudflare. They are never shipped to anyone.
 allow-dependencies-licenses:
   - pkg:npm/%40img/sharp-libvips-darwin-arm64
   - pkg:npm/%40img/sharp-libvips-darwin-x64
