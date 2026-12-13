@@ -13,12 +13,6 @@
         "branches": ["main"]
       }
     },
-    "docs-cloudflare": {
-      "retain": 5,
-      "expect": {
-        "branches": ["main"]
-      }
-    },
     "env-janitor": {
       "retain": 0,
       "expect": {
