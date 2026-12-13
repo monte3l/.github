@@ -36,7 +36,7 @@ bin/new-repo.sh NAME [--kind K] [--claude] [--private] [--docs] [--prepare | --a
 node bin/bootstrap-render.mjs NAME --scan DIR [same options]   # read-only: which gated documents in DIR still hold a placeholder, and which files it lacks
 ```
 
-The scripts that call `gh` (the baseline, the audit, `new-repo.sh`) need the call to run outside the sandbox on macOS (`dangerouslyDisableSandbox`, which asks): the sandbox exclusions match the call's text, not what a script starts, and `guard-shell-portability` blocks the sandboxed form.
+The scripts that call `gh` (the baseline, the audit, `new-repo.sh`) need the call to run outside the sandbox on macOS (`dangerouslyDisableSandbox`, which asks): the sandbox exclusions match the call's text, not what a script starts, and `guard-shell-portability` blocks the sandboxed form. Under the strict managed sandbox (`allowUnsandboxedCommands: false`) that retry is ignored, so ask the person to run the script with `!` in front.
 
 A test run that looks stuck may only be slow, because the sandbox hides other processes: send long output to a log file (`node --test --test-timeout=120000 "tests/*.test.mjs" > "${TMPDIR:-/tmp}/tests.log" 2>&1`) and read its tail to see progress, and let `--test-timeout` turn a real hang into a named failure.
 

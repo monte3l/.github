@@ -34,7 +34,9 @@
  *       runs `gh` or `git push|fetch|pull`: the exclusions match the call's
  *       text, not what a script starts, so those run sandboxed too. This one
  *       is a heuristic: a script may call gh only on a path it does not take,
- *       and the retry outside the sandbox is the way through
+ *       and the retry outside the sandbox is the way through. Under a strict
+ *       sandbox (`allowUnsandboxedCommands: false`) that retry is ignored, and
+ *       the person runs the script with `!` in front instead
  *
  * Left out on purpose: an unquoted word that starts with `=` (`echo =====`).
  * It failed in every session until 19 November 2026 and ran fine after, so it
@@ -592,7 +594,7 @@ export function findProblems(command, { shell = "", platform = "", cwd = "", uns
       const shown = path.relative(cwd, file) || file;
       report(
         `script:${file}`,
-        `\`${shown}\` runs ${calls.join(" and ")} itself. The sandbox exclusions match the call's text, not what a script starts, so those run sandboxed and fail on macOS. Retry the call with \`dangerouslyDisableSandbox\` (the permission prompt asks), or run those steps as their own Bash calls.`,
+        `\`${shown}\` runs ${calls.join(" and ")} itself. The sandbox exclusions match the call's text, not what a script starts, so those run sandboxed and fail on macOS. Retry the call with \`dangerouslyDisableSandbox\` (the permission prompt asks; a strict sandbox ignores it, so then ask the person to run it with \`!\` in front), or run those steps as their own Bash calls.`,
       );
     }
   }
