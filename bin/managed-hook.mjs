@@ -17,8 +17,8 @@
  *   node bin/managed-hook.mjs --write   regenerate the `hooks` block of managed-settings.json
  *   node bin/managed-hook.mjs --check   exit 1 when the block differs from the sources
  *
- * `--check` is also the docs kit's parity module (listed in `docs.config.mjs`
- * `parity`), so a source edit that is not embedded cannot merge.
+ * `--check` is also a parity module of `bin/check.mjs` (listed in its
+ * `PARITY`), so a source edit that is not embedded cannot merge.
  */
 import { realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -95,7 +95,7 @@ export async function readSources(root) {
   return Object.fromEntries(entries);
 }
 
-/** Problems with the embedded copies, as the docs kit's parity modules return them. */
+/** Problems with the embedded copies, as a parity module returns them. */
 export async function problems(root) {
   const sources = await readSources(root);
   const text = await readFile(path.join(root, SETTINGS), "utf8");

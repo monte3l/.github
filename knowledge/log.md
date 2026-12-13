@@ -141,3 +141,11 @@ The claim check ran again: 48 supported, 1 partial, none unsupported. The partia
 ## [2026-12-13] decision | Count custom copies that lag their template
 
 New observation card: 7 of 35 custom copies were made from an older template version and miss a later change. The template-sync page records the decision to count them in the weekly job summary, never as a finding or a refresh. No `reviewed` date was changed.
+
+## [2026-12-13] ingest | Scorecard releases close the fingerprint blind spot
+
+New primary card for the Scorecard releases. The `v5.7.0` notes change how Pinned-Dependencies and Signed-Releases score with no check renamed or re-rated, so the freshness page lists the release feed as a watched source and its open question is answered. No `reviewed` date was changed.
+
+## [2026-12-13] decision | This repository stops publishing monte3l.com
+
+The docs site built from this repository is retired (M3L-298), and `bin/check.mjs` keeps the checks that do not need a site (M3L-299). The llms.txt page now says the standard is read as Markdown on GitHub, and the project sites keep llms.txt while they last. No `reviewed` date was changed.

@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: MIT
 #
 # Reports upstream policies that changed since a person last looked at them
-# (blueprint/upstream.json): the OpenSSF Scorecard checks, the OpenSSF Baseline,
-# the OpenSSF Best Practices criteria and the REUSE specification. The
-# organization's standard follows these, and nothing else notices when they move.
+# (blueprint/upstream.json): the OpenSSF Scorecard checks and releases, the
+# OpenSSF Baseline, the OpenSSF Best Practices criteria and the REUSE
+# specification. The organization's standard follows these, and nothing else
+# notices when they move.
 #
 #   upstream-watch.sh [--accept [NAME]] [FILE]
 #
@@ -21,7 +22,8 @@
 # What counts as a change, per kind:
 #   scorecard-checks   the set of checks and their risk levels. A new, removed
 #                      or re-rated check. Documentation edits do not count
-#   latest-release     the newest release tag of a repository
+#   latest-release     the newest release tag of a repository. The link is the
+#                      release page, because its notes say what changed
 #   last-commit        the newest commit that touches a path
 #   changelog-heading  the newest released heading of a CHANGELOG.md
 #
@@ -36,7 +38,7 @@ trap 'exit 3' ERR
 export LC_ALL=C
 
 usage() {
-  sed -n '5,31p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '5,33p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -101,6 +103,9 @@ explain() {
       printf 'now: %s; was: %s (https://github.com/%s/blob/main/%s)' "${added:-none}" "${removed:-none}" "$repo" "$path"
       ;;
     changelog-heading) printf '%s -> %s (https://github.com/%s/blob/main/%s)' "$old" "$new" "$repo" "$path" ;;
+    # The notes are what to read: Scorecard lists its "Score changes" there,
+    # which a diff of the code does not show.
+    latest-release) printf '%s -> %s (https://github.com/%s/releases/tag/%s)' "$old" "$new" "$repo" "$new" ;;
     *) printf '%s -> %s (https://github.com/%s/compare/%s...%s)' "${old:0:12}" "${new:0:12}" "$repo" "$old" "$new" ;;
   esac
 }

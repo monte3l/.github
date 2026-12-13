@@ -4,6 +4,7 @@ sources:
   - raw/dependabot-options-reference.md
   - raw/renovate-custom-managers.md
   - raw/ossf-scorecard-checks.md
+  - raw/ossf-scorecard-releases.md
   - raw/ossf-best-practices-criteria.md
   - raw/ossf-security-baseline-releases.md
   - raw/reuse-spec-changelog.md
@@ -30,6 +31,7 @@ Two kinds of value go stale without anything noticing. Tool versions pinned by h
 | Source | The signal | Why this signal |
 | --- | --- | --- |
 | [Scorecard checks](../raw/ossf-scorecard-checks.md) | The set of check names and risk levels | The file's last five commits span about a month, so a watcher on the last commit would fire most weeks |
+| [Scorecard releases](../raw/ossf-scorecard-releases.md) | The newest release tag | A release can change how a check scores under the same name and risk level, and its notes can list that, as `v5.7.0` did under "Score changes" |
 | [OpenSSF Baseline](../raw/ossf-security-baseline-releases.md) | The newest release tag | It publishes tagged releases, though only one release exists so far |
 | [Best Practices criteria](../raw/ossf-best-practices-criteria.md) | The newest commit under `criteria/` | It has no versioned releases, only SBOM artefacts that would fire a release watcher on noise, and the directory changes every month or two |
 | [REUSE specification](../raw/reuse-spec-changelog.md) | The newest released changelog heading | There are no releases or tags, and the old redirect is gone |
@@ -39,6 +41,6 @@ To review a change: read it, update `blueprint/` if the standard should follow, 
 ## Open questions
 
 - The first recorded values are what each source said on the day the watcher was added. They are a starting point and not proof that the standard was checked against them.
-- **The Scorecard signal has a blind spot.** A check's behaviour can change without its name or risk level changing: on 2026-10-28 GitHub Actions pinned to immutable releases began to count as pinned, and the fingerprint would not have fired. The Scorecard release feed is a complementary signal that is not watched yet.
+- **The check fingerprint has a blind spot, and the release feed now covers it.** A check's behaviour can change without its name or risk level changing. Scorecard `v5.7.0` made actions pinned to an immutable release count as pinned, and an immutable release count as signed, with no check renamed or re-rated ([the release](../raw/ossf-scorecard-releases.md)). The newest release is now watched too. Its first recorded value is `v5.6.0`, one release back, so the first run asks a person to read the `v5.7.0` score changes. A change between releases is still only seen when it ships.
 - **The issue path is proven, and the schedule has fired once.** Nothing had been stale, so the watchers never had a finding to report. On 2026-11-25 two manual runs of `freshness.yml` with `probe` on opened a throwaway issue through the same `bin/lib/upsert-issue.sh` call: the first run opened one with its labels and the Gap type, and the second run opened one, found it again as unchanged and closed it ([the run](../raw/freshness-probe-observation.md)). The first run also opened a second issue and stopped, and both were closed by hand ([the run](../raw/freshness-probe-observation.md)), because a list 5 seconds after a create did not show the first one ([the run](../raw/freshness-probe-observation.md)). The card infers that the list lags behind a create and did not confirm it, from one observation of two runs. The probe now waits for the issue to show, and the second run passed. The path that rewrites a body after a change was not run. `freshness.yml` had no run at all before that, and its 2026-11-23 schedule did not fire. Its 2026-11-30 schedule did: one run with the event `schedule` and the result `success`, created at 16:50 UTC, about eleven and a half hours after its 05:15 slot ([the run list](../raw/freshness-schedule-observation.md)). The cause of the 2026-11-23 miss and of the late start is still unknown, and one run does not show that the schedule is on time every week.
 - A Baseline release can trigger two sources at once, which is accepted noise.

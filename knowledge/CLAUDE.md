@@ -36,7 +36,7 @@ sources:
 ---
 ```
 
-then `# Title`, directly under it a line `**Status:** Decision|Research|Runbook · **Reviewed:** <same date>` (the build checks it matches the frontmatter), a one-paragraph answer, the body, a section **What is unverified** or **Open questions**, and links to related pages. Link a card as `../raw/<card>.md`. Never state an external fact that no card supports. A fact about this repository may link to the file instead.
+then `# Title`, directly under it a line `**Status:** Decision|Research|Runbook · **Reviewed:** <same date>` (`bin/check.mjs` checks it matches the frontmatter), a one-paragraph answer, the body, a section **What is unverified** or **Open questions**, and links to related pages. Link a card as `../raw/<card>.md`. Never state an external fact that no card supports. A fact about this repository may link to the file instead.
 
 A **log entry** is `## [YYYY-MM-DD] kind | title`, with kind one of `ingest`, `query`, `lint` or `decision`, then one to three lines.
 
@@ -56,13 +56,13 @@ Setting `reviewed` means you re-read the sources, or checked that they have not 
 - **Do not restate the standard.** `blueprint/` and the README are written by people and checked against the code. Link to them. A second copy would drift.
 - **Follow m3l-design:** **bold**, never italics. GitHub alerts matched to severity, at most two in a row. Tables for tabular data. Short, plain sentences.
 - **Facts over fluency.** If you did not verify it, it goes under unverified, with who said it.
-- **A new wiki page** needs a `pages` entry in `docs.config.mjs` (`out` as `knowledge/<slug>.html`) and a row in the index. A new card needs nothing there: `knowledge/raw/**` is excluded from the site.
-- **Never edit** `blueprint/`, the standard, or any file outside `knowledge/` as part of an ingest, except `docs.config.mjs` for the line above. Changes leave through a pull request.
+- **A new wiki page** needs a row in the index. A new card needs nothing there.
+- **Never edit** `blueprint/`, the standard, or any file outside `knowledge/` as part of an ingest. Changes leave through a pull request.
 
 ## Checks
 
 | Command | What it checks |
 | --- | --- |
-| `node design/source/docs-kit/build.mjs --check` | The site builds, links resolve, and `bin/knowledge-parity.mjs` passes: frontmatter, sources that exist, a page in the index and in `docs.config.mjs`, log order |
+| `node bin/check.mjs` | Links resolve, and `bin/knowledge-parity.mjs` passes: frontmatter, sources that exist, a page in the index, log order |
 | `node bin/knowledge-report.mjs` | What needs a person: a stale page, an orphan card, a dead citation, and from the claim check the claims a card does not support, a check that has not run for 180 days, and claims that cite a card a later card replaces. It also prints a `NOTE` with how many sentences the claim check left out, which is not a finding. Read-only, never fails a build |
 | `node bin/knowledge-claims.mjs` | Prints the claims and their cards as the input of the claim-check workflow. With `--record RESULTS.json` it writes `knowledge/claims-check.json`, counts only. Read-only without `--record` |

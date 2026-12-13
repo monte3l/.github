@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Parity for `blueprint/bootstrap.json`, run by the docs kit's `--check` (listed
- * in `docs.config.mjs` `parity`). It fails when the list of what a new
+ * Parity for `blueprint/bootstrap.json`, run by `bin/check.mjs` (listed in its
+ * `PARITY`). It fails when the list of what a new
  * repository starts with stops matching what exists: a starter or a workflow
  * template that is neither listed nor excluded with a reason, an entry whose
  * source is missing or is not a file, two entries that write the same path, a

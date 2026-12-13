@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Parity for the hand-pinned tool versions in `blueprint/pins.json`, run by the
- * docs kit's `--check` (listed in `docs.config.mjs` `parity`). Dependabot does
+ * Parity for the hand-pinned tool versions in `blueprint/pins.json`, run by
+ * `bin/check.mjs` (listed in its `PARITY`). Dependabot does
  * not read these values, so `pins.json` is the one record. It fails when a
  * listed file does not carry the pinned version, or carries another version
  * next to it, so a bump that misses one copy cannot merge.

@@ -98,7 +98,7 @@ Done by hand, before merging the pull request that adds `docs.yml`.
 4. **Confirm no existing DNS record** collides with the hostname:
    `dig <project>.monte3l.com` should return nothing before the first deploy. A
    Custom Domain fails to attach if the hostname already carries a CNAME. For
-   the apex (`monte3l.com`, the org site), check the zone's apex records first.
+   the apex (`monte3l.com`, the former org site), check the zone's apex records first.
 5. **Zone-wide security settings** (dashboard, `monte3l.com` zone, all on the
    Free plan). They apply to every site on the zone, so they are set once:
    - SSL/TLS, Edge Certificates: **Always Use HTTPS** on, **Minimum TLS
