@@ -176,10 +176,10 @@ words: nothing is filled in for you.
 | `.claude/CLAUDE.md` | One sentence on what the project is, and what Claude cannot find by reading the code. Keep it short: Anthropic advises under 200 lines ([memory](https://code.claude.com/docs/en/memory), [best practices](https://code.claude.com/docs/en/best-practices)). The `## Commands` section stays a comment until the bootstrap fills it |
 
 Do not delete a file the starters wrote: `--apply` counts it as missing and refuses. Remove one you do not
-want in a pull request after the first push. Optional, and not checked: a first record in `docs/decisions/` (copy `0000-template.md`), and
-any other placeholder the output lists under "fills these in later". Code in a Markdown
-block or between backticks is never a placeholder. The `knowledge/` skeleton and
-`.claude/settings.json` need nothing: they are finished as they are.
+want in a pull request after the first push. Optional, and not checked: any other placeholder
+the output lists under "fills these in later". Code in a Markdown block or between backticks
+is never a placeholder. `.claude/settings.json` needs nothing: it is finished as it is.
+Decision records are not scaffolded: they are kept in the owners' private Confluence space.
 
 To see what is left at any time (read-only), run the script with no mode again:
 

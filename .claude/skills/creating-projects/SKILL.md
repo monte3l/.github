@@ -126,8 +126,9 @@ left. Interview the owner one document at a time and write only what they say:
 | `.claude/CLAUDE.md` | One sentence on what it is, and what Claude cannot find by reading the code. Keep it short (Anthropic advises under 200 lines). Leave `## Commands` as the comment: the bootstrap fills it |
 
 Each write is its own yes. Code in a fenced block or between backticks is never a
-placeholder, so the owner's examples are safe. Optional and not checked: a first record
-in `docs/decisions/` and any other placeholder the plan lists under "fills these in later".
+placeholder, so the owner's examples are safe. Optional and not checked: any other
+placeholder the plan lists under "fills these in later". Decision records go to the owners'
+private Confluence space, not the folder.
 For `--kind plugin`, copy `blueprint/files/check-plugin-metadata.mjs` to `tools/ci/` in
 the folder by hand, never to the plugin root's `bin/`.
 

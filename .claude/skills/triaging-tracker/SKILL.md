@@ -199,7 +199,7 @@ edits Jira only. Nothing about it goes onto GitHub: no comment, no pull request.
 ## What this does not track
 
 A suspected vulnerability (private report, never an issue), the `freshness`
-issues scheduled checks open, decisions in `docs/decisions/`, the `What this
+issues scheduled checks open, decision records (Confluence pages), the `What this
 project will not do` list, and the rotation dates and licence renewals in a
 SECURITY.md `Secrets` table (the Confluence Secrets register owns those, with the
 owner's reminders). Say so if the owner asks for one of them, and point to where

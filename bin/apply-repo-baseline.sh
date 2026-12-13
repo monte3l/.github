@@ -391,8 +391,6 @@ report_placeholders "README: placeholders" README.md "fill in every {...} prompt
 # --- tracking (blueprint/tracking.md) -----------------------------------------
 report_file "roadmap" "start from blueprint/files/ROADMAP.md; blueprint/tracking.md says what each section holds" \
   ROADMAP.md docs/ROADMAP.md
-report_file "decision records" "start from blueprint/files/decisions/; .github keeps its decisions in knowledge/" \
-  docs/decisions/README.md knowledge/README.md
 
 # The sections and the `reviewed:` date are read by bin/lib/roadmap.mjs, the one
 # parser the tests cover. With no ROADMAP the `roadmap` item above already says
