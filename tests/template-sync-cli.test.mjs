@@ -406,6 +406,30 @@ test("--public counts a held copy, and says nothing when there is nothing to rep
   assert.match(c.out, /findings: none/);
 });
 
+// A custom copy made from an older version that misses a later change lags (tracker: M3L-123). It is counted,
+// never a finding, never written: a person ports the change.
+test("a custom copy that lags is counted by --public, marked by hand, and is never a finding or written", () => {
+  const env = setup({ consumer: { ".github/workflows/t.yml": WORKFLOW, ".x.toml": "# x v1\nk = 1\nextra = 3\n", ".y": "y\n" } });
+  const p = runSync(env, "--public", "--check");
+  assert.equal(p.status, 0, "a lagging copy does not fail --check");
+  assert.equal(p.findings, "", "and does not open the tracking issue");
+  assert.match(p.out, /custom copies that lag their template: 1 \(1 managed, 0 unmanaged\), in 1 repository\. Not a finding/);
+  assert.doesNotMatch(p.out, /m3l-x|x\.toml/, "counts only");
+
+  const h = runSync(env);
+  assert.match(h.out, /^x\.toml\s+C<\s*$/m, "the table marks it");
+  assert.match(h.out, /m3l-x: \.x\.toml lags its starter/);
+
+  const w = runSync(env, "--write", "OUT");
+  assert.equal(w.written(".x.toml"), null, "nothing is refreshed");
+});
+
+test("a custom copy of the current version does not lag", () => {
+  const env = setup({ consumer: { ".github/workflows/t.yml": WORKFLOW, ".x.toml": "# x v2\nk = 2\nextra = 3\n", ".y": "y\n" } });
+  const r = runSync(env, "--public");
+  assert.match(r.out, /custom copies that lag their template: none/);
+});
+
 test("--public counts a flag that disagrees with docs.config.mjs without naming the repository", () => {
   const env = setup({ repo: { flags: ["manifest"] }, consumer: { ".github/workflows/t.yml": WORKFLOW, ".x.toml": V2, ".y": "y\n", "docs.config.mjs": "export default {};\n" } });
   const r = runSync(env, "--public");

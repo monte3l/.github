@@ -27,7 +27,8 @@ name: Freshness (Scheduled)
 #   template, and of each verbatim starter (`.gitleaks.toml`, `.editorconfig` and
 #   so on), with the original (`bin/template-sync.mjs`), and reports a copy that
 #   is an older version of it. A copy a person changed on purpose is left
-#   alone and never reported. It reads public files and changes nothing. The
+#   alone and never a finding; one that lags its template is only counted in
+#   the job summary. It reads public files and changes nothing. The
 #   issue and the job summary hold counts only (`--public`), because this
 #   repository is public and a repository name tells an outsider where to aim.
 # - `roadmaps`: compares the ROADMAP of every registered repository with its
@@ -228,7 +229,7 @@ jobs:
                 cat <<'TEXT'
           ```
 
-          `template-sync.yml` opens a pull request for each repository at 06:15 UTC the same day, or run it by hand. A copy a person changed on purpose is never reported, and neither is one that differs only in comments, blank lines or action pins. A flag that disagrees with a repository's `docs.config.mjs` is fixed in `blueprint/sync.json`.
+          `template-sync.yml` opens a pull request for each repository at 06:15 UTC the same day, or run it by hand. A copy a person changed on purpose is never reported here, and neither is one that differs only in comments, blank lines or action pins. A flag that disagrees with a repository's `docs.config.mjs` is fixed in `blueprint/sync.json`.
           TEXT
               } >"$RUNNER_TEMP/body.md"
               bin/lib/upsert-issue.sh "Workflow copies are behind their templates" area:ci,freshness "$RUNNER_TEMP/body.md"

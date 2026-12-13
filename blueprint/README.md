@@ -515,7 +515,15 @@ Dependabot owns the pins in each repository.
 | Identical | The copy is the rendered template | Nothing |
 | Equivalent | Same text once comments, blank lines and pins are ignored | Nothing |
 | **Stale** | Strictly equal to an **older** version of the template | Reported |
-| Custom | Anything else: a person's change | Never reported, never overwritten |
+| Custom | Anything else: a person's change | Never a finding, never overwritten |
+| Custom, lagging | Custom, made from an older version, and missing a change the template made since | Counted in the weekly job summary, never a finding, never overwritten (tracker: M3L-123) |
+
+A custom copy's **base** is the template version it shares the most behaviour
+lines with, the newest on a tie. It lags when that base is an older version and
+the copy still lacks a line the template gained since, or still has one the
+template dropped. The base is a guess, and a person may keep an old line on
+purpose, so a lagging copy is a count for a person to look at, never a reason to
+refresh. `node bin/template-sync.mjs` by hand marks it `C<` and names it.
 
 The error to avoid is calling a custom copy stale, because a refresh would
 overwrite someone's work. So a copy is stale only if it strictly matches a
@@ -602,9 +610,10 @@ malformed values.
 
 Most copies are custom on purpose. `m3l-design`'s `.gitattributes` keeps bytes
 exact for its checksums, and `m3l-prompt-optimizer`'s gitleaks config allows its
-fake test keys. A custom copy is never reported and never overwritten. Only a
-copy that strictly equals an older version of the starter is refreshed, and only
-at a path `sync.json` lists, under `starters` or in the repository's own
+fake test keys. A custom copy is never a finding and never overwritten (a
+lagging one is only counted). Only a copy that strictly equals an older
+version of the starter is refreshed, and only at a path `sync.json` lists,
+under `starters` or in the repository's own
 `paths`: `bin/template-sync-pr.sh` reads that list and refuses any other file. A
 refresh keeps the SPDX header the copy has, in the `#` or the `//` form, at the
 top of the file or after a shebang, and a copy with none gets none. A line that

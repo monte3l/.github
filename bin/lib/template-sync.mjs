@@ -30,6 +30,10 @@
  *   STALE       strictly equal to an OLDER version of the template, so the
  *               template has moved on and the copy has not
  *   CUSTOM      anything else: a person's change, never overwritten
+ *
+ * A CUSTOM copy can also **lag** its template (`lags: true`): it was made from
+ * an older version, and the template has changed since in a way the copy does
+ * not have. That is reported as a count, never refreshed (see `lags`).
  */
 
 // A header line in either comment form: `#` for a workflow, a shell script or TOML, `//` for a module.
@@ -184,7 +188,8 @@ export function keepHeader(current, copy) {
  * @param {string} copy the repository's file
  * @param {string} current the template, rendered for this repository
  * @param {string[]} history older versions of the template, newest first, each rendered the same way
- * @returns {{ state: "IDENTICAL" | "EQUIVALENT" | "STALE" | "CUSTOM", back?: number }}
+ * @returns {{ state: "IDENTICAL" | "EQUIVALENT" | "STALE" | "CUSTOM", back?: number, lags?: true }}
+ *   `lags` appears only with CUSTOM (see `lags`)
  *   `back` counts versions that differ in more than comments, blank lines or pins
  */
 export function classify(copy, current, history = []) {
@@ -203,7 +208,68 @@ export function classify(copy, current, history = []) {
   }
   const mine = strict(copy);
   const back = groups.findIndex((g) => g.exact.some((lines) => same(lines, mine)));
-  return back === -1 ? { state: "CUSTOM" } : { state: "STALE", back: back + 1 };
+  if (back !== -1) return { state: "STALE", back: back + 1 };
+  return lags(copy, current, history) ? { state: "CUSTOM", lags: true } : { state: "CUSTOM" };
+}
+
+/** The length of the longest common subsequence of two line lists. */
+function commonLength(a, b) {
+  const row = new Array(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = 0;
+    for (let j = 1; j <= b.length; j += 1) {
+      const above = row[j];
+      row[j] = a[i - 1] === b[j - 1] ? diagonal + 1 : Math.max(row[j], row[j - 1]);
+      diagonal = above;
+    }
+  }
+  return row[b.length];
+}
+
+/** The lines of `b` that `a` does not have, counting repeats. */
+function linesNotIn(a, b) {
+  const left = new Map();
+  for (const line of a) left.set(line, (left.get(line) ?? 0) + 1);
+  return b.filter((line) => {
+    const n = left.get(line) ?? 0;
+    if (n === 0) return true;
+    left.set(line, n - 1);
+    return false;
+  });
+}
+
+/**
+ * Whether a custom copy lags its template. Its **base** is the version it shares the most behaviour lines
+ * with (lenient form, longest common subsequence), the newest on a tie. It lags when the base is an older
+ * version and the copy still lacks a line the template gained since, or still has one it dropped. Only
+ * behaviour counts, so a comment or a pin never makes a copy lag.
+ *
+ * It is a report and never more: the base is a best guess, and a person may have kept the old line on
+ * purpose. Nothing is ever refreshed on it, which is why a guess is acceptable here and not for STALE.
+ *
+ * @param {string} copy the repository's file
+ * @param {string} current the template, rendered for this repository
+ * @param {string[]} history older versions, newest first, rendered the same way
+ * @returns {boolean}
+ */
+export function lags(copy, current, history = []) {
+  const mine = lenient(copy);
+  const versions = [current, ...history].map(lenient);
+  let base = 0;
+  let best = -1;
+  versions.forEach((lines, i) => {
+    const score = commonLength(lines, mine);
+    if (score > best) {
+      best = score;
+      base = i;
+    }
+  });
+  if (base === 0) return false;
+  const now = versions[0];
+  const then = versions[base];
+  const gained = linesNotIn(then, now).filter((line) => !mine.includes(line));
+  const dropped = linesNotIn(now, then).filter((line) => mine.includes(line));
+  return gained.length > 0 || dropped.length > 0;
 }
 
 const JOB_NAME_RE = /^ {4}name:[ \t]*(\S.*?)[ \t]*$/;

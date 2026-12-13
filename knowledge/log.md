@@ -137,3 +137,7 @@ The claim check ran again: 43 supported, 5 partial, none unsupported. The two bo
 ## [2026-12-10] lint | Claim check of 49 claims, 1 partial
 
 The claim check ran again: 48 supported, 1 partial, none unsupported. The partial claim gave the lagging-list cause of the probe's second issue as fact, and its card only infers it, so the page now says that. The check was not run on the edited text. No `reviewed` date was changed.
+
+## [2026-12-13] decision | Count custom copies that lag their template
+
+New observation card: 7 of 35 custom copies were made from an older template version and miss a later change. The template-sync page records the decision to count them in the weekly job summary, never as a finding or a refresh. No `reviewed` date was changed.
