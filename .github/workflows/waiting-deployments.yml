@@ -82,6 +82,9 @@ jobs:
             --key-file .waiting-deployments/fingerprint \
             --outputs "$GITHUB_OUTPUT"
 
+      # GitHub evicts a cache entry not accessed for 7 days, and a lookup may
+      # not count as access, so a list unchanged for a week can be posted
+      # again. Harmless: the daily digest posts it anyway.
       - name: Look up whether this list was posted
         id: seen
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
