@@ -310,9 +310,24 @@ export function excludedKind(words) {
   if (EXCLUDED_HEADS.has(head.value)) return head.value;
   if (head.value === "git") {
     const sub = gitSubcommand(words, h);
+    if (sub === "worktree") {
+      // Only `git worktree remove *` and `git worktree prune` are excluded.
+      const k = words.findIndex((w, i) => i > h && w.value === "worktree");
+      const action = words[k + 1]?.value;
+      return action === "remove" || action === "prune" ? `git worktree ${action}` : null;
+    }
     if (EXCLUDED_GIT.has(sub)) return `git ${sub}`;
   }
   return null;
+}
+
+/** `git SUB` for a git push, fetch or pull, by the program's name so a full path counts too; else null. */
+function networkGit(words) {
+  const h = headIndex(words);
+  const head = words[h];
+  if (!head || path.basename(head.value) !== "git") return null;
+  const sub = gitSubcommand(words, h);
+  return NETWORK_GIT.has(sub) ? `git ${sub}` : null;
 }
 
 /**
@@ -372,11 +387,15 @@ function scriptPath(words, cwd) {
   if (!head || !isBare(head)) return null;
   let target = head.value;
   if (SCRIPT_RUNNERS.has(target)) {
-    const arg = words.slice(h + 1).find((w) => !w.value.startsWith("-"));
-    if (!arg || !isBare(arg)) return null;
+    // Only `bash FILE` or `node FILE`: an option before the file (`bash -n`, `node --check`,
+    // `node --test`) means the runner checks or tests the file instead of running it.
+    const arg = words[h + 1];
+    if (!arg || !isBare(arg) || arg.value.startsWith("-")) return null;
     target = arg.value;
   }
   if (!target.includes("/")) return null;
+  // Test files hold gh and git push as fixture text, not as calls.
+  if (/(^|\/)(tests?|__tests__)\//.test(target)) return null;
   const file = path.resolve(cwd, target);
   try {
     const st = statSync(file);
@@ -557,7 +576,7 @@ export function findProblems(command, { shell = "", platform = "", cwd = "", uns
           `\`gh\` stays sandboxed here: ${reason}, and gh's TLS check fails there on macOS (\`x509: OSStatus -26276\`). Run \`gh\` as its own Bash call, with no redirect, and filter with \`--jq\` or \`--template\` instead of a pipe.`,
         );
       }
-      for (const kind of new Set(kinds.filter((k) => k && NETWORK_GIT.has(k.slice(4)) && k.startsWith("git ")))) {
+      for (const kind of new Set(commands.map(networkGit).filter(Boolean))) {
         report(
           `git-network:${kind}`,
           `\`${kind}\` stays sandboxed here: ${reason}, and it cannot reach the remote with your credentials there. Run \`${kind}\` as its own Bash call, with no \`cd\`, \`&&\`, pipe or redirect.`,

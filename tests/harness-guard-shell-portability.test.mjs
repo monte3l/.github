@@ -388,6 +388,8 @@ describe("guard-shell-portability: excluded commands that stay sandboxed on macO
       ["git -C ../x push origin main", "git push"],
       ["git push -u origin b > push.log", "git push"],
       ["npm test && git push", "git push"],
+      ["/usr/bin/git push origin HEAD", "git push"],
+      ["git worktree add ../x && git push", "git push"],
     ]) {
       const found = problems(bad, MAC_ZSH).join("\n");
       assert.match(found, new RegExp(`\`${kind}\` stays sandboxed`), bad);
@@ -451,6 +453,14 @@ describe("guard-shell-portability: excluded commands that stay sandboxed on macO
       }
     });
 
+    it("leaves a syntax check, a test run and a test file alone", () => {
+      fs.mkdirSync(path.join(dir, "tests"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "tests", "x.test.mjs"), 'const f = "gh api x && git push";\n');
+      for (const ok of ["bash -n bin/pr.sh", "zsh -n bin/push.sh", "node --check bin/sync.mjs", "node --test bin/sync.mjs", "node tests/x.test.mjs"]) {
+        assert.deepEqual(problems(ok, env()), [], ok);
+      }
+    });
+
     it("leaves a script alone that only mentions gh in a comment, a missing file and a retry outside the sandbox", () => {
       assert.deepEqual(problems("bin/quiet.sh", env()), []);
       assert.deepEqual(problems("bin/missing.sh", env()), []);
@@ -468,6 +478,9 @@ describe("guard-shell-portability: the exclusion list", () => {
       .filter((c) => c.startsWith("git "))
       .map((c) => c.split(" ")[1]);
     assert.deepEqual([...new Set(fromSettings)].sort(), [...EXCLUDED_GIT].sort());
+    // `worktree` is excluded only as these two actions, and the hook knows that.
+    const worktree = managed.sandbox.excludedCommands.filter((c) => c.startsWith("git worktree"));
+    assert.deepEqual(worktree.sort(), ["git worktree prune", "git worktree remove *"]);
     for (const head of ["gh", "docker"]) assert.ok(managed.sandbox.excludedCommands.includes(`${head} *`), head);
   });
 });
