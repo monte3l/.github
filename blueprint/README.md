@@ -1957,6 +1957,12 @@ sandbox cannot reach `~/.gnupg` and a global `commit.gpgsign` would fail it.
 fixture that does not switch signing off. A shell fixture such as
 `tests/new-repo.test.sh` sets its own git configuration, so the test does not read it.
 
+A new repository gets the three test rules (no signing in a fixture commit, a
+`mktemp` template under `$TMPDIR`, `NODE_USE_ENV_PROXY=1` only on the command
+that needs it) in its `.claude/CLAUDE.md`, from the starter
+`blueprint/files/claude-md`. `tests/starter-sandbox-rules.test.mjs` keeps them
+there. An existing repository adds them in a pull request of its own (tracker: M3L-168).
+
 ## Not covered
 
 Secrets, GitHub App installations, code scanning default setup, and
