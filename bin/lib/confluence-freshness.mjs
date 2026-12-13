@@ -33,16 +33,22 @@ export function daysBetween(a, b) {
 
 /**
  * A table cell as plain text. The result is only ever compared with "Reviewed" or tested as a date, never
- * written out, but it still holds no `<` or `>`: removing tags once can leave a new one behind (`<<b>x>`), so
- * any angle bracket left after the tags go is dropped too.
+ * written out, but it still holds no `<` or `>`. Tags are dropped in one pass over the characters, not with a
+ * regex replace: removing tags once can leave a new one behind (`<<b>x>`).
  */
-const decode = (text) =>
-  text
-    .replace(/<[^>]*>/g, "")
-    .replace(/[<>]/g, "")
+function decode(text) {
+  let plain = "";
+  let depth = 0;
+  for (const char of text) {
+    if (char === "<") depth += 1;
+    else if (char === ">") depth = Math.max(0, depth - 1);
+    else if (depth === 0) plain += char;
+  }
+  return plain
     .replace(/&nbsp;|&#160;/g, " ")
     .replace(/&amp;/g, "&")
     .trim();
+}
 
 /**
  * The "Reviewed" value of a Page Properties macro (`details`) in a page's storage body, or null when there is
