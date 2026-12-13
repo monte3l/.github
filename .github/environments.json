@@ -42,12 +42,6 @@
       "expect": {
         "branches": ["main"]
       }
-    },
-    "waiting-deployments": {
-      "retain": 0,
-      "expect": {
-        "branches": ["main"]
-      }
     }
   }
 }

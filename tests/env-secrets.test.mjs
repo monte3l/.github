@@ -178,12 +178,10 @@ const CENTRAL = {
   "template-sync": [".github"],
   "bestpractices-sync": [".github"],
   "org-audit": [".github"],
-  "waiting-deployments": [".github"],
 };
 const CENTRAL_WORLD = { repos: ["alpha", ".github", "m3l-groundwork"], envs: { "env-janitor": ["alpha"], "docs-cloudflare": [], ...CENTRAL } };
 const sync = (ts) => [`SYNC_APP_CLIENT_ID ${ts}`, `SYNC_APP_PRIVATE_KEY ${ts}`];
 const audit = (ts) => [`AUDIT_APP_CLIENT_ID ${ts}`, `AUDIT_APP_PRIVATE_KEY ${ts}`];
-const waiting = (ts) => [`WAITING_DEPLOYMENTS_APP_CLIENT_ID ${ts}`, `WAITING_DEPLOYMENTS_APP_PRIVATE_KEY ${ts}`, `SLACK_WEBHOOK_URL ${ts}`];
 const release = (ts) => [`RELEASE_APP_CLIENT_ID ${ts}`, `RELEASE_APP_PRIVATE_KEY ${ts}`];
 
 test("a scoped App secret goes to every environment that lists it, in its repository only, without listing the organization", () => {
@@ -234,14 +232,12 @@ test("check reads the scoped environments too: clean when present and from one r
         ".github-template-sync": sync(FRESH),
         ".github-bestpractices-sync": sync("2026-11-27T10:00:30Z"),
         ".github-org-audit": audit(FRESH),
-        ".github-waiting-deployments": waiting(FRESH),
       },
     },
     ["check"],
   );
   assert.equal(r.status, 0, r.out + r.err);
   assert.match(r.out, /OK     \.github: SYNC_APP_PRIVATE_KEY in template-sync/);
-  assert.match(r.out, /OK     \.github: SLACK_WEBHOOK_URL in waiting-deployments/);
   assert.match(r.out, /OK     \.github: AUDIT_APP_PRIVATE_KEY in org-audit/);
 });
 
@@ -396,7 +392,6 @@ test("check is clean when every copy is present and from the same rotation", () 
         ".github-template-sync": sync(FRESH),
         ".github-bestpractices-sync": sync(FRESH),
         ".github-org-audit": audit(FRESH),
-        ".github-waiting-deployments": waiting(FRESH),
         "m3l-groundwork-npm-publish": release(FRESH),
       },
     },
