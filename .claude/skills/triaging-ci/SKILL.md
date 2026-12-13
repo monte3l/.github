@@ -75,14 +75,12 @@ matching command:
 
 | Job (check name) | Workflow | Local reproduction |
 | --- | --- | --- |
-| `verify` | `verify.yml` | `node bin/check.mjs`; `node design/source/docs-kit/build.mjs --check` (in the `checks` lane only, while the docs site exists); `bash -n bin/apply-repo-baseline.sh && shellcheck bin/apply-repo-baseline.sh`; `find blueprint workflow-templates -name '*.json' -print0 \| xargs -0 -n1 jq empty`; `actionlint .github/workflows/*.yml workflow-templates/*.yml` (the log shows which step failed) |
+| `verify` | `verify.yml` | `node bin/check.mjs`; `bash -n bin/apply-repo-baseline.sh && shellcheck bin/apply-repo-baseline.sh`; `find blueprint workflow-templates -name '*.json' -print0 \| xargs -0 -n1 jq empty`; `actionlint .github/workflows/*.yml workflow-templates/*.yml` (the log shows which step failed) |
 | `DCO sign-off` | `dco.yml` | `git log --format='%h %ae %(trailers:key=Signed-off-by)' origin/main..HEAD`: every non-merge commit needs a `Signed-off-by` matching its author or committer email (fix with `git rebase --signoff origin/main`) |
 | `Gitleaks` | `gitleaks.yml` | `gitleaks detect --config .gitleaks.toml` |
 | `Dependency Review` | `dependency-review.yml` | no local run; read the action's summary for the package and license it names |
 | `REUSE` | `reuse.yml` | `reuse lint` |
 | `actionlint`, `zizmor` | `workflow-lint.yml` | `actionlint .github/workflows/*.yml`; `zizmor --offline .github/workflows` |
-| `Build`, `Deploy`, `Smoke test` | `docs.yml` | `node design/source/docs-kit/build.mjs --check`, then `--out _site`; deploy needs the `docs-cloudflare` environment |
-| `Live site` | `docs-live.yml` | `node design/source/docs-kit/build.mjs --out _site` then the `check-live.mjs` call in the workflow |
 | `Scorecard analysis`, `CodeQL` | `scorecard.yml`, GitHub's default setup | no local run; read the alert in the Security tab |
 
 If the failing job is not in the table, read its workflow file and run the

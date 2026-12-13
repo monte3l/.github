@@ -79,6 +79,8 @@ export function profileRows(profile) {
 export function projectProblems(projects, rows) {
   const problems = assertSameSet("projects: blueprint/projects.json vs profile/README.md table", rows.keys(), projects.map((p) => p.repo));
   for (const { repo, site } of projects) {
+    // A repository with no docs site (such as this one, since M3L-298) has no `site` and no link to check.
+    if (site === undefined) continue;
     const urls = rows.get(repo);
     if (urls && !urls.includes(site)) problems.push(`profile/README.md: the ${repo} row does not link its site ${site}`);
   }
@@ -116,7 +118,7 @@ export function wordingProblems(where, text, limit) {
  */
 export function descriptionProblems(projects, org, profile) {
   const problems = [];
-  for (const { repo, card, description, topics } of projects) {
+  for (const { repo, site, card, description, topics } of projects) {
     problems.push(...wordingProblems(`${repo} card`, card, LIMITS.card));
     problems.push(...wordingProblems(`${repo} description`, description, LIMITS.description));
     if (!Array.isArray(topics) || topics.length === 0 || topics.length > LIMITS.topics) {
@@ -127,7 +129,7 @@ export function descriptionProblems(projects, org, profile) {
       }
     }
     const row = profile.split("\n").find((line) => line.startsWith(`| [${repo}](`));
-    if (row && !row.includes(`| ${description}. Docs at `)) {
+    if (row && !row.includes(site === undefined ? `| ${description}. |` : `| ${description}. Docs at `)) {
       problems.push(`profile/README.md: the ${repo} row does not carry its description from blueprint/projects.json`);
     }
   }

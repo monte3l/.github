@@ -105,7 +105,8 @@ Add an entry to `blueprint/projects.json`, following the ones already there:
 ```
 
 Add a row to the table in `profile/README.md`: the description, a full stop,
-then the link to the site. The card line, description and topics have
+then the link to the site. A repository with no docs site leaves `site` out of
+its entry, and its row ends at the full stop. The card line, description and topics have
 [wording rules](README.md#descriptions) that `bin/doc-parity.mjs` enforces.
 
 Validate, then commit with a sign-off and open the pull request. **Run from:** the worktree

@@ -3,7 +3,7 @@
 
 // The report step of docs-freshness.yml, run for real under bash against a stub `gh` and a stub `node`: when
 // it opens, edits and closes the "Docs pages need review" issue, and that `max_age` reaches the kit as data.
-// The template and this repository's copy must differ only in the checkout ref.
+// This repository has no docs site any more (tracker: M3L-298), so only the template is tested.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,7 +13,6 @@ import { describe, it } from "node:test";
 
 const root = path.join(import.meta.dirname, "..");
 const template = readFileSync(path.join(root, "workflow-templates", "docs-freshness.yml"), "utf8");
-const copy = readFileSync(path.join(root, ".github", "workflows", "docs-freshness.yml"), "utf8");
 
 /** The script of the step named "Report the pages ...", with its YAML indentation removed. */
 function reportScript(text) {
@@ -64,7 +63,7 @@ exit "$STUB_CODE"
   chmodSync(path.join(dir, "gh"), 0o755);
   chmodSync(path.join(dir, "node"), 0o755);
   const script = path.join(dir, "step.sh");
-  writeFileSync(script, reportScript(copy));
+  writeFileSync(script, reportScript(template));
   const result = spawnSync("bash", ["-e", script], {
     cwd: dir,
     encoding: "utf8",
@@ -87,15 +86,12 @@ exit "$STUB_CODE"
 }
 
 describe("docs-freshness.yml", () => {
-  it("is the same in the template and in this repository, but for the checkout ref", () => {
-    const normalise = (text) => text.replace(/^(\s+ref: ).*$/m, "$1REF");
-    assert.equal(normalise(copy), normalise(template));
+  it("checks out the default branch", () => {
     assert.match(template, /ref: \$default-branch/);
-    assert.match(copy, /ref: main/);
   });
 
   it("takes max_age as an optional string input and reads it only through the environment", () => {
-    for (const text of [template, copy]) {
+    for (const text of [template]) {
       assert.match(text, /workflow_dispatch:\n\s+inputs:\n\s+max_age:\n[\s\S]*?type: string\n\s+required: false/);
       assert.equal(text.match(/\$\{\{\s*inputs\.max_age\s*\}\}/g)?.length, 1, "named once");
       assert.match(text, /MAX_AGE: \$\{\{ inputs\.max_age \}\}/);

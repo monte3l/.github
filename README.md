@@ -5,8 +5,8 @@
 [![REUSE status](https://api.reuse.software/badge/github.com/monte3l/.github)](https://api.reuse.software/info/github.com/monte3l/.github)
 
 The single reference for what is an organization default in `monte3l`, and how
-it reaches a repository. The standard it points to is rendered at
-[monte3l.com](https://monte3l.com).
+it reaches a repository. The standard it points to is in
+[`blueprint/`](blueprint/README.md).
 
 > [!IMPORTANT]
 > **Anything this README does not list as an organization default is not
@@ -59,7 +59,7 @@ repository. [Parity check](#parity-check) lists what the script cannot see.
 ## How it works
 
 This repository holds data that GitHub reads directly, the scripts that check
-and apply it, the tests for those scripts, and the source of the org site. The
+and apply it, and the tests for those scripts. The
 principle: **offer a default only where GitHub can deliver it, and describe
 everything else as data a script can check.** Where nothing can check a claim,
 this README says so.
@@ -73,9 +73,9 @@ A change here reaches other repositories in one of four ways:
 | **Applied or checked** | `bin/apply-repo-baseline.sh` compares a setting with the JSON in `blueprint/`, and writes it only with `--apply` |
 | **Watched** | Scheduled workflows here report drift, stale pins, upstream policy changes and stale knowledge in tracking issues |
 
-The same repository also builds the org site ([monte3l.com](https://monte3l.com)),
-whose home page is `profile/README.md`, and publishes `llms.txt`, a sitemap and
-a Markdown copy of every page for agents. It also holds `knowledge/`, a wiki of
+The documentation is the Markdown in this repository, read on GitHub; it no
+longer builds a docs site. `profile/README.md` is the organization's profile
+page. The repository also holds `knowledge/`, a wiki of
 decisions and research that an LLM maintains under review, with a source card
 behind every claim. The [Parity table](#parity-table) gives the delivery of every
 file.
@@ -291,16 +291,15 @@ See [OpenSSF Best Practices sync](blueprint/README.md#openssf-best-practices-syn
 
 ### Knowledge base and agent files
 
-- **Enforced:** the shape of the wiki. `bin/knowledge-parity.mjs` fails the docs
-  check on a page without sources and a review date, a source that does not
-  exist, a page the index does not link, or a log entry out of order. Staleness
-  is reported weekly and is never a build failure.
+- **Enforced:** the shape of the wiki. `bin/knowledge-parity.mjs` fails
+  `bin/check.mjs` on a page without sources and a review date, a source that
+  does not exist, a page the index does not link, or a log entry out of order.
+  Staleness is reported weekly and is never a build failure.
 - **Offered:** `knowledge/`, with source cards in `knowledge/raw/`, pages in
-  `knowledge/wiki/`, an index and an append-only log, read on the site under
-  Knowledge. The docs kit also writes `llms.txt`, `llms-full.txt` and
-  `sitemap.xml` at the site root, and a Markdown copy of every page.
-- **A repository adds:** nothing. A docs site built with the kit publishes the
-  same files when its `docs.config.mjs` sets `llms` and `sitemap`.
+  `knowledge/wiki/`, an index and an append-only log, read on GitHub.
+- **A repository adds:** nothing. A docs site built with the kit publishes
+  `llms.txt`, `llms-full.txt`, `sitemap.xml` and a Markdown copy of every page
+  when its `docs.config.mjs` sets `llms` and `sitemap`.
 
 Nothing private goes in `knowledge/`: this repository is public.
 
@@ -444,7 +443,7 @@ One row per file or group of files. **Delivery** is one of:
 | Schedule watch | `bin/schedule-watch.mjs`, `bin/lib/schedule-watch.mjs`, `.github/workflows/schedule-watch.yml` | **Not delivered**. A daily tracking issue when a scheduled workflow here did not run | Nothing | `node --check` in `verify.yml`; `tests/` |
 | Org audit | `bin/org-audit.sh`, `.github/workflows/org-audit.yml` | **Not delivered**. The script over every repository, as a weekly counts-only issue | Nothing | `shellcheck` in `verify.yml` |
 | Knowledge base | `knowledge/`, `bin/knowledge-parity.mjs`, `bin/knowledge-report.mjs`, `bin/lib/knowledge.mjs` | **Not delivered**. Decisions and research | Nothing | `bin/knowledge-parity.mjs` in `bin/check.mjs`; staleness reported weekly; `tests/` |
-| Docs generators and parity | `bin/site/`, `bin/doc-parity.mjs`, `docs.config.mjs` | **Not delivered**. Build the catalog pages and keep the docs and the code in step | Nothing | `bin/check.mjs` and `build.mjs --check` in `verify.yml` |
+| Docs checks and parity | `bin/check.mjs`, `bin/lib/markdown-checks.mjs`, `bin/lib/parity.mjs`, `bin/doc-parity.mjs` | **Not delivered**. Keep the docs and the code in step, and the links, anchors and Markdown rules sound | Nothing | `bin/check.mjs` in `verify.yml`; `tests/` |
 | OpenSSF level | `blueprint/openssf.json` | **Checked** | Register the project at bestpractices.dev, or be exempted with a reason | Script: `OpenSSF Best Practices` |
 | Claude Code managed settings | `blueprint/claude/managed-settings.json` | **Not delivered**. An Owner pastes it into the Claude admin console | Nothing | Not checked by a script |
 | Tests | `tests/` | **Not delivered**. The tests for the scripts and parity gates, run by `verify.yml` | Nothing | `node --test` in `verify.yml` |
@@ -458,7 +457,7 @@ One row per file or group of files. **Delivery** is one of:
 | This repository's DCO and commit lint | `.github/workflows/dco.yml`, `.github/workflows/commit-lint.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's REUSE, workflow lint and Scorecard | `.github/workflows/reuse.yml`, `workflow-lint.yml`, `scorecard.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's ScanCode | `.github/workflows/scancode.yml`, `policies.yml`, `scancode-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
-| This repository's docs site, labeler and environments | `docs.config.mjs`, `tools/deploy/`, `.github/workflows/docs.yml`, `docs-live.yml`, `labeler.yml`, `environments.yml`, `.github/labeler.yml`, `.github/environments.json` | **Not delivered**. `docs.config.mjs` also builds the org site from `profile/README.md` | Nothing | `build.mjs --check` in `verify.yml`. The script, run against `monte3l/.github` |
+| This repository's labeler and environments | `.github/workflows/labeler.yml`, `environments.yml`, `.github/labeler.yml`, `.github/environments.json` | **Not delivered**. `environments.json` still lists `docs-cloudflare`, the retired site's environment, until an Owner deletes it and its secrets | Nothing | The script, run against `monte3l/.github` |
 | This repository's repository-standard files | `.gitleaks.toml`, `.gitattributes`, `.editorconfig`, `REUSE.toml`, `LICENSES/MIT.txt` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | Agent tooling | `.claude/` (settings, hooks, the `template-invariants-reviewer` agent, and skills such as `org-drift` and `knowledge`) | **Not delivered**. For this repository only | Nothing | Not checked by a script. `/org-drift` runs the script across the organization |
 | Agent guidance | `CLAUDE.md` | **Not delivered** | Nothing | Not checked by a script |
@@ -494,8 +493,8 @@ checks the second. No repository has copied `claude.yml`, and
   baseline script. `bin/new-repo.sh` needs `gh` as an organization owner, with
   the `repo`, `workflow` and `admin:org` scopes.
 - **`jq`.** Needed to run the baseline script and to validate the JSON files.
-- **Node.js 24.** Pinned in `.node-version`. Runs the docs site build, its
-  parity checks, the template sync and the tests. `bin/new-repo.sh --docs` also
+- **Node.js 26.** Pinned in `.node-version`. Runs `bin/check.mjs` (the
+  parity checks), the template sync and the tests. `bin/new-repo.sh --docs` also
   needs `npm`, and `git` is needed throughout.
 - **`shellcheck` and Docker.** Optional locally: CI runs shellcheck and
   actionlint, whose image tag is pinned by hand in `verify.yml` and recorded in
@@ -537,8 +536,8 @@ The rules for edits are under [Changing a default](#changing-a-default). See
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) -- how to contribute. Its wording is
   written for other repositories.
 - [`SECURITY.md`](SECURITY.md) -- reporting a vulnerability.
-- [`PRIVACY.md`](PRIVACY.md) -- the organization's privacy notice. It is
-  published on the docs site, but other repositories do not inherit it.
+- [`PRIVACY.md`](PRIVACY.md) -- the organization's privacy notice. Other
+  repositories do not inherit it.
 - [`knowledge/README.md`](knowledge/README.md) -- the index of the knowledge
   base: decisions and research, each page with its sources and review date.
 - [`SUPPORT.md`](SUPPORT.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) --
@@ -548,8 +547,7 @@ The rules for edits are under [Changing a default](#changing-a-default). See
 - [`blueprint/docs-site.md`](blueprint/docs-site.md) -- the docs-site runbook,
   including the Cloudflare setup.
 - [`design/README.md`](design/README.md) -- this repository's m3l-design marker.
-- [`profile/README.md`](profile/README.md) -- the organization profile page,
-  which is also the home page of monte3l.com.
+- [`profile/README.md`](profile/README.md) -- the organization profile page.
 - [`CLAUDE.md`](CLAUDE.md) -- the conventions, written for Claude Code agents.
   The script's internals are in `.claude/rules/blueprint-internals.md`.
 

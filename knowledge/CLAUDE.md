@@ -36,7 +36,7 @@ sources:
 ---
 ```
 
-then `# Title`, directly under it a line `**Status:** Decision|Research|Runbook · **Reviewed:** <same date>` (the build checks it matches the frontmatter), a one-paragraph answer, the body, a section **What is unverified** or **Open questions**, and links to related pages. Link a card as `../raw/<card>.md`. Never state an external fact that no card supports. A fact about this repository may link to the file instead.
+then `# Title`, directly under it a line `**Status:** Decision|Research|Runbook · **Reviewed:** <same date>` (`bin/check.mjs` checks it matches the frontmatter), a one-paragraph answer, the body, a section **What is unverified** or **Open questions**, and links to related pages. Link a card as `../raw/<card>.md`. Never state an external fact that no card supports. A fact about this repository may link to the file instead.
 
 A **log entry** is `## [YYYY-MM-DD] kind | title`, with kind one of `ingest`, `query`, `lint` or `decision`, then one to three lines.
 
@@ -56,8 +56,8 @@ Setting `reviewed` means you re-read the sources, or checked that they have not 
 - **Do not restate the standard.** `blueprint/` and the README are written by people and checked against the code. Link to them. A second copy would drift.
 - **Follow m3l-design:** **bold**, never italics. GitHub alerts matched to severity, at most two in a row. Tables for tabular data. Short, plain sentences.
 - **Facts over fluency.** If you did not verify it, it goes under unverified, with who said it.
-- **A new wiki page** needs a `pages` entry in `docs.config.mjs` (`out` as `knowledge/<slug>.html`) and a row in the index. A new card needs nothing there: `knowledge/raw/**` is excluded from the site.
-- **Never edit** `blueprint/`, the standard, or any file outside `knowledge/` as part of an ingest, except `docs.config.mjs` for the line above. Changes leave through a pull request.
+- **A new wiki page** needs a row in the index. A new card needs nothing there.
+- **Never edit** `blueprint/`, the standard, or any file outside `knowledge/` as part of an ingest. Changes leave through a pull request.
 
 ## Checks
 

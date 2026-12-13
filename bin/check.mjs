@@ -18,9 +18,8 @@
  * Limits: a link in raw HTML (`href=`) is not checked, and an indented code block is read as prose (fence
  * code instead). Both are rare here, and reading them right needs a full Markdown parser.
  *
- * It takes over from `node design/source/docs-kit/build.mjs --check` everything that does not need a site.
- * While `docs.config.mjs` exists, its config goes to the parity modules and the kit's gate still runs beside
- * this one (verify.yml, verify-on-stop), for the rules only a site has: page coverage and the agent copies. It reads the
+ * It took over from `node design/source/docs-kit/build.mjs --check` everything that does not need a site, and
+ * this repository no longer publishes one (tracker: M3L-298). It reads the
  * repository and writes nothing. Exit codes: 0 clean, 1 a problem (each printed on its own line), 2 the
  * repository's file list could not be read.
  */
@@ -88,10 +87,6 @@ export async function checkProblems({ root = path.resolve(import.meta.dirname, "
   const present = list.filter((file) => readable(path.join(root, file)));
   const tracked = trackedSet(present);
   const problems = [];
-  // While the repository still has a docs site, its config goes to the parity modules as the kit gave it, so
-  // `knowledge-parity` still requires a `pages` entry for a new wiki page.
-  const siteConfig = path.join(root, "docs.config.mjs");
-  if (config === undefined && existsSync(siteConfig)) config = (await import(pathToFileURL(siteConfig).href)).default;
   for (const rel of PARITY) {
     const module = await import(pathToFileURL(path.join(root, rel)).href);
     if (typeof module.default !== "function") {
