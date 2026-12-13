@@ -200,7 +200,7 @@ export function reviewFindings({ pages, cards, today, maxAgeDays }) {
   const cited = new Set(pages.flatMap((page) => page.sources));
   for (const page of [...pages].sort((a, b) => a.rel.localeCompare(b.rel))) {
     if (page.reviewed === null) {
-      findings.push(`INVALID ${page.rel}: its frontmatter cannot be read, see node design/source/docs-kit/build.mjs --check`);
+      findings.push(`INVALID ${page.rel}: its frontmatter cannot be read, see node bin/check.mjs`);
     } else {
       const age = daysBetween(page.reviewed, today);
       if (age > maxAgeDays) findings.push(`STALE   ${page.rel}: reviewed ${page.reviewed} (limit ${maxAgeDays} days)`);

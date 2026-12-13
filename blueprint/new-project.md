@@ -113,7 +113,7 @@ Validate, then commit with a sign-off and open the pull request. **Run from:** t
 
 ```sh
 jq empty blueprint/projects.json
-node design/source/docs-kit/build.mjs --check       # runs the parity check that compares the two files
+node bin/check.mjs                                  # runs the parity check that compares the two files
 node --test "tests/*.test.mjs"                      # about a minute
 
 git add blueprint/projects.json profile/README.md
@@ -261,7 +261,7 @@ script printed to `repos` in `blueprint/sync.json`. It says which flags the
 repository uses and where its starters live when they differ from the default.
 
 ```sh
-node design/source/docs-kit/build.mjs --check              # runs sync-parity
+node bin/check.mjs                                         # runs sync-parity
 git add blueprint/sync.json
 git commit -s -m "chore(sync): add m3l-NAME"
 git push -u origin chore/sync-NAME

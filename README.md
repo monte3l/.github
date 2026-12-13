@@ -236,7 +236,7 @@ published release and never imported.
 blueprint. What goes in is `blueprint/bootstrap.json`.
 
 - **Enforced:** only that the list stays complete. `bin/bootstrap-parity.mjs`
-  fails the docs check when a starter or a workflow template is neither listed
+  fails `bin/check.mjs` when a starter or a workflow template is neither listed
   nor excluded with a reason.
 - **Offered:** the starters in `blueprint/files/` and the workflow templates,
   rendered the way the template sync renders them. The script is read-only until
@@ -353,7 +353,7 @@ Rules for edits:
 - Keep each change small.
 - Keep `blueprint/README.md`'s file table in step with the blueprint.
 - A new starter or workflow template needs an entry in `blueprint/bootstrap.json`
-  (and a template one in `blueprint/sync.json`): the docs check fails without it.
+  (and a template one in `blueprint/sync.json`): `bin/check.mjs` fails without it.
 - A change to a script or a parity module needs its case in `tests/`.
 - When `design-system.json` changes, update `design/README.md` in the same
   commit.
@@ -437,20 +437,20 @@ One row per file or group of files. **Delivery** is one of:
 | `CODEOWNERS` | `.github/CODEOWNERS` | **Checked** | Keep its own (never inherited) | Script: `CODEOWNERS` |
 | README skeleton | `blueprint/files/README.md` | **Not delivered**. A starting point, copied by `bin/new-repo.sh` or by hand | Copy it and fill it in | Not checked by a script |
 | Environment example | `blueprint/environments.example.json` | **Not delivered**. Needs real reviewer ids | Create its own environments | Not checked by a script |
-| New repository | `bin/new-repo.sh`, `bin/bootstrap-render.mjs`, `bin/lib/bootstrap.mjs`, `blueprint/bootstrap.json` | **Not delivered**. A tool and the data it reads | Nothing | `shellcheck` and `node --check` in `verify.yml`; `bin/bootstrap-parity.mjs` in the docs check; `tests/` |
-| Template sync | `blueprint/sync.json`, `bin/template-sync.mjs`, `bin/lib/template-sync.mjs`, `bin/template-sync-pr.sh`, `.github/workflows/template-sync.yml` | **Not delivered**. Opens pull requests in repositories that hold a stale managed copy | Review and merge them | `shellcheck` and `node --check` in `verify.yml`; `bin/sync-parity.mjs` in the docs check; `tests/` |
+| New repository | `bin/new-repo.sh`, `bin/bootstrap-render.mjs`, `bin/lib/bootstrap.mjs`, `blueprint/bootstrap.json` | **Not delivered**. A tool and the data it reads | Nothing | `shellcheck` and `node --check` in `verify.yml`; `bin/bootstrap-parity.mjs` in `bin/check.mjs`; `tests/` |
+| Template sync | `blueprint/sync.json`, `bin/template-sync.mjs`, `bin/lib/template-sync.mjs`, `bin/template-sync-pr.sh`, `.github/workflows/template-sync.yml` | **Not delivered**. Opens pull requests in repositories that hold a stale managed copy | Review and merge them | `shellcheck` and `node --check` in `verify.yml`; `bin/sync-parity.mjs` in `bin/check.mjs`; `tests/` |
 | Best Practices answer sync | `bin/bestpractices-sync.mjs`, `bin/lib/bestpractices.mjs`, `bin/bestpractices-sync-pr.sh`, `bin/bestpractices-settle.mjs`, `.github/workflows/bestpractices-sync.yml` | **Not delivered**. Keeps `.bestpractices.json` and bestpractices.dev in step, both ways | Review and merge the pull requests, click Save on a proposal link | `shellcheck` and `node --check` in `verify.yml`; `tests/` |
-| Pins and upstream policies | `blueprint/pins.json`, `blueprint/upstream.json`, `bin/pin-freshness.sh`, `bin/upstream-watch.sh`, `bin/lib/upsert-issue.sh`, `.github/workflows/freshness.yml` | **Not delivered**. Weekly tracking issues | Nothing | `shellcheck` in `verify.yml`; `bin/pin-parity.mjs` in the docs check |
+| Pins and upstream policies | `blueprint/pins.json`, `blueprint/upstream.json`, `bin/pin-freshness.sh`, `bin/upstream-watch.sh`, `bin/lib/upsert-issue.sh`, `.github/workflows/freshness.yml` | **Not delivered**. Weekly tracking issues | Nothing | `shellcheck` in `verify.yml`; `bin/pin-parity.mjs` in `bin/check.mjs` |
 | Schedule watch | `bin/schedule-watch.mjs`, `bin/lib/schedule-watch.mjs`, `.github/workflows/schedule-watch.yml` | **Not delivered**. A daily tracking issue when a scheduled workflow here did not run | Nothing | `node --check` in `verify.yml`; `tests/` |
 | Org audit | `bin/org-audit.sh`, `.github/workflows/org-audit.yml` | **Not delivered**. The script over every repository, as a weekly counts-only issue | Nothing | `shellcheck` in `verify.yml` |
-| Knowledge base | `knowledge/`, `bin/knowledge-parity.mjs`, `bin/knowledge-report.mjs`, `bin/lib/knowledge.mjs` | **Not delivered**. Decisions and research | Nothing | `bin/knowledge-parity.mjs` in the docs check; staleness reported weekly; `tests/` |
-| Docs generators and parity | `bin/site/`, `bin/doc-parity.mjs`, `docs.config.mjs` | **Not delivered**. Build the catalog pages and keep the docs and the code in step | Nothing | `build.mjs --check` in `verify.yml` |
+| Knowledge base | `knowledge/`, `bin/knowledge-parity.mjs`, `bin/knowledge-report.mjs`, `bin/lib/knowledge.mjs` | **Not delivered**. Decisions and research | Nothing | `bin/knowledge-parity.mjs` in `bin/check.mjs`; staleness reported weekly; `tests/` |
+| Docs generators and parity | `bin/site/`, `bin/doc-parity.mjs`, `docs.config.mjs` | **Not delivered**. Build the catalog pages and keep the docs and the code in step | Nothing | `bin/check.mjs` and `build.mjs --check` in `verify.yml` |
 | OpenSSF level | `blueprint/openssf.json` | **Checked** | Register the project at bestpractices.dev, or be exempted with a reason | Script: `OpenSSF Best Practices` |
 | Claude Code managed settings | `blueprint/claude/managed-settings.json` | **Not delivered**. An Owner pastes it into the Claude admin console | Nothing | Not checked by a script |
 | Tests | `tests/` | **Not delivered**. The tests for the scripts and parity gates, run by `verify.yml` | Nothing | `node --test` in `verify.yml` |
 | Blueprint guide | `blueprint/README.md` | **Not delivered** | Nothing | Not checked by a script |
 | The script | `bin/apply-repo-baseline.sh` | **Not delivered**. It is the tool | Nothing | `bash -n` and `shellcheck` in `verify.yml` |
-| This repository's design copy | `design/README.md`, `design/source/`, `design/tokens.css`, `design/SHA256SUMS` | **Not delivered**. Vendored tier: a verbatim copy of an m3l-design release, replaced only by `sync-design.sh` and never edited by hand | Nothing | Script, run against `monte3l/.github`. `build.mjs --check` verifies the copy against `SHA256SUMS` |
+| This repository's design copy | `design/README.md`, `design/source/`, `design/tokens.css`, `design/SHA256SUMS` | **Not delivered**. Vendored tier: a verbatim copy of an m3l-design release, replaced only by `sync-design.sh` and never edited by hand | Nothing | Script, run against `monte3l/.github`. `bin/check.mjs` verifies the copy against `SHA256SUMS` |
 | This repository's Dependabot | `.github/dependabot.yml` | **Not delivered** | Nothing | Not checked by a script |
 | This repository's verify workflow | `.github/workflows/verify.yml` | **Not delivered**. Produces the `verify` check here | Nothing | Runs on every pull request |
 | This repository's dependency review | `.github/workflows/dependency-review.yml`, `.github/dependency-review-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
@@ -507,8 +507,8 @@ The checks are the `verify` job in `verify.yml`, and CI runs all five. The same
 commands run locally:
 
 ```sh
-# the docs site: links, page coverage, design integrity and every parity check
-node design/source/docs-kit/build.mjs --check
+# every parity check, the links in the Markdown, and the design copy's checksums
+node bin/check.mjs
 # every script parses and passes shellcheck, and every Node script parses
 bash -n bin/*.sh bin/lib/*.sh tests/*.sh && shellcheck bin/*.sh bin/lib/*.sh tests/*.sh
 node --check bin/*.mjs

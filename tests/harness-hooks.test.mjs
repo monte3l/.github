@@ -140,7 +140,9 @@ describe("session-orientation", () => {
 describe("verify-on-stop planning", () => {
   it("maps changed paths to the parity check and test files", async () => {
     const { plan, testFiles } = await import(pathToFileURL(hook("verify-on-stop.mjs")));
-    assert.deepEqual(plan(["README.md"]), { check: false, names: [] });
+    // Any Markdown is coupled: bin/check.mjs reads every file's links and emphasis.
+    assert.deepEqual(plan(["README.md"]), { check: true, names: [] });
+    assert.deepEqual(plan(["LICENSE"]), { check: false, names: [] });
     const a = plan(["blueprint/bootstrap.json"]);
     assert.equal(a.check, true);
     assert.deepEqual(a.names.sort(), ["bootstrap-parity", "bootstrap-render"]);
@@ -200,12 +202,12 @@ describe("verify-on-stop planning", () => {
   });
 
   it("blocks with exit 2 when a mapped check fails", () => {
-    fs.mkdirSync(path.join(linked, "design/source/docs-kit"), { recursive: true });
-    fs.writeFileSync(path.join(linked, "design/source/docs-kit/build.mjs"), "process.exit(1);\n");
+    fs.mkdirSync(path.join(linked, "bin"), { recursive: true });
+    fs.writeFileSync(path.join(linked, "bin/check.mjs"), "process.exit(1);\n");
     fs.mkdirSync(path.join(linked, "blueprint"), { recursive: true });
     fs.writeFileSync(path.join(linked, "blueprint/x.json"), "{}\n");
     const r = run("verify-on-stop.mjs", { cwd: linked, hook_event_name: "Stop" });
     assert.equal(r.status, 2);
-    assert.match(r.stderr, /--check failed/);
+    assert.match(r.stderr, /node bin\/check\.mjs failed/);
   });
 });

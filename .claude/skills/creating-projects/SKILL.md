@@ -93,7 +93,7 @@ from the checkout, so the registration lands on `main` before the folder is prep
    `topics`) and the row in `profile/README.md`: the description, a full stop, then the
    site link. Follow the entries already there.
 3. Validate: `jq empty blueprint/projects.json`,
-   `node design/source/docs-kit/build.mjs --check` (runs the parity check) and
+   `node bin/check.mjs` (runs the parity check) and
    `node --test "tests/*.test.mjs"`.
 4. Commit with `/writing-commits`, open the pull request with `/creating-prs`, watch
    it with `/watching-pr-checks`.
@@ -168,7 +168,7 @@ is nothing to clone and no hook to wire: `.claude/settings.json` shipped wired.
 
 Add the `syncEntry` to `repos` in `blueprint/sync.json`; for `--docs`, also add NAME to
 `consumers` in `blueprint/design-system.json`. Validate with
-`node design/source/docs-kit/build.mjs --check`, then commit and open the pull request as
+`node bin/check.mjs`, then commit and open the pull request as
 in Phase 1. The registration could not carry it, because the repository did not exist.
 
 ## Phase 6: The developer's machine

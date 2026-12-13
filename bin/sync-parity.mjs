@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Parity for `blueprint/sync.json`, run by the docs kit's `--check` (listed in
- * `docs.config.mjs` `parity`). It fails when the file stops matching what it
+ * Parity for `blueprint/sync.json`, run by `bin/check.mjs` (listed in its
+ * `PARITY`). It fails when the file stops matching what it
  * describes: a workflow template it does not list, or lists but does not exist;
  * a mode that is not `managed` or `unmanaged`; a repository that is not in
  * `blueprint/projects.json`; a flag nobody declared; a `sync:if` block in a

@@ -63,6 +63,6 @@ Setting `reviewed` means you re-read the sources, or checked that they have not 
 
 | Command | What it checks |
 | --- | --- |
-| `node design/source/docs-kit/build.mjs --check` | The site builds, links resolve, and `bin/knowledge-parity.mjs` passes: frontmatter, sources that exist, a page in the index and in `docs.config.mjs`, log order |
+| `node bin/check.mjs` | Links resolve, and `bin/knowledge-parity.mjs` passes: frontmatter, sources that exist, a page in the index, log order |
 | `node bin/knowledge-report.mjs` | What needs a person: a stale page, an orphan card, a dead citation, and from the claim check the claims a card does not support, a check that has not run for 180 days, and claims that cite a card a later card replaces. It also prints a `NOTE` with how many sentences the claim check left out, which is not a finding. Read-only, never fails a build |
 | `node bin/knowledge-claims.mjs` | Prints the claims and their cards as the input of the claim-check workflow. With `--record RESULTS.json` it writes `knowledge/claims-check.json`, counts only. Read-only without `--record` |
