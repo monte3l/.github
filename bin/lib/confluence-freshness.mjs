@@ -31,9 +31,15 @@ export function daysBetween(a, b) {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }
 
+/**
+ * A table cell as plain text. The result is only ever compared with "Reviewed" or tested as a date, never
+ * written out, but it still holds no `<` or `>`: removing tags once can leave a new one behind (`<<b>x>`), so
+ * any angle bracket left after the tags go is dropped too.
+ */
 const decode = (text) =>
   text
     .replace(/<[^>]*>/g, "")
+    .replace(/[<>]/g, "")
     .replace(/&nbsp;|&#160;/g, " ")
     .replace(/&amp;/g, "&")
     .trim();

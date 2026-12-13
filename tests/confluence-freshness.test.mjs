@@ -47,6 +47,8 @@ test("the review date comes from the content property, else from a Page Properti
   assert.equal(reviewedFromStorage(macro("<tr><th><p>Owner</p></th><td>x</td></tr><tr><th><p>Reviewed</p></th><td><p>2026-11-02</p></td></tr>")), "2026-11-02");
   assert.equal(reviewedFromStorage(macro('<tr><th><strong>Reviewed</strong></th><td><p><time datetime="2026-10-05" /></p></td></tr>')), "2026-10-05");
   assert.equal(reviewedFromStorage("<p>no macro</p>"), null);
+  // Tags removed once can leave a new one behind: no angle bracket survives in the cell text.
+  assert.equal(reviewedFromStorage(macro("<tr><th>Reviewed</th><td><<b>script>x</td></tr>")), "scriptx");
   assert.deepEqual(reviewedOf({ property: "2026-12-01", storage: macro("<tr><th>Reviewed</th><td>2020-01-01</td></tr>") }), { state: "valid", date: "2026-12-01" });
   assert.deepEqual(reviewedOf({ storage: macro("<tr><th>Reviewed</th><td>2020-01-01</td></tr>") }), { state: "valid", date: "2020-01-01" });
   assert.deepEqual(reviewedOf({ property: { date: "2026-12-01" } }), { state: "invalid" });
