@@ -1056,6 +1056,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Docs deploy: org secrets | `docs-cloudflare: org secrets` | No organization secret of those names is shared with the repository or has a visibility other than `selected`. `--apply` removes the repository from the list, and only once the environment holds both | [docs-site.md](docs-site.md) |
 | Docs deploy: secret references | `docs-cloudflare: secret references` | Only `docs.yml` names the two Cloudflare secrets | `workflow-templates/docs.yml` |
 | Janitor: planner pin | `env-janitor: planner pin` | `environments.yml` pins an `m3l-groundwork` commit that is on `main` and contains the newest change to the planner's files. Trailing `main` is fine. `m3l-groundwork` itself is skipped | `workflow-templates/environments.yml` |
+| Owner-only settings | `owner: secrets`, `owner: App installations`, `owner: code scanning default setup`, `owner: organization policy` | Settings a repository admin cannot judge, printed in every run as a `CHECK` line with how an owner checks them. Never drift and never applied, so the exit code does not change. The items above that read an App installation or a named secret do more where they apply; these cover the rest. See [Not covered](#not-covered) (tracker: M3L-119) | An organization owner, by hand |
 | Janitor: last run | `env-janitor: last run` | The last `environments.yml` run succeeded. A red run can also be real policy drift: read its job summary | Dispatch with `dry_run` on |
 
 The workflow items (workflow lint, REUSE check, ScanCode check, Scorecard) look for the
@@ -1950,8 +1951,11 @@ fixture that does not switch signing off. A shell fixture such as
 
 Secrets, GitHub App installations, code scanning default setup, and
 organization policy (default repository permission, secret visibility,
-allowed actions). Those need an organization owner. See the checklist linked
-above.
+allowed actions). Those need an organization owner, so the script never sets
+them. It does report them: every run prints one `CHECK` line for each, with how
+an owner checks it (the `owner:` items in
+[Repository standard](#repository-standard)). A `CHECK` line is never drift and
+never changes the exit code. See the checklist linked above.
 
 ### Organization settings, as last checked
 

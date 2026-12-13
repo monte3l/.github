@@ -22,15 +22,18 @@
 # that runs the weekly cleanup, the env-janitor environment, its main-only
 # branch policy and the repository's access to the org-level janitor secrets
 # are applied. The App installation, the secrets themselves and the pinned
-# planner commit only report. Needs gh (authenticated, repository admin, plus
-# admin:org to read or share org secrets) and jq.
+# planner commit only report. What only an organization owner can see or set
+# (secrets, App installations, code scanning default setup, organization
+# policy) prints CHECK with how to check it, in every mode: never drift, never
+# applied. Needs gh (authenticated, repository admin, plus admin:org to read or
+# share org secrets) and jq.
 set -eEuo pipefail
 # Any command that stops the script is a failed call, not drift: exit 3, so
 # exit 1 means one thing only.
 trap 'exit 3' ERR
 
 usage() {
-  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -52,7 +55,7 @@ command -v gh >/dev/null || { echo "gh is required" >&2; exit 2; }
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../blueprint" && pwd)"
-ok=0 drift=0 skipped=0
+ok=0 drift=0 skipped=0 owner_checks=0
 
 # settle LABEL CURRENT DESIRED METHOD PATH [BODY]
 # CURRENT and DESIRED are JSON already reduced to the keys the blueprint owns.
@@ -83,6 +86,14 @@ settle() {
 skip() {
   printf 'SKIP   %s (%s)\n' "$1" "$2"
   skipped=$((skipped + 1))
+}
+
+# owner_check LABEL HOW: a setting only an organization owner can see or set.
+# The script cannot judge it, so it says how to check it. Read-only in every
+# mode, and never drift: the exit code stays what the other items make it.
+owner_check() {
+  printf 'CHECK  %s (check by owner: %s)\n' "$1" "$2"
+  owner_checks=$((owner_checks + 1))
 }
 
 # pick DESIRED_JSON < CURRENT_JSON: keep only the keys DESIRED names.
@@ -1519,7 +1530,15 @@ else
   fi
 fi
 
-printf '\n%s ok, %s drift, %s skipped (%s mode)\n' "$ok" "$drift" "$skipped" "$mode"
+# --- owner-only settings -----------------------------------------------------
+# GitHub gives a repository admin no way to judge these, so each is one CHECK
+# line with how an owner checks it ("Not covered" in blueprint/README.md).
+owner_check "owner: secrets" "the repository and each environment hold the secrets its workflows name and no others; names with gh secret list -R $repo, and per environment with --env NAME; no one can read a value"
+owner_check "owner: App installations" "each App the repository's workflows use is installed on it: organization settings, GitHub Apps, Configure"
+owner_check "owner: code scanning default setup" "CodeQL default setup is configured with the languages the repository has: Settings, Code security, or gh api repos/$repo/code-scanning/default-setup"
+owner_check "owner: organization policy" "default repository permission, secret visibility and allowed actions match \"Organization settings, as last checked\" in blueprint/README.md"
+
+printf '\n%s ok, %s drift, %s skipped, %s to check by owner (%s mode)\n' "$ok" "$drift" "$skipped" "$owner_checks" "$mode"
 if [[ "$mode" == "check" && "$drift" -gt 0 ]]; then
   exit 1
 fi
