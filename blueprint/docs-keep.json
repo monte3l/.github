@@ -19,7 +19,7 @@
     { "paths": ["blueprint/files/**"], "repos": [".github"], "why": "Starter files copied into new repositories" },
     { "paths": ["source/**"], "repos": ["m3l-design"], "why": "The design system itself (source tier)" },
     { "paths": ["agents/**", "skills/**", "output-styles/**"], "repos": ["m3l-mentor"], "why": "Plugin content shipped to users" },
-    { "paths": ["skills/**", "plugin-evals/**"], "repos": ["m3l-output-governor"], "why": "Plugin content and eval fixtures" },
+    { "paths": ["skills/**", "plugin-evals/**", "evals/styles/**"], "repos": ["m3l-output-governor"], "why": "Plugin content and eval fixtures, including the custom output styles the eval runner copies into a scratch project" },
     { "paths": ["evals/**", "packages/plugin/evals/**", "packages/plugin/skills/**", "templates/**"], "repos": ["m3l-groundwork"], "why": "Eval fixtures, plugin skills and the templates shipped into bootstrapped projects" }
   ],
   "keep": [
