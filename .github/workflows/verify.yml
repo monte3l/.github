@@ -43,12 +43,6 @@ jobs:
       - name: Docs match the code, links resolve and the design copy is intact
         run: node bin/check.mjs
 
-      # While this repository still publishes its site, the kit's own gate
-      # runs too: it adds what only a site has (every Markdown file is a page
-      # or excluded, and the agent copies resolve). It leaves with the site.
-      - name: Docs site builds
-        run: node design/source/docs-kit/build.mjs --check
-
       # Globs, not a list: a list of every script is the line two pull requests
       # that each add a script both edit, and a script missing from it is never
       # checked. `bash -n` takes one file, so it runs per file.

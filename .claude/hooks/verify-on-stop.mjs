@@ -2,7 +2,7 @@
 /**
  * Stop hook: the verification loop. When the turn leaves uncommitted changes
  * under paths whose files must move together (blueprint, scripts, templates,
- * the knowledge wiki, the site config, the org profile, the issue forms), run
+ * the knowledge wiki, any Markdown, the issue forms), run
  * `bin/check.mjs` (which runs every parity module) and only the test
  * files mapped from the changed paths. Exit 2 feeds the output back so Claude
  * fixes it before stopping.
@@ -36,7 +36,6 @@ const COUPLED = [
   /^bin\//,
   /^workflow-templates\//,
   /^knowledge\//,
-  /^docs\.config\.mjs$/,
   /^\.github\/ISSUE_TEMPLATE\//,
   /\.md$/,
 ];
@@ -121,13 +120,6 @@ if (isEntryPoint()) {
   if (check && fs.existsSync(path.join(root, checker))) {
     const r = spawnSync("node", [checker], { cwd: root, encoding: "utf8", timeout: 120000 });
     if (r.status !== 0) failures.push(`node ${checker} failed:\n${(r.stdout + r.stderr).trim()}`);
-  }
-  // While the repository still has a docs site, the kit's gate adds the rules only a site has (every Markdown
-  // file a page or excluded, the agent copies). It goes when docs.config.mjs does.
-  const kit = "design/source/docs-kit/build.mjs";
-  if (check && fs.existsSync(path.join(root, "docs.config.mjs")) && fs.existsSync(path.join(root, kit))) {
-    const r = spawnSync("node", [kit, "--check"], { cwd: root, encoding: "utf8", timeout: 120000 });
-    if (r.status !== 0) failures.push(`node ${kit} --check failed:\n${(r.stdout + r.stderr).trim()}`);
   }
   const files = testFiles(root, names);
   if (files.length > 0) {

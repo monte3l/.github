@@ -17,9 +17,9 @@ Read `knowledge/CLAUDE.md`. It is the schema: the shapes of a card, a page and a
 1. **Read the source yourself**, in full where you can. If a fetch fails or a page is only partly read, say so in the card. Do not describe what you did not read.
 2. **Write the card first**, `knowledge/raw/<slug>.md`: frontmatter `url` and `accessed` (today), then what it says, quotes of at most 25 words only where the wording matters, and caveats. Record who checked each fact: you, a tool, or a person.
 3. **Update or create the wiki pages** the source changes. A new page needs frontmatter with `reviewed` (today) and `sources`, the visible `**Status:** … · **Reviewed:** …` line, and a section of what is unverified. Every claim cites a card with `../raw/<slug>.md`.
-4. **Update the index** (`knowledge/README.md`) and, for a new page, add its `pages` entry in `docs.config.mjs` with `out` as `knowledge/<slug>.html`.
+4. **Update the index** (`knowledge/README.md`).
 5. **Append to the log**, `## [today] ingest | title`, with one to three lines. Never edit an earlier entry.
-6. **Check**: `node bin/check.mjs`, which runs `bin/knowledge-parity.mjs` and checks the links, and `node bin/knowledge-report.mjs`. While `docs.config.mjs` exists, also run `node design/source/docs-kit/build.mjs --check`, and stage new files with `git add` before it, because it reads `git ls-files` (`bin/check.mjs` also reads untracked files).
+6. **Check**: `node bin/check.mjs`, which runs `bin/knowledge-parity.mjs` and checks the links, and `node bin/knowledge-report.mjs`.
 
 ## Query
 
@@ -59,5 +59,5 @@ The pull request may list the claims, because the wiki is public content. An iss
 - **Never bump `reviewed` to clear the report,** and never set it to a future date. It means you re-read the sources.
 - **Never rewrite a card to fit a conclusion.** To record a re-read, append a `**Re-read:** YYYY-MM-DD` line saying what changed and leave `accessed` alone. A reading that changes the facts is a new card.
 - **Do not restate the standard.** Link to `blueprint/` and the README.
-- **Edit nothing outside `knowledge/`,** except the `docs.config.mjs` line a new page needs.
+- **Edit nothing outside `knowledge/`.**
 - Commit with `writing-commits` and open the pull request with `creating-prs`. Never push to `main`.

@@ -36,8 +36,8 @@ test("docs-config-parity: the starter ships the line commented out, so a copy th
   assert.equal(hasParity(readFileSync(path.join(root, "blueprint", "files", "docs.config.mjs"), "utf8")), 1);
 });
 
-test("docs-config-parity: this repository's own config has one", () => {
-  assert.equal(hasParity(readFileSync(path.join(root, "docs.config.mjs"), "utf8")), 0);
+test("docs-config-parity: a config that lists a parity module has one", () => {
+  assert.equal(hasParity('  parity: ["bin/doc-parity.mjs"],\n'), 0);
 });
 
 const FILE_A = ".github/workflows/release-prepare.yml";

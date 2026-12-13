@@ -12,20 +12,20 @@ sources:
 
 **Status:** Decision · **Reviewed:** 2026-11-19
 
-The organization's docs serve agents with two layers. The first is deterministic: `llms.txt` and a markdown copy of every page, generated from the same sources as the site. The second is this knowledge base, an LLM-maintained wiki for synthesized knowledge, gated like any other documentation. Retrieval over embeddings is not used.
+The organization's docs serve agents with two layers. The first is deterministic: `llms.txt` and a markdown copy of every page, generated from the same sources as each project's docs site. This repository no longer has a site (M3L-298), so its own Markdown is read on GitHub instead. The second is this knowledge base, an LLM-maintained wiki for synthesized knowledge, gated like any other documentation. Retrieval over embeddings is not used.
 
 ## The options
 
 | Approach | Who writes the content | How an agent finds it | Fit here |
 | --- | --- | --- | --- |
 | Karpathy's LLM wiki | An LLM, from immutable raw sources | A catalog file (`index.md`) read directly, plus a log | **Adopted** for synthesized knowledge, in this directory |
-| llms.txt with a markdown copy of each page | A generator, from the pages themselves | A curated link list at `/llms.txt`, one copy per page | **Adopted** for the standard and the docs, in the docs kit |
+| llms.txt with a markdown copy of each page | A generator, from the pages themselves | A curated link list at `/llms.txt`, one copy per page | **Adopted** for the project docs sites, in the docs kit. The standard here was published this way until its site was retired |
 | DeepWiki | An LLM, generated from a repository | A hosted wiki, Q&A and an MCP server | Not adopted: its free tier covers public repositories, and private-repository support is unverified |
 | Retrieval over embeddings (RAG) | Anything | A vector or hybrid search | Not adopted: the corpus is tens of pages |
 
 ## Why two layers
 
-**The standard and the blueprint are not synthesized.** Their source of truth is code and JSON, and `bin/doc-parity.mjs` fails the build when prose and code disagree. A second copy written by an LLM could drift from both without any test noticing. So those pages stay human-written, and an agent reads them through llms.txt.
+**The standard and the blueprint are not synthesized.** Their source of truth is code and JSON, and `bin/doc-parity.mjs` fails the build when prose and code disagree. A second copy written by an LLM could drift from both without any test noticing. So those pages stay human-written, and an agent reads the Markdown in the repository.
 
 **Synthesized knowledge has no other home.** Decisions, research and the reasons behind a design are written once and then become stale. Karpathy's pattern fits that: raw sources stay immutable, an LLM maintains the pages that interpret them, and a lint pass looks for contradictions, orphans and stale claims ([the gist](../raw/karpathy-llm-wiki.md)). Here every page cites source cards, a person reviews every change in a pull request, and `bin/knowledge-parity.mjs` enforces the shape.
 
@@ -33,7 +33,7 @@ The organization's docs serve agents with two layers. The first is deterministic
 
 The docs kit in `monte3l/m3l-design` writes `llms.txt`, a `.md` copy of every Markdown page, an optional `llms-full.txt` and a `sitemap.xml`, all opt-in. The format at [llmstxt.org](../raw/llmstxt-org.md) is an H1, a blockquote summary, then link lists per section, with an Optional section agents may skip. The kit's output is meant to follow it.
 
-Observed on the deployed design site (design.monte3l.com) on 2026-11-19: the files answer 200 with content types `text/plain`, `application/xml` and `text/markdown`, none with a declared charset, and the home page advertises them with `rel="describedby"` and `rel="alternate"` links. The organization site (monte3l.com) answered 404 for `/llms.txt` that morning, before it had adopted kit 1.4.0 and opted in. It opted in later the same day, so it publishes them from that deploy (see the [log](../log.md)).
+Observed on the deployed design site (design.monte3l.com) on 2026-11-19: the files answer 200 with content types `text/plain`, `application/xml` and `text/markdown`, none with a declared charset, and the home page advertises them with `rel="describedby"` and `rel="alternate"` links. The organization site (monte3l.com) answered 404 for `/llms.txt` that morning, before it had adopted kit 1.4.0 and opted in. It opted in later the same day, so it published them from that deploy, until this repository stopped building the site (see the [log](../log.md)).
 
 ## Why no retrieval layer
 
