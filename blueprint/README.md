@@ -1606,7 +1606,8 @@ though it would work there.
 | zsh | A variable set to a quoted string with spaces, then used unquoted as a command, after `for x in`, or after `set --` | zsh does not split it: the command is not found, the loop runs once, or `$2` is empty |
 | macOS | `sed -i SCRIPT` without a suffix argument | BSD `sed` reads the script as the backup suffix |
 | macOS | `cat -A`, `head -n 0`, `head -n -N` | BSD `cat` has no `-A`, and BSD `head` rejects a count of 0 or less |
-| macOS | `gh` in a call with a command that is not `gh` (a pipe, `&&`, `;`, `$(…)`), unless the call sets `dangerouslyDisableSandbox` | `gh *` is excluded from the sandbox only when it covers every command of the call, so the call stays sandboxed and Go's TLS check fails (`x509: OSStatus -26276`). A call made only of `gh` commands is covered and passes |
+| macOS | `gh`, `git push`, `git fetch` or `git pull` in a call the sandbox exclusions do not cover whole: beside a command no exclusion names (a pipe, `&&`, `;`), or with a `cd`, a redirect other than `2>&1`, a `$(…)`, a subshell, an `if` or `for` block, a `git -C`, or a full path to the program. Unless the call sets `dangerouslyDisableSandbox` | The exclusions take a call out of the sandbox only when they cover every command in it, and those shapes keep it sandboxed even then ([settings reference](https://code.claude.com/docs/en/settings-reference), `sandbox.excludedCommands`). Sandboxed, Go's TLS check fails (`x509: OSStatus -26276`) and git cannot reach the remote with your credentials. A call made only of excluded commands, such as `gh a \| gh b` or `git add f && git commit -s -m x`, passes (tracker: M3L-167) |
+| macOS | A script run by path, such as `bin/x.sh` or `node bin/x.mjs`, whose own text runs `gh` or `git push`, `fetch` or `pull`, unless the call sets `dangerouslyDisableSandbox` | The exclusions match the call's text, not what a script starts, so those calls run sandboxed and fail the same way. A heuristic: a script that calls `gh` only on a path it does not take is blocked too, and the retry outside the sandbox (which asks) is the way through. A script it cannot read, and a `gh` mentioned only in a comment line, pass |
 
 One rule is left out on purpose: an unquoted word that starts with `=`
 (`echo =====`). It failed in every session until 19 November 2026 and ran fine
@@ -1733,7 +1734,9 @@ write the right form the first time:
 | `cat -A`, `head -c 0`, `head -n -3` | BSD tools lack these | `od -c`, or `awk` |
 | `pnpm -s`, `pnpm -s knip` | pnpm 12 rejects `-s` | `pnpm --silent` or `pnpm run` |
 | `sleep 90; gh pr checks N` | Claude Code blocks a foreground `sleep` | `gh pr checks N --watch`, or `Monitor` with an until-loop |
-| `gh api … \| head`, `gh … && …`, `n=$(gh …)` | `gh *` is excluded from the sandbox only when it covers every command of the call, so a compound call stays sandboxed and `gh` fails TLS on macOS (`x509: OSStatus -26276`). `guard-shell-portability` blocks it | One `gh` per Bash call, filtered with `--jq` or `--template` |
+| `gh api … \| head`, `gh … && …`, `n=$(gh …)`, `gh api … > f` | `gh *` is excluded from the sandbox only when the exclusions cover every command of the call and it has no `cd`, redirect, substitution or subshell, so such a call stays sandboxed and `gh` fails TLS on macOS (`x509: OSStatus -26276`). `guard-shell-portability` blocks it | One `gh` per Bash call, filtered with `--jq` or `--template` |
+| `cd repo && git push`, `npm test && git push`, `git push > log` | The same rule for `git push`, `fetch` and `pull`: sandboxed, they cannot reach the remote with your credentials. `guard-shell-portability` blocks it on macOS | Each as its own Bash call, from inside the repository |
+| `bin/x.sh`, `node bin/x.mjs` where the script runs `gh` or `git push` | The exclusions match the call's text, not what the script starts, so its `gh` and `git push` run sandboxed. `guard-shell-portability` blocks it on macOS | Retry with `dangerouslyDisableSandbox`, which asks |
 
 A session in a worktree also refuses a command it cannot prove stays inside the
 worktree. A `for` loop, a `cd DIR;` before `git`, a heredoc next to `git`, or a

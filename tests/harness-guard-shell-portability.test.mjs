@@ -364,6 +364,127 @@ describe("guard-shell-portability: gh in a compound call on macOS", () => {
   });
 });
 
+describe("guard-shell-portability: excluded commands that stay sandboxed on macOS (tracker: M3L-167)", () => {
+  it("blocks gh with a redirect, a cd or a subshell, even when every command is excluded", () => {
+    for (const bad of [
+      "gh api /rate_limit > out.json",
+      "gh api /rate_limit <<'EOF'\n{}\nEOF",
+      "cd repo && gh pr list",
+      "(gh pr list)",
+      'gh api "$(echo x)"',
+      "for r in a b; do gh repo view $r; done",
+      "/usr/local/bin/gh pr list",
+    ]) {
+      assert.match(problems(bad, MAC_ZSH).join("\n"), /OSStatus -26276/, bad);
+    }
+  });
+
+  it("blocks git push, fetch and pull in a chain, a pipe, a cd or a redirect", () => {
+    for (const [bad, kind] of [
+      ["git push && echo done", "git push"],
+      ["git fetch origin main | tail -1", "git fetch"],
+      ["cd ../other && git pull", "git pull"],
+      ["git -C ../x push origin main; ls", "git push"],
+      ["git -C ../x push origin main", "git push"],
+      ["git push -u origin b > push.log", "git push"],
+      ["npm test && git push", "git push"],
+      ["/usr/bin/git push origin HEAD", "git push"],
+      ["git worktree add ../x && git push", "git push"],
+    ]) {
+      const found = problems(bad, MAC_ZSH).join("\n");
+      assert.match(found, new RegExp(`\`${kind}\` stays sandboxed`), bad);
+    }
+  });
+
+  it("allows calls the exclusions cover whole", () => {
+    for (const ok of [
+      "git push -u origin main",
+      "git push -u origin main 2>&1",
+      "gh api /rate_limit 2>&1",
+      "git fetch origin main",
+      "git commit -s -m 'a > b'",
+      "git add a && git commit -s -m x",
+      "git fetch && git push",
+      "gh pr view 1 && git push",
+      "git status | head -1",
+      "git log --oneline > log.txt",
+      "echo 'gh api x | head'",
+    ]) {
+      assert.deepEqual(problems(ok, MAC_ZSH), [], ok);
+    }
+  });
+
+  it("names the reason: an unexcluded command, or the shape that keeps the call sandboxed", () => {
+    assert.match(problems("git push && echo x", MAC_ZSH)[0], /a command no sandbox exclusion names/);
+    assert.match(problems("git push > out", MAC_ZSH)[0], /a redirect keeps the call/);
+    assert.match(problems("cd x && git push", MAC_ZSH)[0], /a `cd` keeps the call/);
+  });
+
+  it("lets the same calls through outside the sandbox and on Linux", () => {
+    for (const cmd of ["git push && echo done", "cd x && git pull", "gh api x > f"]) {
+      assert.deepEqual(findProblems(cmd, { ...MAC_ZSH, unsandboxed: true }), [], cmd);
+      assert.deepEqual(problems(cmd, LINUX_BASH), [], cmd);
+    }
+  });
+
+  describe("a script that runs gh or git push itself", () => {
+    let dir;
+    before(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-scripts-"));
+      fs.mkdirSync(path.join(dir, "bin"));
+      fs.writeFileSync(path.join(dir, "bin", "pr.sh"), '#!/usr/bin/env bash\nset -e\nbody="$(gh api repos/x/y --jq .name)"\n');
+      fs.writeFileSync(path.join(dir, "bin", "push.sh"), "#!/usr/bin/env bash\ngit -C \"$1\" push origin HEAD\n");
+      fs.writeFileSync(path.join(dir, "bin", "sync.mjs"), 'import { execFileSync } from "node:child_process";\nexecFileSync("gh", ["api", "x"]);\n');
+      fs.writeFileSync(path.join(dir, "bin", "pushjs.mjs"), 'import { execFileSync } from "node:child_process";\nexecFileSync("git", ["push", "origin"]);\n');
+      fs.writeFileSync(path.join(dir, "bin", "quiet.sh"), "#!/usr/bin/env bash\n# gh api is not called here\necho fine\n");
+    });
+    after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const env = () => ({ ...MAC_ZSH, cwd: dir });
+
+    it("blocks a script run by path or through bash or node", () => {
+      for (const [cmd, what] of [
+        ["bin/pr.sh", /runs `gh` itself/],
+        ["bash bin/pr.sh", /runs `gh` itself/],
+        ["./bin/push.sh ../repo", /runs `git push`, `fetch` or `pull` itself/],
+        ["node bin/sync.mjs --dry-run", /runs `gh` itself/],
+        ["node bin/pushjs.mjs", /runs `git push`, `fetch` or `pull` itself/],
+      ]) {
+        assert.match(problems(cmd, env()).join("\n"), what, cmd);
+      }
+    });
+
+    it("leaves a syntax check, a test run and a test file alone", () => {
+      fs.mkdirSync(path.join(dir, "tests"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "tests", "x.test.mjs"), 'const f = "gh api x && git push";\n');
+      for (const ok of ["bash -n bin/pr.sh", "zsh -n bin/push.sh", "node --check bin/sync.mjs", "node --test bin/sync.mjs", "node tests/x.test.mjs"]) {
+        assert.deepEqual(problems(ok, env()), [], ok);
+      }
+    });
+
+    it("leaves a script alone that only mentions gh in a comment, a missing file and a retry outside the sandbox", () => {
+      assert.deepEqual(problems("bin/quiet.sh", env()), []);
+      assert.deepEqual(problems("bin/missing.sh", env()), []);
+      assert.deepEqual(findProblems("bin/pr.sh", { ...env(), unsandboxed: true }), []);
+      assert.deepEqual(problems("bin/pr.sh", { ...LINUX_BASH, cwd: dir }), []);
+    });
+  });
+});
+
+describe("guard-shell-portability: the exclusion list", () => {
+  it("names the same git subcommands as the managed sandbox.excludedCommands", async () => {
+    const { EXCLUDED_GIT } = await import("../.claude/hooks/guard-shell-portability.mjs");
+    const managed = JSON.parse(fs.readFileSync(path.join(root, "blueprint/claude/managed-settings.json"), "utf8"));
+    const fromSettings = managed.sandbox.excludedCommands
+      .filter((c) => c.startsWith("git "))
+      .map((c) => c.split(" ")[1]);
+    assert.deepEqual([...new Set(fromSettings)].sort(), [...EXCLUDED_GIT].sort());
+    // `worktree` is excluded only as these two actions, and the hook knows that.
+    const worktree = managed.sandbox.excludedCommands.filter((c) => c.startsWith("git worktree"));
+    assert.deepEqual(worktree.sort(), ["git worktree prune", "git worktree remove *"]);
+    for (const head of ["gh", "docker"]) assert.ok(managed.sandbox.excludedCommands.includes(`${head} *`), head);
+  });
+});
+
 describe("guard-shell-portability: the process", () => {
   it("blocks with every problem named, and exits 0 for a clean command", () => {
     const bad = run("grep x --include=*.ts . && curl https://a.example/b?c=1", { shell: "/bin/zsh" });
