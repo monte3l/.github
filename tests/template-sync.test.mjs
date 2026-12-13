@@ -3,7 +3,7 @@
 
 // The template sync classifier: render, lenient and strict comparison, and what may never be called stale.
 // Run with: node --test "tests/*.test.mjs"
-const { classify, render, lenient, strict, jobNames, unitsFor, describeStale, keepHeader, holdUncoupled, describeHeld } = await import(new URL("../bin/lib/template-sync.mjs", import.meta.url).href);
+const { classify, lags, render, lenient, strict, jobNames, unitsFor, describeStale, keepHeader, holdUncoupled, describeHeld } = await import(new URL("../bin/lib/template-sync.mjs", import.meta.url).href);
 let failed = 0;
 const eq = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `\n       got  ${JSON.stringify(got)}\n       want ${JSON.stringify(want)}`}`); if (!ok) failed++; };
 const throws = (name, fn, re) => { let msg = null; try { fn(); } catch (e) { msg = e.message; } const ok = msg !== null && re.test(msg); console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `\n       got ${msg}`}`); if (!ok) failed++; };
@@ -194,5 +194,24 @@ const skipConfig = { templates: { a: "managed" }, starters: pair.starters, repos
 eq("a skipped template and starter are flagged for that repository", unitsFor(skipConfig, "m3l-x").filter((u) => u.skipped).map((u) => u.name), ["a", "guard.mjs"]);
 eq("another repository skips nothing", unitsFor(skipConfig, "m3l-y").filter((u) => u.skipped).length, 0);
 eq("a unit carries what it requires", unitsFor(skipConfig, "m3l-y").find((u) => u.name === "guard.mjs").requires, ["helper.mjs"]);
+
+console.log("--- a custom copy that lags its template is marked, never stale (tracker: M3L-123)");
+{
+  const L = (ifLine, extra = "") => `name: L
+jobs:
+  a:
+    ${ifLine}
+    steps:
+      - run: build${extra}
+`;
+  const old = L("if: always()");
+  const now = L("if: ${{ !cancelled() }}");
+  eq("an old version plus a step is CUSTOM and lags: it misses the new line", classify(L("if: always()", "\n      - run: mine"), now, [old]), { state: "CUSTOM", lags: true });
+  eq("the current version plus a step is CUSTOM and does not lag", classify(L("if: ${{ !cancelled() }}", "\n      - run: mine"), now, [old]), { state: "CUSTOM" });
+  eq("a copy that already has the template's new line does not lag", classify(L("if: ${{ !cancelled() }}", "\n      - run: always()"), now, [old]), { state: "CUSTOM" });
+  eq("a comment-only template change never makes a copy lag", classify(`# mine\n${old}      - run: mine\n`, `# new comment\n${old}`, [`# old comment\n${old}`]), { state: "CUSTOM" });
+  eq("with no history nothing lags", classify(L("if: always()", "\n      - run: mine"), now, []), { state: "CUSTOM" });
+  eq("a tie goes to the newest version, so it does not lag", lags("name: L\nother: 1\n", "name: L\nnew: 1\n", ["name: L\nold: 1\n"]), false);
+}
 
 console.log(failed ? `\n${failed} FAILED` : "\nALL CLASSIFIER CASES BEHAVE"); process.exit(failed ? 1 : 0);

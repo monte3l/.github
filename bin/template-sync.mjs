@@ -30,9 +30,11 @@
  * own, `STARTER+1`, compared and refreshed like the main copy.
  *
  * Prints a table (`I` identical, `E` equivalent, `S1` stale by one version, `H1` stale
- * but held back because a starter it needs is custom or missing, `C` custom, `skip` left out
- * by the repository's `skip` list in sync.json, `-` the repository has no such file), then
- * the counts for the managed templates and the findings.
+ * but held back because a starter it needs is custom or missing, `C` custom, `C<` custom and
+ * lagging its template, `skip` left out by the repository's `skip` list in sync.json, `-` the
+ * repository has no such file), then the counts for the managed templates, the custom copies
+ * that lag, and the findings. A lagging copy is never a finding: it is counted, and a person
+ * ports the change (`lags` in `bin/lib/template-sync.mjs`).
  *
  * Findings are what a person should look at: a managed copy that is stale, and a
  * repository whose flag in `sync.json` disagrees with its own `docs.config.mjs`.
@@ -43,7 +45,7 @@
  * With --public the output is safe to publish from the public repository: no table,
  * no finding line and nothing else that names a repository. It prints and writes
  * counts only (how many copies are behind, in how many repositories, how many are held
- * back, how many flags disagree). `freshness.yml` uses it, because its issue, its job
+ * back, how many flags disagree, how many custom copies lag). `freshness.yml` uses it, because its issue, its job
  * summary and its logs are readable by anyone. It cannot be combined with --json or
  * --write, which carry names.
  *
@@ -284,6 +286,15 @@ try {
 }
 
 const stale = results.filter((r) => r.managed && r.state === "STALE");
+// Custom copies made from an older template that miss a later change. Never a finding: a person ports the
+// change or keeps the copy as it is, and nothing is refreshed, so they neither fail --check nor open the issue.
+const lagging = results.filter((r) => r.state === "CUSTOM" && r.lags);
+const lagSummary = () => {
+  if (lagging.length === 0) return "custom copies that lag their template: none";
+  const inRepos = new Set(lagging.map((r) => r.repo)).size;
+  const managedLag = lagging.filter((r) => r.managed).length;
+  return `custom copies that lag their template: ${lagging.length} (${managedLag} managed, ${lagging.length - managedLag} unmanaged), in ${inRepos} ${inRepos === 1 ? "repository" : "repositories"}. Not a finding: a person ports the change by hand`;
+};
 const held = results.filter((r) => r.managed && r.state === "HELD");
 const findings = [
   ...stale.map(describeStale),
@@ -317,6 +328,7 @@ const countOf = (rows) => {
 if (publicOutput) {
   console.log(`managed copies: ${countOf(results.filter((r) => r.managed && r.state !== "MISSING"))}`);
   console.log(`unmanaged copies: ${countOf(results.filter((r) => !r.managed && r.state !== "MISSING"))}`);
+  console.log(lagSummary());
   const summary = publicSummary();
   console.log(summary.length === 0 ? "\nfindings: none" : `\nfindings:\n${summary.map((line) => `  ${line}`).join("\n")}`);
 } else if (ciWrite) {
@@ -326,7 +338,7 @@ if (publicOutput) {
   console.log(JSON.stringify({ results, mismatches }, null, 2));
 } else {
   // A repository may have units the others do not (its twins of a starter), so the rows are the union.
-  const cell = (r) => (r === undefined || r.state === "MISSING" ? "-" : r.state === "SKIPPED" ? "skip" : r.state === "STALE" ? `S${r.back}` : r.state === "HELD" ? `H${r.back}` : r.state[0]) + (r !== undefined && !r.managed ? "*" : "");
+  const cell = (r) => (r === undefined || r.state === "MISSING" ? "-" : r.state === "SKIPPED" ? "skip" : r.state === "STALE" ? `S${r.back}` : r.state === "HELD" ? `H${r.back}` : r.state[0]) + (r?.lags ? "<" : "") + (r !== undefined && !r.managed ? "*" : "");
   const unitNames = [...new Set(repos.flatMap((repo) => unitsFor(config, repo).map((unit) => unit.name)))];
   const width = Math.max(20, ...unitNames.map((name) => name.length + 2));
   console.log(`${"template".padEnd(width)}${repos.map((r) => r.replace("m3l-", "").slice(0, 11).padEnd(12)).join("")}`);
@@ -334,8 +346,11 @@ if (publicOutput) {
     console.log(name.padEnd(width) + repos.map((repo) => cell(results.find((r) => r.repo === repo && r.template === name)).padEnd(12)).join(""));
   }
   console.log("\n* = unmanaged: shown for information, never changed by a sync");
+  console.log("< = custom, and lags its template: made from an older version, and misses a later change");
   console.log(`\nmanaged copies: ${countOf(results.filter((r) => r.managed && r.state !== "MISSING"))}`);
   console.log(`unmanaged copies: ${countOf(results.filter((r) => !r.managed && r.state !== "MISSING"))}`);
+  console.log(lagSummary());
+  if (lagging.length > 0) console.log(lagging.map((r) => `  ${r.repo}: ${r.path} lags its ${r.kind === "workflow" ? "template" : "starter"}`).join("\n"));
   if (findings.length > 0) console.log(`\nfindings:\n${findings.map((line) => `  ${line}`).join("\n")}`);
 }
 process.exitCode = check && findings.length > 0 ? 1 : 0;
