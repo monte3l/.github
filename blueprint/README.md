@@ -329,6 +329,29 @@ judged by its path, not its text, so renaming a kept file needs a new entry.
 New repositories start without `docs/decisions/` or a `knowledge/` skeleton, and
 the baseline no longer asks for decision records in the repository.
 
+### Confluence freshness
+
+A page that leaves GitHub also leaves the docs kit's freshness check, which
+dates a page by its last commit. `.github/workflows/confluence-freshness.yml`
+covers the private space instead: every Monday it reads each current page below
+"Projects" in the "Monte3L Docs" space through the Confluence REST API
+(`bin/confluence-freshness.mjs`, rules in `bin/lib/confluence-freshness.mjs`)
+and keeps one issue, **Confluence pages need review** (tracker: M3L-292).
+
+| Question | Answer |
+| --- | --- |
+| When a page needs review | Neither its last edit nor its review date is within 180 days, the docs kit's limit. A review date that cannot be read, or lies in the future, is a finding too |
+| Where the review date comes from | A content property `reviewed` whose value is a `YYYY-MM-DD` string, else a **Reviewed** row in the page's Page Properties macro, which is how a person sets one in the editor |
+| What the issue shows | Counts, and a link to each page by its ID. Never a title: this repository is public and the pages are not. A link opens only for someone signed in |
+| What it needs | The `confluence-read` environment, created by an owner: the secrets `CONFLUENCE_EMAIL` and `CONFLUENCE_TOKEN` (a read-only API token with the scopes `read:space:confluence`, `read:page:confluence` and `read:hierarchical-content:confluence`), and the variable `CONFLUENCE_API` (`https://api.atlassian.com/ex/confluence/CLOUD-ID` for a token with scopes) |
+| How to prove it | Run it by hand with `max_age` set to 1: every page is reported and the issue opens. The next run without it closes the issue |
+
+A failed call fails the run and leaves the issue as it was, so a broken check
+never reads as a clean one. So does a run that finds no page below "Projects",
+which is what a token that cannot see them would report. Atlassian API tokens expire, a year at most, so a
+run that starts failing with 401 is the first thing to check. Never set a review
+date only to clear the issue.
+
 ## Descriptions
 
 What monte3l says about each repository is one set of words in three lengths,

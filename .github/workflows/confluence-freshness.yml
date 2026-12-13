@@ -1,0 +1,96 @@
+name: Confluence Freshness (Scheduled)
+
+# Decision records left the repositories for the owners' private Confluence
+# space, so the docs kit's check, which dates a page by its last commit, no
+# longer sees them (tracker: M3L-292). Once a week this reads every current page
+# below "Projects" in the "Monte3L Docs" space (bin/confluence-freshness.mjs)
+# and keeps one issue, "Confluence pages need review", labelled `area:docs` and
+# `freshness`. A page needs review when neither its last edit nor its
+# `reviewed` date is within 180 days, the docs kit's limit. A stale page never
+# fails the run; a call that fails does, so a broken check never reads as a
+# clean one.
+#
+# This repository is public and the pages are not: the issue, the summary and
+# the log hold counts and links by page ID, never a title.
+#
+# Needs the `confluence-read` environment, which an owner creates: the secrets
+# CONFLUENCE_EMAIL and CONFLUENCE_TOKEN (a read-only API token with the scopes
+# read:space:confluence, read:page:confluence and
+# read:hierarchical-content:confluence) and the variable CONFLUENCE_API
+# (`https://api.atlassian.com/ex/confluence/CLOUD-ID` for a token with scopes).
+#
+# To prove the issue path, run it by hand with `max_age` set to 1: every page is
+# then reported and the issue opens. The next run without it closes the issue.
+on:
+  schedule:
+    # Monday 07:15 UTC, after the docs freshness run.
+    - cron: "15 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      max_age:
+        description: "Days past which a page is reported (empty: 180). A short limit opens the issue to prove the path; the next run without it closes the issue."
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: confluence-freshness
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    name: Confluence pages freshness
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: confluence-read
+    permissions:
+      contents: read
+      issues: write # the one tracking issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      # The token is only in this step. The report it writes names no page.
+      - name: Read the pages and write the report
+        id: report
+        env:
+          CONFLUENCE_API: ${{ vars.CONFLUENCE_API }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_TOKEN: ${{ secrets.CONFLUENCE_TOKEN }}
+          MAX_AGE: ${{ inputs.max_age }}
+        run: |
+          args=(--space "Monte3L Docs" --root Projects)
+          # An input is data: it reaches the script through the environment, and
+          # the script refuses a value that is not a whole number of days (exit 2).
+          if [ -n "$MAX_AGE" ]; then
+            args+=(--max-age "$MAX_AGE")
+          fi
+          code=0
+          node bin/confluence-freshness.mjs "${args[@]}" >"$RUNNER_TEMP/report.md" || code=$?
+          cat "$RUNNER_TEMP/report.md" >>"$GITHUB_STEP_SUMMARY"
+          # 0 every page is fresh, 1 some need a look. Anything else means no
+          # report was made: fail the run and leave the issue alone.
+          if [ "$code" -gt 1 ]; then
+            exit "$code"
+          fi
+          echo "code=$code" >>"$GITHUB_OUTPUT"
+
+      - name: Open, update or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CODE: ${{ steps.report.outputs.code }}
+        run: |
+          if [ "$CODE" = "0" ]; then
+            bin/lib/upsert-issue.sh "Confluence pages need review" area:docs,freshness "$RUNNER_TEMP/report.md" --clean
+          else
+            bin/lib/upsert-issue.sh "Confluence pages need review" area:docs,freshness "$RUNNER_TEMP/report.md"
+          fi
