@@ -58,17 +58,6 @@
     "why": "Decision records and empty knowledge scaffolds that move to the private space. Each repository's move removes its own lines here",
     "files": {
       "m3l-design": ["docs/decisions/0000-template.md", "docs/decisions/README.md"],
-      "m3l-dev": [
-        "docs/decisions/0000-template.md",
-        "docs/decisions/0001-mise-is-the-only-tool-pin.md",
-        "docs/decisions/0002-doctor-checks-live-in-one-module.md",
-        "docs/decisions/0003-dev-container-per-repository.md",
-        "docs/decisions/0004-doctor-applies-settings-on-request.md",
-        "docs/decisions/README.md",
-        "knowledge/CLAUDE.md",
-        "knowledge/README.md",
-        "knowledge/log.md"
-      ],
       "m3l-themes": [
         "docs/decisions/0000-template.md",
         "docs/decisions/0001-syntax-colours-from-existing-roles.md",

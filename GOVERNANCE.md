@@ -17,11 +17,13 @@ This is the organization-wide document. GitHub does not give a repository this f
 
 | Kind of decision | Who decides | How it is recorded |
 | ---------------- | ----------- | ------------------ |
-| A shared default: the files in this repository that other repositories inherit, the `main` ruleset, the required checks, the baseline, the scope of a secret | **Both owners.** If they disagree, the change does not merge | The pull request, which carries the reasoning. A decision that shapes the project is also a record in `docs/decisions/` or a page of the `knowledge/` wiki |
-| A repository-local matter | That repository's maintainer | The pull request, or a record in that repository's `docs/decisions/` |
+| A shared default: the files in this repository that other repositories inherit, the `main` ruleset, the required checks, the baseline, the scope of a secret | **Both owners.** If they disagree, the change does not merge | The pull request, which carries the reasoning. A decision that shapes the project is also a decision record in the owners' private Confluence space, and the pull request names it by number. Public research behind a default is a page of the `knowledge/` wiki |
+| A repository-local matter | That repository's maintainer | The pull request, or a decision record in the owners' private Confluence space that the pull request names by number |
 | A security finding | Both owners, as the security contacts | [`SECURITY.md`](SECURITY.md), and a GitHub security advisory |
 | A conduct report | Both owners, except that an owner named in a report takes no part. A report about an owner goes to GitHub Support: see the [Code of Conduct](CODE_OF_CONDUCT.md#enforcement) | Not recorded anywhere else. A report stays in the private report, and the owners remove what they can 12 months after the case closes |
 | A change to this document | Both owners | The pull request |
+
+Decision records are not kept in the repositories. The owners edit them in Confluence directly, without a pull request, and the page history records each change.
 
 A person who disagrees with a decision can reopen it in the issue or Discussion where it was made.
 
