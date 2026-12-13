@@ -102,12 +102,19 @@ function versionAtLeast(actual, minimum) {
 describe("managed settings: sandbox", () => {
   const { sandbox } = settings;
 
-  it("is on, fails closed, and does not auto-allow Bash (soft stage)", () => {
+  it("is on, fails closed, and does not auto-allow Bash (strict stage)", () => {
     assert.equal(sandbox.enabled, true);
     assert.equal(sandbox.failIfUnavailable, true);
     assert.equal(sandbox.autoAllowBashIfSandboxed, false);
-    // Stage 2 sets this to false (strict, admin-required) and flips this assertion on purpose.
-    assert.notEqual(sandbox.allowUnsandboxedCommands, false);
+    // Strict: a failed sandboxed command is never retried outside the sandbox, and a
+    // repository's own excludedCommands and allowedDomains stop applying (tracker: M3L-65).
+    assert.equal(sandbox.allowUnsandboxedCommands, false);
+  });
+
+  it("leaves network.strictAllowlist off until a week on the strict sandbox", () => {
+    // Off for now: an unknown host still prompts outside auto mode. Revisit after a week
+    // on the strict sandbox, and change this test with the README row (tracker: M3L-65).
+    assert.equal(sandbox.network.strictAllowlist, undefined);
   });
 
   it("blocks startup on a failed settings fetch, so a missing policy is never the fallback", () => {
