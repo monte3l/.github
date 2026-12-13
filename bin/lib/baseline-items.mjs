@@ -59,7 +59,7 @@ export const INLINE_ITEMS = [
 
 /**
  * @param {string} script the text of apply-repo-baseline.sh
- * @returns {{ settle: string[], reportFile: string[], reportWorkflow: string[], reportPlaceholders: string[], skip: string[] }}
+ * @returns {{ settle: string[], reportFile: string[], reportWorkflow: string[], reportPlaceholders: string[], ownerCheck: string[], skip: string[] }}
  */
 export function parseBaselineScript(script) {
   // A label built from a shell variable (`ruleset: $name`) is one item per
@@ -74,6 +74,7 @@ export function parseBaselineScript(script) {
     reportFile: labels("report_file"),
     reportWorkflow: labels("report_workflow"),
     reportPlaceholders: labels("report_placeholders"),
+    ownerCheck: labels("owner_check"),
     skip: labels("skip"),
   };
 }

@@ -23,6 +23,10 @@ report_placeholders "security policy: placeholders" SECURITY.md "hint" SECURITY.
 report_placeholders "$name: placeholders" X.md "hint" X.md
 skip "docs site" "no docs.config.mjs"
 printf 'OK     docs site: parity\\n'
+owner_check() {
+  printf 'CHECK  %s\\n' "$1"
+}
+owner_check "owner: secrets" "how"
 `;
 
 const table = (...rows) =>
@@ -33,17 +37,25 @@ test("the parser reads report_placeholders calls, and not the function definitio
   assert.deepEqual(parsed.reportPlaceholders, ["README: placeholders", "security policy: placeholders"]);
   assert.deepEqual(parsed.reportFile, ["CODEOWNERS"]);
   assert.deepEqual(parsed.reportWorkflow, ["docs site: gate"]);
+  assert.deepEqual(parsed.ownerCheck, ["owner: secrets"]);
+});
+
+test("an owner check that the README table does not list is a problem", () => {
+  const items = ["CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", "owner: secrets", ...INLINE_ITEMS];
+  assert.deepEqual(baselineProblems(table(...items), SCRIPT).filter((p) => !p.includes("never prints")), []);
+  const missing = baselineProblems(table(...items.filter((label) => label !== "owner: secrets")), SCRIPT);
+  assert.ok(missing.some((p) => p.includes("owner: secrets")), missing.join("\n"));
 });
 
 test("a placeholder item that the README table does not list is a problem", () => {
-  const items = ["CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", ...INLINE_ITEMS];
+  const items = ["CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", "owner: secrets", ...INLINE_ITEMS];
   assert.deepEqual(baselineProblems(table(...items), SCRIPT).filter((p) => !p.includes("never prints")), []);
   const missing = baselineProblems(table(...items.filter((label) => label !== "README: placeholders")), SCRIPT);
   assert.ok(missing.some((p) => p.includes("README: placeholders")), missing.join("\n"));
 });
 
 test("a README row for an item the script no longer reports is a problem", () => {
-  const stale = baselineProblems(table("CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", "gone: item", ...INLINE_ITEMS), SCRIPT);
+  const stale = baselineProblems(table("CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", "owner: secrets", "gone: item", ...INLINE_ITEMS), SCRIPT);
   assert.ok(stale.some((p) => p.includes("gone: item")), stale.join("\n"));
 });
 

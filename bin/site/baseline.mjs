@@ -32,6 +32,7 @@ export default async function generate({ root }) {
     ["ruleset: <name>", "Applied with --apply, one per file in blueprint/rulesets/"],
     ["label: <name>", "Applied with --apply, create-only, one per entry in blueprint/labels.json"],
     ...INLINE_ITEMS.map((label) => [label, "Reported only"]),
+    ...items.ownerCheck.map((label) => [label, "Check by owner: printed as CHECK with how to check it, never drift"]),
   ];
   const html = `<h1 id="baseline-checks">Baseline checks</h1>
 <p class="body">Every item <code class="code m3l-code-inline">bin/apply-repo-baseline.sh</code> compares a repository against. A report-only item never changes the repository, because adopting it is a commit.</p>
