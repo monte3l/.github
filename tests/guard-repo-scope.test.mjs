@@ -223,12 +223,42 @@ describe("guard-repo-scope: folder-access device tools (untested against a live 
     pass(device("echo x > f"), "a relative path with no cd: the device's directory is not known here");
   });
 
+  // M3L-265 follow-up: folder access reaches a connected folder through its mount on the device, so the
+  // workspaces/monte3l test alone let every write through. Each mount form, with each kind of write.
+  const MOUNTS = ["$HOME/mnt/m3l-dev", "~/mnt/m3l-dev", "/sessions/abc123/mnt/m3l-dev", "${HOME}/mnt/.github", "~/mnt/monte3l"];
+  it("refuses a shell write under the mount of an org repository folder, in every mount form", () => {
+    for (const m of MOUNTS) {
+      deny(device(`echo x > ${m}/README.md`), `redirection to ${m}`);
+      deny(device(`echo x | tee ${m}/f`), `tee to ${m}`);
+      deny(device(`sed -i 's/a/b/' ${m}/f`), `sed -i in ${m}`);
+      deny(device(`cp /tmp/f ${m}/f`), `cp into ${m}`);
+      deny(device(`rm -rf ${m}/dist`), `rm in ${m}`);
+      deny(device(`cd ${m} && echo x > f`), `a relative path after cd into ${m}`);
+    }
+    deny(device('printf x > "$HOME/mnt/m3l-dev/f"'), "a quoted target");
+    deny(device("cd /sessions/abc123/mnt && cd m3l-dev && touch f"), "relative cd into the mount");
+    deny(device("bash -c 'rm ~/mnt/m3l-dev/f'"), "bash -c");
+    deny(device("cd ~/mnt/m3l-dev; echo \"x > ~/mnt/m3l-dev/f"), "a command it cannot parse that names a write there");
+  });
+
+  it("passes the session's outputs folder, /tmp, another connected folder and reads of a mounted repository", () => {
+    pass(device("echo x > /sessions/abc123/mnt/outputs/report.md"), "the session's outputs folder");
+    pass(device("cp ~/mnt/m3l-dev/README.md /sessions/abc123/mnt/outputs/README.md"), "a copy out to outputs");
+    pass(device("cd /sessions/abc123/mnt/outputs && echo x > f"), "a relative write after cd into outputs");
+    pass(device("echo x > /tmp/x && sed -i s/a/b/ /tmp/x"), "/tmp");
+    pass(device("mv ~/mnt/Documents/a.pdf ~/mnt/Documents/archive/"), "another connected folder is reorganized");
+    pass(device("cat ~/mnt/m3l-dev/README.md && grep -r x $HOME/mnt/m3l-dev"), "reads");
+    pass(device("echo x > ~/mnt/notes-m3l-dev/f"), "a folder that only contains the name");
+  });
+
   it("refuses a device_commit_files path under ~/workspaces/monte3l, at any depth of the input", () => {
     const commit = (input) => run("mcp__remote-devices__device_commit_files", input);
     deny(commit({ files: [{ devicePath: "~/workspaces/monte3l/app/README.md", content: "x" }] }), "tilde path");
     deny(commit({ devicePath: "/Users/someone/workspaces/monte3l/notes.md" }), "absolute path");
     pass(commit({ files: [{ devicePath: "~/Documents/notes.md" }] }), "elsewhere on the device");
     pass(commit({ files: [{ devicePath: "~/workspaces/monte3l-archive/x" }] }), "a folder that only starts with the name");
+    deny(commit({ files: [{ devicePath: "/sessions/abc123/mnt/m3l-dev/README.md" }] }), "a mounted repository folder");
+    pass(commit({ files: [{ devicePath: "/sessions/abc123/mnt/outputs/report.md" }] }), "the session's outputs folder");
   });
 });
 
