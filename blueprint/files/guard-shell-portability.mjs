@@ -23,8 +23,18 @@
  *     - `sed -i SCRIPT`: BSD `sed` takes SCRIPT as the backup suffix
  *     - `cat -A`: BSD `cat` has no `-A`
  *     - `head -n 0` and `head -n -N`: BSD `head` rejects a count of 0 or less
- *     - `gh` in a call with a command that is not `gh`, unless the call sets
- *       `dangerouslyDisableSandbox`: the call stays sandboxed and gh's TLS fails
+ *   macOS, sandbox (unless the call sets `dangerouslyDisableSandbox`)
+ *     - `gh`, or `git push`, `git fetch` or `git pull`, in a call that the
+ *       sandbox exclusions do not cover whole: beside a command no exclusion
+ *       names, or with a `cd`, a redirect, a substitution or a subshell. Such
+ *       a call stays sandboxed (Anthropic's sandboxing and settings pages), so
+ *       gh's TLS check fails and git cannot reach the remote with your
+ *       credentials
+ *     - a script run by path (`bin/x.sh`, `node bin/x.mjs`) whose own text
+ *       runs `gh` or `git push|fetch|pull`: the exclusions match the call's
+ *       text, not what a script starts, so those run sandboxed too. This one
+ *       is a heuristic: a script may call gh only on a path it does not take,
+ *       and the retry outside the sandbox is the way through
  *
  * Left out on purpose: an unquoted word that starts with `=` (`echo =====`).
  * It failed in every session until 19 November 2026 and ran fine after, so it
@@ -40,7 +50,7 @@
  * call. This is a tokenizer for the cases above, not a shell grammar.
  */
 import process from "node:process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -266,6 +276,135 @@ function plainVariable(word) {
 }
 
 /**
+ * The git subcommands in the managed `sandbox.excludedCommands`
+ * (blueprint/claude/managed-settings.json). A test keeps this list equal to that one.
+ */
+export const EXCLUDED_GIT = new Set([
+  "push", "fetch", "pull", "commit", "add", "checkout", "switch", "merge", "rebase", "reset",
+  "restore", "stash", "branch", "tag", "rm", "mv", "cherry-pick", "revert", "worktree",
+]);
+/** The excluded git subcommands that reach a remote, so they fail inside the sandbox. */
+const NETWORK_GIT = new Set(["push", "fetch", "pull"]);
+/** The other heads the managed exclusions name (`gh *`, `docker *`). */
+const EXCLUDED_HEADS = new Set(["gh", "docker"]);
+const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"]);
+
+/** The subcommand of a git call, past its global options. */
+function gitSubcommand(words, h) {
+  for (let i = h + 1; i < words.length; i++) {
+    const v = words[i].value;
+    if (GIT_VALUE_OPTIONS.has(v)) i++;
+    else if (!v.startsWith("-")) return v;
+  }
+  return "";
+}
+
+/**
+ * What a simple command is, for the sandbox exclusions: `gh`, `docker`, `git SUB` for an excluded
+ * subcommand, or null when no exclusion names it.
+ */
+export function excludedKind(words) {
+  const h = headIndex(words);
+  const head = words[h];
+  if (!head || !isBare(head)) return null;
+  if (EXCLUDED_HEADS.has(head.value)) return head.value;
+  if (head.value === "git") {
+    const sub = gitSubcommand(words, h);
+    if (EXCLUDED_GIT.has(sub)) return `git ${sub}`;
+  }
+  return null;
+}
+
+/**
+ * The part of a call that keeps it inside the sandbox even when every command is excluded: a
+ * redirect, a command or process substitution, or a subshell, outside single quotes. Null when
+ * there is none. (`cd` is the fourth; the caller checks it on the parsed commands.)
+ */
+export function sandboxedShape(src) {
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "\\") i++;
+    else if (c === "'") {
+      const end = src.indexOf("'", i + 1);
+      if (end < 0) return null;
+      i = end;
+    } else if (c === '"') {
+      for (i++; i < src.length && src[i] !== '"'; i++) {
+        if (src[i] === "\\") i++;
+        else if (src[i] === "`" || (src[i] === "$" && src[i + 1] === "(")) return "a command substitution";
+      }
+    } else if (c === "#" && (i === 0 || /\s/.test(src[i - 1]))) {
+      while (i < src.length && src[i] !== "\n") i++;
+    } else if (c === "`" || (c === "$" && src[i + 1] === "(")) return "a command substitution";
+    else if (c === "(") return "a subshell";
+    else if (c === ">" || c === "<") {
+      // Duplicating a file descriptor (`2>&1`, `>&2`, `<&0`, `>&-`) is not a redirection that
+      // keeps the call sandboxed; the settings reference names `2>&1` as the exception.
+      if (src[i + 1] === "&" && /[0-9-]/.test(src[i + 2] ?? "")) {
+        i += 2;
+        continue;
+      }
+      return "a redirect";
+    }
+  }
+  return null;
+}
+
+const CONTROL_FLOW = new Set(["if", "for", "while", "until", "case", "select"]);
+
+const SCRIPT_RUNNERS = new Set(["bash", "sh", "zsh", "node"]);
+const MAX_SCRIPT_BYTES = 1024 * 1024;
+// A gh or git network call in a script's own text: a shell line, or a Node child process.
+const SCRIPT_GH = [
+  /(^|[\s;&|(`"'=])gh\s+(api|pr|repo|issue|run|workflow|release|auth|secret|variable|search|label|ruleset|cache|gist|org|project|browse)\b/m,
+  /\b(?:execFileSync|execFile|spawnSync|spawn)\(\s*["']gh["']/,
+];
+const SCRIPT_GIT = [
+  /(^|[\s;&|(`"'])git(\s+-C\s+\S+)?\s+(push|fetch|pull)\b/m,
+  /\b(?:execFileSync|execFile|spawnSync|spawn)\(\s*["']git["']\s*,\s*\[[^\]]*?["'](?:push|fetch|pull)["']/,
+];
+
+/** The script file a command runs by path, resolved against `cwd`, or null. */
+function scriptPath(words, cwd) {
+  if (!cwd) return null;
+  const h = headIndex(words);
+  const head = words[h];
+  if (!head || !isBare(head)) return null;
+  let target = head.value;
+  if (SCRIPT_RUNNERS.has(target)) {
+    const arg = words.slice(h + 1).find((w) => !w.value.startsWith("-"));
+    if (!arg || !isBare(arg)) return null;
+    target = arg.value;
+  }
+  if (!target.includes("/")) return null;
+  const file = path.resolve(cwd, target);
+  try {
+    const st = statSync(file);
+    return st.isFile() && st.size <= MAX_SCRIPT_BYTES ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Which of gh and git push|fetch|pull a script's text runs, ignoring comment-only lines. */
+function scriptCalls(file) {
+  let text;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+  const code = text
+    .split("\n")
+    .filter((line) => !/^\s*(#|\/\/|\*|\/\*)/.test(line))
+    .join("\n");
+  const found = [];
+  if (SCRIPT_GH.some((re) => re.test(code))) found.push("`gh`");
+  if (SCRIPT_GIT.some((re) => re.test(code))) found.push("`git push`, `fetch` or `pull`");
+  return found;
+}
+
+/**
  * Describe each way `command` is certain to fail. Empty when it is fine, when
  * the environment is neither zsh nor macOS, or when it cannot be read.
  *
@@ -374,18 +513,6 @@ export function findProblems(command, { shell = "", platform = "", cwd = "", uns
           report("sed-i", "BSD `sed -i` takes the next word as the backup suffix, so `sed -i 's/a/b/' f` fails. Write `sed -i '' 's/a/b/' f`, or use the Edit tool.");
         }
       }
-      // `gh *` is in sandbox.excludedCommands, but an exclusion applies only when it covers every
-      // command of the call (Anthropic's settings reference), so `gh x | head` or `gh x && y` stays
-      // sandboxed, and Go's certificate check then fails on com.apple.trustd.agent (OSStatus -26276).
-      // A call that retries outside the sandbox is fine. A machine with the sandbox off would be
-      // blocked needlessly; the managed policy turns it on for this organization.
-      // A call made only of gh commands (`gh a | gh b`) is covered by the exclusion and works.
-      if (name === "gh" && !unsandboxed && commands.some((w) => w[headIndex(w)]?.value !== "gh")) {
-        report(
-          "gh-compound",
-          "`gh` in a call with other commands stays inside the sandbox, and its TLS check fails there on macOS (`x509: OSStatus -26276`). Run `gh` as its own Bash call and filter with `--jq` or `--template` instead of a pipe.",
-        );
-      }
       if (name === "cat" && args.some((w) => isBare(w) && /^-[A-Za-z]*A/.test(w.value))) {
         report("cat-A", "BSD `cat` has no `-A`. Use `cat -vet` (it shows tabs as `^I` and line ends as `$`).");
       }
@@ -398,6 +525,56 @@ export function findProblems(command, { shell = "", platform = "", cwd = "", uns
           );
         }
       }
+    }
+  }
+
+  // The sandbox exclusions (`gh *`, the git commands, `docker *`) take a call out of the sandbox only
+  // when every command of it matches one, and a `cd`, a redirect, a substitution or a subshell keeps
+  // it sandboxed even then (Anthropic: "Configure the sandboxed Bash tool" and the settings
+  // reference). Inside the sandbox on macOS, Go's certificate check fails on com.apple.trustd.agent
+  // (OSStatus -26276), so gh cannot reach GitHub, and git cannot reach the remote with your
+  // credentials. A call that retries outside the sandbox is fine. A machine with the sandbox off
+  // would be blocked needlessly; the managed policy turns it on for this organization.
+  if (mac && !unsandboxed) {
+    const kinds = commands.map(excludedKind);
+    const changesDir = commands.some((w) => ["cd", "pushd", "popd"].includes(w[headIndex(w)]?.value));
+    const controlFlow = commands.some((w) => isBare(w[0]) && CONTROL_FLOW.has(w[0].value));
+    // `git -C DIR` stays sandboxed as well (this repository's sandbox trial, M3L-173).
+    const gitC = commands.some((w) => excludedKind(w)?.startsWith("git ") && w.some((x) => x.value === "-C" && isBare(x)));
+    const shape = changesDir
+      ? "a `cd`"
+      : controlFlow
+        ? "a control-flow block (`if`, `for`, `while`)"
+        : gitC
+          ? "a `git -C`"
+          : sandboxedShape(command);
+    const reason = shape ? `${shape} keeps the call inside the sandbox` : "a command no sandbox exclusion names keeps the call inside the sandbox";
+    if (shape || !kinds.every(Boolean)) {
+      // By name, so a full path (`/usr/local/bin/gh`), which no `gh *` entry matches, counts too.
+      if (commands.some((w) => path.basename(w[headIndex(w)]?.value ?? "") === "gh")) {
+        report(
+          "gh-compound",
+          `\`gh\` stays sandboxed here: ${reason}, and gh's TLS check fails there on macOS (\`x509: OSStatus -26276\`). Run \`gh\` as its own Bash call, with no redirect, and filter with \`--jq\` or \`--template\` instead of a pipe.`,
+        );
+      }
+      for (const kind of new Set(kinds.filter((k) => k && NETWORK_GIT.has(k.slice(4)) && k.startsWith("git ")))) {
+        report(
+          `git-network:${kind}`,
+          `\`${kind}\` stays sandboxed here: ${reason}, and it cannot reach the remote with your credentials there. Run \`${kind}\` as its own Bash call, with no \`cd\`, \`&&\`, pipe or redirect.`,
+        );
+      }
+    }
+    for (const words of commands) {
+      if (excludedKind(words)) continue;
+      const file = scriptPath(words, cwd);
+      if (!file) continue;
+      const calls = scriptCalls(file);
+      if (calls.length === 0) continue;
+      const shown = path.relative(cwd, file) || file;
+      report(
+        `script:${file}`,
+        `\`${shown}\` runs ${calls.join(" and ")} itself. The sandbox exclusions match the call's text, not what a script starts, so those run sandboxed and fail on macOS. Retry the call with \`dangerouslyDisableSandbox\` (the permission prompt asks), or run those steps as their own Bash calls.`,
+      );
     }
   }
   return problems;
