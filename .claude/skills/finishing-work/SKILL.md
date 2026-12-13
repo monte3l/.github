@@ -127,7 +127,9 @@ stays sandboxed. Use the plain form, from inside the repository:
 in the sandbox. To clean up another repository, `cd` into it in a call of its
 own, then run the `git worktree` command in the next call.
 `git worktree unlock` is not excluded: if it fails on
-`Operation not permitted`, retry it the same way. On a machine
+`Operation not permitted`, the managed policy's strict sandbox
+(`allowUnsandboxedCommands: false`) ignores a retry outside it, so ask the
+person to run `!git worktree unlock <path>` from inside the repository. On a machine
 where that policy is not live yet, the remove fails with `Operation not
 permitted`: retry that one command with the sandbox off, which asks for
 approval, rather than leaving it.
