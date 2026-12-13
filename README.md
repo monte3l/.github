@@ -457,7 +457,7 @@ One row per file or group of files. **Delivery** is one of:
 | This repository's DCO and commit lint | `.github/workflows/dco.yml`, `.github/workflows/commit-lint.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's REUSE, workflow lint and Scorecard | `.github/workflows/reuse.yml`, `workflow-lint.yml`, `scorecard.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's ScanCode | `.github/workflows/scancode.yml`, `policies.yml`, `scancode-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
-| This repository's labeler and environments | `.github/workflows/labeler.yml`, `environments.yml`, `.github/labeler.yml`, `.github/environments.json` | **Not delivered**. `environments.json` still lists `docs-cloudflare`, the retired site's environment, until an Owner deletes it and its secrets | Nothing | The script, run against `monte3l/.github` |
+| This repository's labeler and environments | `.github/workflows/labeler.yml`, `environments.yml`, `.github/labeler.yml`, `.github/environments.json` | **Not delivered** | Nothing | The script, run against `monte3l/.github` |
 | This repository's repository-standard files | `.gitleaks.toml`, `.gitattributes`, `.editorconfig`, `REUSE.toml`, `LICENSES/MIT.txt` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | Agent tooling | `.claude/` (settings, hooks, the `template-invariants-reviewer` agent, and skills such as `org-drift` and `knowledge`) | **Not delivered**. For this repository only | Nothing | Not checked by a script. `/org-drift` runs the script across the organization |
 | Agent guidance | `CLAUDE.md` | **Not delivered** | Nothing | Not checked by a script |

@@ -37,7 +37,8 @@ test("every environment this repository's workflows use is listed in environment
  * way the deletion would happen by automation, and deleting an environment and its secrets is the owner's step.
  * Remove the entry here and in environments.json in the same change, once the environment is gone.
  */
-const RETIRED = new Map([["docs-cloudflare", "this repository's docs site was retired (tracker: M3L-298)"]]);
+/** @type {Map<string, string>} name to the reason, e.g. `["docs-cloudflare", "the docs site was retired (tracker: M3L-298)"]` */
+const RETIRED = new Map();
 
 test("every listed environment is used by a workflow, or is retired with a reason", () => {
   const names = new Set(used(".github/workflows").map(({ name }) => name));
