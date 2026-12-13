@@ -546,6 +546,9 @@ tests a repository variable at run time (see [Releases](#releases)).
 
 `verify.yml` and `release.yml` are `unmanaged`: their lanes and inputs belong to
 each repository, and no `sync:if` flag can say which lanes a repository has.
+`docs.yml`, `docs-live.yml` and `docs-freshness.yml` are `unmanaged` too, because
+the docs sites are being retired: a refresh would open a pull request for a file
+the next pull request deletes (tracker: M3L-298).
 `claude.yml` is `managed`: its options (authentication, `--allowedTools`) are
 comments to uncomment, so a copy that someone changed reads as custom and is never
 touched, and one that is only an older version gets the current gate on who may
