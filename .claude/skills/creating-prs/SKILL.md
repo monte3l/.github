@@ -39,7 +39,7 @@ match what you touched, and all of them for anything under `bin/`,
 `blueprint/`, `workflow-templates/`, `design/` or `docs.config.mjs`:
 
 ```bash
-node design/source/docs-kit/build.mjs --check        # docs site + parity checks
+node bin/check.mjs                                   # parity checks, Markdown links, design copy
 bash -n bin/apply-repo-baseline.sh && shellcheck bin/apply-repo-baseline.sh
 find blueprint workflow-templates -name '*.json' -print0 | xargs -0 -n1 jq empty
 actionlint .github/workflows/*.yml workflow-templates/*.yml

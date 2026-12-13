@@ -75,7 +75,7 @@ matching command:
 
 | Job (check name) | Workflow | Local reproduction |
 | --- | --- | --- |
-| `verify` | `verify.yml` | `node design/source/docs-kit/build.mjs --check`; `bash -n bin/apply-repo-baseline.sh && shellcheck bin/apply-repo-baseline.sh`; `find blueprint workflow-templates -name '*.json' -print0 \| xargs -0 -n1 jq empty`; `actionlint .github/workflows/*.yml workflow-templates/*.yml` (the log shows which step failed) |
+| `verify` | `verify.yml` | `node bin/check.mjs`; `node design/source/docs-kit/build.mjs --check` (in the `checks` lane only, while the docs site exists); `bash -n bin/apply-repo-baseline.sh && shellcheck bin/apply-repo-baseline.sh`; `find blueprint workflow-templates -name '*.json' -print0 \| xargs -0 -n1 jq empty`; `actionlint .github/workflows/*.yml workflow-templates/*.yml` (the log shows which step failed) |
 | `DCO sign-off` | `dco.yml` | `git log --format='%h %ae %(trailers:key=Signed-off-by)' origin/main..HEAD`: every non-merge commit needs a `Signed-off-by` matching its author or committer email (fix with `git rebase --signoff origin/main`) |
 | `Gitleaks` | `gitleaks.yml` | `gitleaks detect --config .gitleaks.toml` |
 | `Dependency Review` | `dependency-review.yml` | no local run; read the action's summary for the package and license it names |

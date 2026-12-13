@@ -19,7 +19,7 @@ Read `knowledge/CLAUDE.md`. It is the schema: the shapes of a card, a page and a
 3. **Update or create the wiki pages** the source changes. A new page needs frontmatter with `reviewed` (today) and `sources`, the visible `**Status:** … · **Reviewed:** …` line, and a section of what is unverified. Every claim cites a card with `../raw/<slug>.md`.
 4. **Update the index** (`knowledge/README.md`) and, for a new page, add its `pages` entry in `docs.config.mjs` with `out` as `knowledge/<slug>.html`.
 5. **Append to the log**, `## [today] ingest | title`, with one to three lines. Never edit an earlier entry.
-6. **Check**: `node design/source/docs-kit/build.mjs --check`, which runs `bin/knowledge-parity.mjs`, and `node bin/knowledge-report.mjs`. Stage new files with `git add` first, because the kit reads `git ls-files`.
+6. **Check**: `node bin/check.mjs`, which runs `bin/knowledge-parity.mjs` and checks the links, and `node bin/knowledge-report.mjs`. While `docs.config.mjs` exists, also run `node design/source/docs-kit/build.mjs --check`, and stage new files with `git add` before it, because it reads `git ls-files` (`bin/check.mjs` also reads untracked files).
 
 ## Query
 
@@ -47,7 +47,7 @@ Lint is you reading the pages, so it is only as independent as you are. The clai
 4. **Record the counts.** Save the object the workflow returns to `<scratchpad>/claims-results.json` and run `node bin/knowledge-claims.mjs --record <scratchpad>/claims-results.json`. That writes `knowledge/claims-check.json`, the one file that holds the result, and it holds counts only. Never write it by hand. If it stops because a claim has no verdict, the run did not finish: run the workflow again rather than editing the results.
 5. **Turn the verdicts into proposed changes, not changes.** For each claim whose `final` is `unsupported` or `partial`, read the claim, the card and the verifier's `reason`, then propose one of two fixes on a branch: change the page to say what the card says, or ingest a source that does support it (follow Ingest). A person decides each one in the pull request. A refuted claim is not always a wrong page, since a card can be too thin, so say which you think it is.
 6. **Handle the stale ones.** A claim whose `stale` list is not empty cites a card that a later card has replaced on the same URL. Point the page at the newer card and say in the page what changed. A fact that changed is a new dated card and a sentence saying it replaced the earlier reading. Never rewrite the old card.
-7. **Close out.** Append a `lint` entry to the log, run `node design/source/docs-kit/build.mjs --check` and `node bin/knowledge-report.mjs`, commit with `writing-commits`, and open the pull request with `creating-prs`. Never bump `reviewed`: it means you re-read the sources, and a verdict is not that.
+7. **Close out.** Append a `lint` entry to the log, run `node bin/check.mjs` and `node bin/knowledge-report.mjs`, commit with `writing-commits`, and open the pull request with `creating-prs`. Never bump `reviewed`: it means you re-read the sources, and a verdict is not that.
 
 The pull request may list the claims, because the wiki is public content. An issue, a job summary or a log holds counts only, and never says which repository lacks which protection. `freshness.yml` already turns the counts into its weekly issue.
 

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * The org repository's documentation-versus-code parity, run by the docs kit's
- * `--check` (listed in `docs.config.mjs` `parity`). It fails when:
+ * The org repository's documentation-versus-code parity, run by
+ * `bin/check.mjs` (listed in its `PARITY`). It fails when:
  *
  * - the blueprint README's "Repository standard" table and
  *   `apply-repo-baseline.sh` name different items;
@@ -25,7 +25,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { INLINE_ITEMS, parseBaselineScript, printsInline } from "./lib/baseline-items.mjs";
-import { assertSame, assertSameSet, codeSpans, section, tableColumn } from "../design/source/docs-kit/lib/parity.mjs";
+import { assertSame, assertSameSet, codeSpans, section, tableColumn } from "./lib/parity.mjs";
 
 /**
  * @param {string} readme blueprint/README.md

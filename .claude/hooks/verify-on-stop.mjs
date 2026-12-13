@@ -3,7 +3,7 @@
  * Stop hook: the verification loop. When the turn leaves uncommitted changes
  * under paths whose files must move together (blueprint, scripts, templates,
  * the knowledge wiki, the site config, the org profile, the issue forms), run
- * the docs-kit `--check` (which runs every parity module) and only the test
+ * `bin/check.mjs` (which runs every parity module) and only the test
  * files mapped from the changed paths. Exit 2 feeds the output back so Claude
  * fixes it before stopping.
  *
@@ -30,20 +30,20 @@ function isEntryPoint() {
   }
 }
 
-/** Paths whose changes trigger the parity check. */
+/** Paths whose changes trigger `bin/check.mjs`: any Markdown, as it checks every file's links and emphasis. */
 const COUPLED = [
   /^blueprint\//,
   /^bin\//,
   /^workflow-templates\//,
   /^knowledge\//,
   /^docs\.config\.mjs$/,
-  /^profile\/README\.md$/,
   /^\.github\/ISSUE_TEMPLATE\//,
-  /(^|\/)ROADMAP\.md$/,
+  /\.md$/,
 ];
 
 /** Changed-path pattern → test files under tests/. */
 const TESTS = [
+  [/^bin\/check\.mjs$|^bin\/lib\/(markdown-checks|parity)\.mjs$/, ["check"]],
   [/^blueprint\/(bootstrap\.json|files\/)|^bin\/lib\/bootstrap\.mjs$|^bin\/bootstrap-parity\.mjs$/, ["bootstrap-parity", "bootstrap-render"]],
   [/^knowledge\/|^bin\/knowledge-|^bin\/lib\/knowledge(-claims)?\.mjs$|^\.claude\/workflows\/knowledge-claims\.js$/, ["knowledge-parity", "knowledge-report", "knowledge-claims"]],
   [/^blueprint\/sync\.json$|^bin\/(lib\/)?template-sync|^bin\/sync-parity\.mjs$|^workflow-templates\//, ["template-sync", "sync-parity"]],
@@ -52,8 +52,8 @@ const TESTS = [
   // The ROADMAP parser, the parity check against issues, the policy they read, and the job that runs it:
   // "roadmap" is a prefix, so it runs roadmap.test.mjs and roadmap-parity.test.mjs.
   [/^bin\/(lib\/)?roadmap(-parity)?\.mjs$|^blueprint\/tracking\.md$|^\.github\/workflows\/freshness\.yml$/, ["roadmap"]],
-  // The required checks in the main ruleset against the places blueprint/README.md lists them. The docs-kit
-  // check does not read those, so only this test notices when one of them drifts.
+  // The required checks in the main ruleset against the places blueprint/README.md lists them. bin/check.mjs
+  // does not read those, so only this test notices when one of them drifts.
   [/^blueprint\/(README\.md|rulesets\/main-branch\.json)$|^tests\/ruleset-docs-parity\.test\.mjs$/, ["ruleset-docs-parity"]],
   // The answer sync, its tracking issue and its public run page, and the environment it runs in.
   [/^bin\/(lib\/)?bestpractices|^\.github\/workflows\/bestpractices-sync\.yml$|^\.github\/environments\.json$/, ["bestpractices-", "environments-listed"]],
@@ -117,8 +117,15 @@ if (isEntryPoint()) {
 
   const { check, names } = plan(changedFiles(root));
   const failures = [];
+  const checker = "bin/check.mjs";
+  if (check && fs.existsSync(path.join(root, checker))) {
+    const r = spawnSync("node", [checker], { cwd: root, encoding: "utf8", timeout: 120000 });
+    if (r.status !== 0) failures.push(`node ${checker} failed:\n${(r.stdout + r.stderr).trim()}`);
+  }
+  // While the repository still has a docs site, the kit's gate adds the rules only a site has (every Markdown
+  // file a page or excluded, the agent copies). It goes when docs.config.mjs does.
   const kit = "design/source/docs-kit/build.mjs";
-  if (check && fs.existsSync(path.join(root, kit))) {
+  if (check && fs.existsSync(path.join(root, "docs.config.mjs")) && fs.existsSync(path.join(root, kit))) {
     const r = spawnSync("node", [kit, "--check"], { cwd: root, encoding: "utf8", timeout: 120000 });
     if (r.status !== 0) failures.push(`node ${kit} --check failed:\n${(r.stdout + r.stderr).trim()}`);
   }
