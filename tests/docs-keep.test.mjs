@@ -92,6 +92,12 @@ test("this repository's own Markdown is all on the list", () => {
   assert.deepEqual(classify(files, realList, ".github").unlisted, []);
 });
 
+test("an eval's custom output style is a fixture, not documentation, and only in the repository that runs it", () => {
+  const style = ["evals/styles/terse.md"];
+  assert.deepEqual(classify(style, realList, "m3l-output-governor"), { docs: 0, kept: 0, leaving: 0, unlisted: [] });
+  assert.deepEqual(classify(style, realList, "m3l-mentor").unlisted, style);
+});
+
 test("the CLI prints the counts as JSON, and refuses a list that is not valid", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "docs-keep-"));
   const good = path.join(dir, "good.json");
