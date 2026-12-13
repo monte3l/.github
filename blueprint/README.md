@@ -1139,38 +1139,6 @@ no filter for the conclusion: a subscription posts every run.
 > a change to it takes effect only after it merges. Test the `["*"]` pattern in
 > one repository before adopting it everywhere.
 
-## Waiting deployments
-
-`.github/workflows/waiting-deployments.yml` lists the workflow runs across the
-organization that wait on a deployment review, and posts the list to the
-maintainers' Slack channel. A run nobody approves or rejects keeps waiting, and
-a newer run of the same workflow and environment can queue behind it. GitHub
-fails a job that has waited on its reviewers for 30 days
-([Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments),
-[Actions limits](https://docs.github.com/en/actions/reference/limits)). It
-runs only here: it is not a template, so the template sync never copies it.
-
-| Part | Rule |
-| ---- | ---- |
-| When | Hourly at :23, posting only when the list changed: the SHA-256 of the sorted run ids is looked up in the Actions cache, and a miss means a run started or stopped waiting. Daily at 07:07 UTC, and by hand, it posts whenever the list is not empty |
-| What it reads | The installation's public repositories that are not archived, each one's runs with `status=waiting`, and each waiting run's pending deployments. About ten calls a run, plus one per waiting run |
-| Superseded | A newer waiting run of the same repository, workflow and environment exists. A run waiting 7 days or more is also marked old |
-| Message | A count line, then one line per run and environment: repository, workflow, branch, environment, age, the tags and the run link. A branch or workflow name can come from a fork, so the script escapes it for Slack and it never reaches a `run:` line |
-| Public output | This repository is public, so the job summary and the log hold counts only. The list goes to the private channel alone |
-| Failure | Only when an API call or the post fails, so `failure-notice.yml` reports a broken check, never a waiting run |
-
-### One-time setup (an Owner)
-
-| Step | Where | Value |
-| --- | --- | --- |
-| Create the App | Organization settings, GitHub Apps | No webhook, no user authorization. **Read-only** repository permission: Actions (Metadata read comes with it). Nothing else |
-| Install it | The App's page | **All repositories**, so a new repository is covered without an edit |
-| Create the environment | `monte3l/.github`, Settings, Environments | `waiting-deployments`, deployment branches limited to `main`, no reviewers needed |
-| Add three environment secrets | Same environment | `WAITING_DEPLOYMENTS_APP_CLIENT_ID`, `WAITING_DEPLOYMENTS_APP_PRIVATE_KEY` and `SLACK_WEBHOOK_URL` (an incoming webhook of the channel), with `bin/env-secrets.sh set NAME` |
-
-With no webhook the job writes its summary, posts nothing and remembers
-nothing, so the first run after the secret is set posts the list.
-
 ## Dependabot auto-merge
 
 `.github/workflows/dependabot-merge.yml` is a shared workflow that approves
