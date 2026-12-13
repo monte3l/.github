@@ -161,7 +161,8 @@ run zz-test-repo --claude --kind simple
 check "claude adds claude.yml" 'grep -q "+ .github/workflows/claude.yml" <<<"$OUT"'
 run zz-test-repo --kind simple
 check "verify.yml is always written" 'grep -q "+ .github/workflows/verify.yml" <<<"$OUT"'
-check "the new starters are listed" 'for f in docs/design.md .claude/CLAUDE.md .claude/settings.json knowledge/CLAUDE.md knowledge/README.md knowledge/log.md knowledge/raw/.gitkeep knowledge/wiki/.gitkeep; do grep -q "+ $f" <<<"$OUT" || exit 1; done'
+check "the new starters are listed" 'for f in docs/design.md .claude/CLAUDE.md .claude/settings.json; do grep -q "+ $f" <<<"$OUT" || exit 1; done'
+check "no decision records or knowledge skeleton are listed: they live in the private space" '! grep -qE "\+ (docs/decisions|knowledge)/" <<<"$OUT"'
 check "no hook-wiring todo is left: the settings starter wires them" '! grep -q "wire .claude/hooks" <<<"$OUT"'
 check "the plan states the documents ride the first push step by step" 'grep -q "check the folder $FOLDER" <<<"$OUT" && grep -q "git init the folder" <<<"$OUT" && grep -q "make one signed-off commit and create" <<<"$OUT"'
 
@@ -197,8 +198,8 @@ check "--yes with --prepare is refused (2)" '[[ $RC == 2 ]]'
 rm -rf "$FOLDER"; reset_remote
 run zz-test-repo --kind simple --prepare
 check "prepare exits 0" '[[ $RC == 0 ]]'
-check "prepare creates the project folder with the starters in it" '[[ -f "$FOLDER/README.md" && -f "$FOLDER/docs/design.md" && -f "$FOLDER/.claude/CLAUDE.md" && -f "$FOLDER/.claude/settings.json" && -f "$FOLDER/knowledge/CLAUDE.md" && -f "$FOLDER/.github/workflows/verify.yml" ]]'
-check "prepare puts the knowledge skeleton's empty folders in" '[[ -f "$FOLDER/knowledge/raw/.gitkeep" && -f "$FOLDER/knowledge/wiki/.gitkeep" ]]'
+check "prepare creates the project folder with the starters in it" '[[ -f "$FOLDER/README.md" && -f "$FOLDER/docs/design.md" && -f "$FOLDER/.claude/CLAUDE.md" && -f "$FOLDER/.claude/settings.json" && -f "$FOLDER/.github/workflows/verify.yml" ]]'
+check "prepare writes no decision records or knowledge skeleton" '[[ ! -e "$FOLDER/docs/decisions" && ! -e "$FOLDER/knowledge" ]]'
 check "prepare writes no root CLAUDE.md (a plugin repository must not have one)" '[[ ! -e "$FOLDER/CLAUDE.md" ]]'
 check "prepare does not make it a git repository" '[[ ! -e "$FOLDER/.git" ]]'
 check "prepare creates nothing remote and runs no baseline" '! grep -qE "^gh (repo|api -X|workflow)" "$LOG" && ! grep -q "^baseline" "$LOG" && ! grep -q "^npx" "$LOG"'
@@ -301,9 +302,9 @@ check "apply: baseline --apply then --check" 'awk "/^baseline/{print \$3}" "$LOG
 check "apply: order is create, Apps, secrets, topics, baseline apply, check" 'awk "/^gh repo create/{a=NR} /^gh repo edit/{b=NR} /^baseline .* --apply/{c=NR} /^gh api -X PUT user/{d=NR} /^gh api -X PUT orgs/{f=NR} /^baseline .* --check/{e=NR} END{exit !(a<d && d<f && f<b && b<c && c<e)}" "$LOG"'
 check "apply: all four Apps added, other-app not" '[[ $(grep -c "^gh api -X PUT user/installations" "$LOG") == 4 ]] && grep -q "installations/4/repositories/4242" "$LOG" && ! grep -q "installations/9/" "$LOG"'
 check "apply: main was pushed with files" 'remote_files | grep -q "^.github/workflows/gitleaks.yml$"'
-check "apply: the documents the owner wrote are in the first push" 'remote_files | grep -q "^docs/design.md$" && remote_files | grep -q "^.claude/CLAUDE.md$" && remote_files | grep -q "^knowledge/CLAUDE.md$" && remote_files | grep -q "^.claude/settings.json$"'
+check "apply: the documents the owner wrote are in the first push" 'remote_files | grep -q "^docs/design.md$" && remote_files | grep -q "^.claude/CLAUDE.md$" && remote_files | grep -q "^.claude/settings.json$"'
 check "apply: and they are the text the owner wrote, not the starters" 'git -C "$T/remotes/monte3l/zz-test-repo.git" show main:docs/design.md | grep -q "^It exists.$" && ! git -C "$T/remotes/monte3l/zz-test-repo.git" show main:README.md | grep -q "{"'
-check "apply: the empty knowledge folders are pushed" 'remote_files | grep -q "^knowledge/raw/.gitkeep$" && remote_files | grep -q "^knowledge/wiki/.gitkeep$"'
+check "apply: no decision records or knowledge skeleton are pushed" '! remote_files | grep -qE "^(docs/decisions|knowledge)/"'
 check "apply: the settings starter that wires the hooks is pushed as it was rendered" 'git -C "$T/remotes/monte3l/zz-test-repo.git" show main:.claude/settings.json | jq -e ".hooks.PreToolUse | length == 2" >/dev/null'
 check "apply: commit is signed off" 'git -C "$T/remotes/monte3l/zz-test-repo.git" log -1 --format=%B main | grep -q "^Signed-off-by: Test <test@example.com>$"'
 check "apply: one commit only" '[[ $(git -C "$T/remotes/monte3l/zz-test-repo.git" rev-list --count main) == 1 ]]'
@@ -443,7 +444,7 @@ check "docs apply: without a terminal the four values are left for a person, wit
 # and pipefail then calls a successful match a failure.
 check "docs apply: the starter lockfile has the repository's name, not PROJECT" 'lock="$(git -C "$T/remotes/monte3l/zz-test-repo.git" show main:tools/deploy/package-lock.json)"; grep -q "\"name\": \"zz-test-repo-deploy-tools\"" <<<"$lock" && ! grep -q PROJECT <<<"$lock"'
 check "docs apply: vendored files and the lockfile are in the first commit" 'files="$(remote_files)"; grep -q "^design/tokens.css$" <<<"$files" && grep -q "^tools/deploy/package-lock.json$" <<<"$files" && grep -q "^docs.config.mjs$" <<<"$files"'
-check "docs apply: the documents are in the first commit too" 'files="$(remote_files)"; grep -q "^docs/design.md$" <<<"$files" && grep -q "^knowledge/CLAUDE.md$" <<<"$files" && grep -q "^.claude/CLAUDE.md$" <<<"$files"'
+check "docs apply: the documents are in the first commit too" 'files="$(remote_files)"; grep -q "^docs/design.md$" <<<"$files" && grep -q "^.claude/CLAUDE.md$" <<<"$files"'
 check "docs apply: the vendored marker is in the commit" 'git -C "$T/remotes/monte3l/zz-test-repo.git" show main:design/README.md | grep -q "^- \*\*Tier:\*\* vendored$"'
 check "docs apply: the site URL and host are filled in" 'git -C "$T/remotes/monte3l/zz-test-repo.git" show main:tools/deploy/wrangler.jsonc | grep -q "zz-test-repo.monte3l.com" && git -C "$T/remotes/monte3l/zz-test-repo.git" show main:docs.config.mjs | grep -q "siteUrl: \"https://zz-test-repo.monte3l.com\""'
 check "docs apply: the todos are printed" 'grep -q "dig zz-test-repo.monte3l.com" <<<"$OUT"'

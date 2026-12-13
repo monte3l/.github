@@ -100,7 +100,7 @@ assert.ok(text(docs, "docs.config.mjs").includes('repo: "https://github.com/mont
 assert.ok(text(docs, "docs.config.mjs").includes('title: "m3l-plugins"'));
 assert.ok(!docs.files.filter((f) => !f.to.startsWith(".github/workflows/")).some((f) => /\bPROJECT\b/.test(f.text)), "no PROJECT is left in any starter (a workflow template keeps its own Adopting comment)");
 assert.deepEqual(docs.unfilled.filter((u) => u.found.some((x) => /PROJECT|REPOSITORY/.test(x))), []);
-// tracking starters: a new repository starts with the roadmap and the decision records, with the name and today's date filled in
+// tracking starters: a new repository starts with the roadmap, with the name and today's date filled in
 const dated = go({ kind: "simple", today: "2026-12-24" });
 const roadmap = text(dated, "ROADMAP.md");
 assert.ok(roadmap !== undefined, "ROADMAP.md is written, with or without --docs");
@@ -109,18 +109,19 @@ assert.match(roadmap, /^reviewed: 2026-12-24$/m, "{date} is today's date");
 assert.match(roadmap, /What m3l-plugins intends to do/, "{repo} is the name");
 assert.ok(!/\{(repo|date)\}/.test(roadmap), "no token is left");
 assert.deepEqual(roadmapProblems(roadmap, { today: "2026-12-24" }), [], "the starter passes the check the baseline runs, so a new repository starts without drift");
-assert.ok(text(dated, "docs/decisions/README.md") !== undefined && text(dated, "docs/decisions/0000-template.md") !== undefined, "the decision records are written");
 assert.ok(dated.unfilled.some((u) => u.to === "ROADMAP.md"), "the five sections are placeholders until the owner writes them");
-assert.ok(!dated.unfilled.some((u) => u.to.startsWith("docs/decisions/")), "the decision records are optional, so they carry no placeholder");
+// decision records and the knowledge skeleton live in the owners' private space, so nothing scaffolds them (tracker: M3L-307)
+for (const render of [dated, docs]) {
+  assert.deepEqual(render.files.filter((f) => f.to.startsWith("docs/decisions/") || f.to.startsWith("knowledge/")).map((f) => f.to), [], "no decision records or knowledge skeleton are written");
+}
 // the gated documents: written by the owner before the repository exists, because they ride the first push
 assert.deepEqual(dated.gated.sort(), [".claude/CLAUDE.md", "README.md", "ROADMAP.md", "SECURITY.md", "docs/design.md"], "five documents are gated: SECURITY.md joined after the first real run reported its prompts as drift");
 assert.deepEqual(dated.blocking.map((entry) => entry.to).sort(), dated.gated.sort(), "all five hold a placeholder when rendered");
-for (const to of ["docs/design.md", ".claude/CLAUDE.md", ".claude/settings.json", "knowledge/CLAUDE.md", "knowledge/README.md", "knowledge/log.md", "knowledge/raw/.gitkeep", "knowledge/wiki/.gitkeep"]) {
+for (const to of ["docs/design.md", ".claude/CLAUDE.md", ".claude/settings.json"]) {
   assert.ok(text(dated, to) !== undefined, `${to} is written`);
   assert.ok(text(docs, to) !== undefined, `${to} is written with --docs too`);
 }
-assert.match(text(dated, "knowledge/log.md"), /^## \[2026-12-24\] decision \| /m, "the knowledge log starts with today's date, in the shape the wiki's parity check reads");
-assert.ok(!dated.unfilled.some((u) => u.to.startsWith("knowledge/") || u.to === ".claude/settings.json"), "the knowledge skeleton and the settings are finished as they are");
+assert.ok(!dated.unfilled.some((u) => u.to === ".claude/settings.json"), "the settings are finished as they are");
 assert.ok(text(dated, ".claude/CLAUDE.md").includes("@docs/design.md"), "the CLAUDE.md starter imports the design document");
 assert.ok(text(dated, ".claude/CLAUDE.md").split("\n").length < 60, "and stays short, as Anthropic advises (under 200 lines)");
 // no CLAUDE.md at the root: a plugin repository must not have one (baseline item `plugin: root CLAUDE.md`)
@@ -148,7 +149,7 @@ assert.ok(!cfg.includes("CONTRIBUTING.md") && !cfg.includes("CHANGELOG.md"));
 assert.ok(cfg.includes('glob: "design/README.md"') && cfg.includes('navGroups: ["Start", "Security"]'));
 // The docs gate (build.mjs --check) fails on tracked Markdown that is neither a page nor excluded, and on an
 // exclude that matches nothing. The real gate needs the vendored design, so this replays its two rules on the
-// rendered files: it is what caught ROADMAP.md and the decision records, which a docs repository never covered.
+// rendered files: it is what caught ROADMAP.md, which a docs repository never covered.
 const docsConfig = (await import(`data:text/javascript,${encodeURIComponent(cfg)}`)).default;
 const globRe = (glob) => new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("**", "\u0000").replaceAll("*", "[^/]*").replaceAll("\u0000", ".*")}$`);
 const markdown = docs.files.filter((f) => f.to.endsWith(".md")).map((f) => f.to);
@@ -156,7 +157,7 @@ const covered = (file) => docsConfig.pages.some((page) => page.src === file) || 
 assert.deepEqual(markdown.filter((file) => !covered(file)), [], "every Markdown file a docs repository starts with is a page or excluded");
 assert.deepEqual(docsConfig.exclude.filter((rule) => !markdown.some((file) => globRe(rule.glob).test(file))).map((rule) => rule.glob), [], "and no exclude is stale (the gate rejects one that matches nothing)");
 assert.deepEqual(docsConfig.pages.filter((page) => !markdown.includes(page.src)).map((page) => page.src), [], "and every page is a file that is written");
-assert.ok(docsConfig.exclude.some((rule) => rule.glob === ".claude/**") && docsConfig.exclude.some((rule) => rule.glob === "knowledge/**"), "the agent instructions and the knowledge skeleton are excluded");
+assert.ok(docsConfig.exclude.some((rule) => rule.glob === ".claude/**"), "the agent instructions are excluded");
 // negation: exactly one of each pair
 assert.match(text(docs, "README.md"), /https:\/\/github\.com\/monte3l\/\.github\/blob\/main\/CONTRIBUTING\.md/, "docs README links the org CONTRIBUTING");
 assert.doesNotMatch(text(docs, "README.md"), /\]\(CONTRIBUTING\.md\)/, "and no longer links a local one");

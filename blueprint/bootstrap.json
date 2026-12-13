@@ -111,40 +111,6 @@
       "to": ".claude/settings.json"
     },
     {
-      "from": "blueprint/files/knowledge/claude-md",
-      "to": "knowledge/CLAUDE.md"
-    },
-    {
-      "from": "blueprint/files/knowledge/README.md",
-      "to": "knowledge/README.md",
-      "substitute": [
-        "{repo}"
-      ]
-    },
-    {
-      "from": "blueprint/files/knowledge/log.md",
-      "to": "knowledge/log.md",
-      "replace": {
-        "{date}": "{date}"
-      }
-    },
-    {
-      "from": "blueprint/files/knowledge/gitkeep",
-      "to": "knowledge/raw/.gitkeep"
-    },
-    {
-      "from": "blueprint/files/knowledge/gitkeep",
-      "to": "knowledge/wiki/.gitkeep"
-    },
-    {
-      "from": "blueprint/files/decisions/README.md",
-      "to": "docs/decisions/README.md"
-    },
-    {
-      "from": "blueprint/files/decisions/0000-template.md",
-      "to": "docs/decisions/0000-template.md"
-    },
-    {
       "from": "LICENSE",
       "to": "LICENSE"
     },

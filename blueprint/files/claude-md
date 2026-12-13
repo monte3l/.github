@@ -2,7 +2,8 @@
 
 {One sentence: what {repo} is, for a reader who has never seen it.}
 
-Read @docs/design.md before changing behaviour. Decisions are in `docs/decisions/`.
+Read @docs/design.md before changing behaviour. Decision records are kept in the owners'
+private Confluence space, not in this repository.
 
 ## Commands
 

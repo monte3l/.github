@@ -22,8 +22,8 @@ reads. Keep it short, and change it when a decision changes.
 
 ## Approach
 
-{How it will work: the moving parts and how they fit together, in prose. Link a decision
-record in `docs/decisions/` for each choice that was weighed against another.}
+{How it will work: the moving parts and how they fit together, in prose. Name the decision
+record, kept in the owners' private Confluence space, for each choice that was weighed against another.}
 
 ## Open questions
 

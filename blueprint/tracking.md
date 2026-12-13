@@ -18,7 +18,7 @@ Issues can be assigned, closed and counted.
 | Known limit that is accepted | `ROADMAP.md`, Known limits. Link an issue if a fix is planned | None |
 | Unverified claim | `ROADMAP.md`, Unverified: the claim, its source and a date | Type **Verify** issue when someone intends to check it |
 | Non-goal | `ROADMAP.md`, What this project will not do | None |
-| Decision | `docs/decisions/`, one record each | MADR, minimal form |
+| Decision | A page in the owners' private Confluence space, one record each | MADR, minimal form |
 | Question, support request or idea | Discussions in `monte3l/.github` | Convert to an issue once someone commits |
 | Vulnerability | Private report, then a security advisory | Never an issue: see [SECURITY.md](../SECURITY.md) |
 
@@ -141,12 +141,16 @@ Never change a date to clear a finding: look at the claim, then date it.
 
 ## Decisions
 
-A decision that shaped the project is one file in `docs/decisions/`, numbered in
-the order it was made, in the minimal form of
+A decision that shaped the project is one page in the owners' private Confluence
+space, numbered in the order it was made, in the minimal form of
 [MADR](https://adr.github.io/madr/): context, options, decision, consequences.
-An accepted record is not edited. A later one that replaces it says so, and the
-old record links forward. `monte3l/.github` keeps its decisions as pages of the
-`knowledge/` wiki, which count as its records.
+The space has no anonymous access, so the records are not in the repository,
+and the [Docs keep list](README.md#docs-keep-list) reports a new record that
+lands there. The owners edit a record in Confluence directly, without a pull
+request, and the page history records each change. A pull request that a
+decision shapes says so in its description, naming the record by number.
+`monte3l/.github` keeps its public research and the reasons behind its defaults
+as pages of the `knowledge/` wiki.
 
 ## Public intake and internal planning
 
@@ -206,7 +210,6 @@ of them blocks a merge. They are in [Repository standard](README.md#repository-s
 | `roadmap` | The repository has `ROADMAP.md` or `docs/ROADMAP.md` |
 | `roadmap: sections` | It has the five sections in order, a valid `reviewed:` date, no two entries in a section with one title, and only real `checked:` and `revisit:` dates |
 | `issue forms: org defaults` | The repository has no `.github/ISSUE_TEMPLATE/` of its own |
-| `decision records` | It has `docs/decisions/README.md`, or `knowledge/README.md` for `.github` |
 
 A repository with its own `ISSUE_TEMPLATE/` receives none of the org forms, not
 even the ones it has no copy of. That is why the baseline reports it. A
@@ -215,9 +218,10 @@ it equal by hand, and it says why in its README.
 
 ## A new repository
 
-`bin/new-repo.sh` starts a repository with `ROADMAP.md` and `docs/decisions/`
-from `blueprint/files/`, with the repository name and today's date filled in. A
-person then writes the sections.
+`bin/new-repo.sh` starts a repository with `ROADMAP.md` from `blueprint/files/`,
+with the repository name and today's date filled in. A person then writes the
+sections. It scaffolds no decision records, because they live in the private
+space.
 
 ## One-time setup (an Owner)
 
