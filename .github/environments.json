@@ -7,6 +7,12 @@
         "branches": ["main"]
       }
     },
+    "confluence-read": {
+      "retain": 0,
+      "expect": {
+        "branches": ["main"]
+      }
+    },
     "docs-cloudflare": {
       "retain": 5,
       "expect": {
