@@ -18,10 +18,12 @@
  *   - mcp__remote-devices__device_bash: a git write subcommand anywhere in the command text, and a shell
  *     write (a redirection, `tee`, `sed -i`, `perl -i`, `rm`, `mv`, `cp`, `touch`, `dd of=`, `find -delete`,
  *     ...) to a path under `workspaces/monte3l`, or under the folder-access mount of an org repository
- *     folder (`$HOME/mnt/F`, `~/mnt/F`, `/sessions/ID/mnt/F`, for F `monte3l`, `.github` or `m3l-*`),
- *     the same paths device_commit_files may not write (tracker: M3L-265). The hook runs in the cloud container, not on the device, so it judges the text
- *     only: a relative path counts only after a `cd` in the same call, and a write made by a program
- *     (`python -c`, `node -e`, a script) is not seen. Untested against a live thread.
+ *     folder (`$HOME/mnt/...`, `~/mnt/...`, `/sessions/ID/mnt/...`, see `MOUNT_REPO_RE`), the same
+ *     paths device_commit_files may not write (tracker: M3L-265). The hook runs in the cloud container,
+ *     not on the device, so it judges the text only: a relative path counts only after a `cd` in the
+ *     same call, a mount written with the device's literal home folder (`/Users/me/mnt/...`) is not
+ *     seen, and neither is a write made by a program (`python -c`, `node -e`, a script). Untested
+ *     against a live thread.
  *   - mcp__remote-devices__device_commit_files: a `devicePath` under `~/workspaces/monte3l` or such a
  *     mount. Untested.
  *
@@ -286,10 +288,13 @@ export function evaluateBash(command, ctx, state = { dir: ctx.cwd }, depth = 0) 
 const DEVICE_REASON = "a repository on the device is edited only from a thread started in it";
 
 // A folder-access thread also reaches a connected folder through its mount on the device: `$HOME/mnt/F`,
-// `~/mnt/F` or `/sessions/ID/mnt/F` (tracker: M3L-265). F counts when it is an org repository folder
-// (`.github`, `m3l-*`) or the folder that holds them (`monte3l`). Another connected folder, the session's
-// `outputs` and `/tmp` stay writable, because folder access exists to reorganize files outside a repository.
-const MOUNT_REPO_RE = /^(?:~|\$HOME|\$\{HOME\}|\/sessions\/[^/]+)\/mnt\/(?:monte3l|\.github|m3l-[A-Za-z0-9._-]+)(?:\/|$)/;
+// `~/mnt/F` or `/sessions/ID/mnt/F` (tracker: M3L-265). A path counts when F is `.github`, or when a
+// folder named `monte3l` or `m3l-*` (the org's repositories and the folder that holds them) is F or lies
+// at any depth below it, so a repository inside a connected parent folder is covered too. `.github` counts
+// only as F itself: deeper it is also any other project's own `.github` folder. Another connected folder,
+// the session's `outputs` and `/tmp` stay writable, because folder access exists to reorganize files
+// outside a repository.
+const MOUNT_REPO_RE = /^(?:~|\$HOME|\$\{HOME\}|\/sessions\/[^/]+)\/mnt\/(?:\.github(?:\/|$)|(?:[^/]+\/)*(?:monte3l|m3l-[A-Za-z0-9._-]+)(?:\/|$))/;
 
 /** A device path, as text, that lies under `workspaces/monte3l` or a mount of an org repository folder. */
 export function isDeviceRepoPath(text) {
@@ -396,7 +401,7 @@ function deviceResolve(target, dir) {
 
 /**
  * A git write subcommand anywhere in a device_bash command, or a shell write to a path under
- * `workspaces/monte3l` (a redirection, `tee`, `sed -i`, `rm`, `mv`, `cp` and the rest of
+ * `workspaces/monte3l` or an org repository mount (a redirection, `tee`, `sed -i`, `rm`, `mv`, `cp` and the rest of
  * `DEVICE_WRITERS`), or null. Text only: the device is elsewhere, so a path is judged by how it is
  * written, and a relative one only after a `cd` in the same call. An expansion stays in the text
  * (`$HOME/workspaces/monte3l/app/x` is still seen).
@@ -410,9 +415,10 @@ export function evaluateDeviceBash(command, state = { dir: null }, depth = 0) {
     const sub = lib.EXCLUDED_SUBCOMMANDS.find((s) => new RegExp(`\\bgit\\b[^\\n;&|]*\\s${s}(?:\\s|$)`).test(command));
     if (sub) return `git ${sub} through folder access: ${DEVICE_REASON}`;
     const writes = /(?:>|\b(?:rm|rmdir|unlink|shred|touch|mkdir|truncate|tee|mv|cp|ln|install|rsync|dd|chmod|chown)\b|\bsed\b[^\n;&|]*\s-[A-Za-z]*i|\bperl\b[^\n;&|]*\s-[A-Za-z]*i)/;
-    const names = /(?:^|[\s/"'=])workspaces\/monte3l(?:[/\s"']|$)|(?:^|[\s"'=])(?:~|\$HOME|\$\{HOME\}|\/sessions\/[^/\s]+)\/mnt\/(?:monte3l|\.github|m3l-[A-Za-z0-9._-]+)(?:[/\s"']|$)/;
+    // Text only, so a `..` in the path is not resolved here, unlike in a command it can read.
+    const names = /(?:^|[\s/"'=])workspaces\/monte3l(?:[/\s"']|$)|(?:^|[\s"'=<>|&;(])(?:~|\$HOME|\$\{HOME\}|\/sessions\/[^/\s]+)\/mnt\/(?:\.github|(?:[^/\s"']+\/)*(?:monte3l|m3l-[A-Za-z0-9._-]+))(?:[/\s"']|$)/;
     return writes.test(command) && names.test(command)
-      ? `a write under workspaces/monte3l through folder access, in a command the hook cannot read: ${DEVICE_REASON}`
+      ? `a write under workspaces/monte3l or an org repository mount through folder access, in a command the hook cannot read: ${DEVICE_REASON}`
       : null;
   }
   for (const words of commands) {
@@ -467,7 +473,7 @@ function devicePaths(value, out = []) {
   return out;
 }
 
-/** A devicePath under ~/workspaces/monte3l on the device, judged as text, or null. */
+/** A devicePath under ~/workspaces/monte3l or an org repository mount on the device, judged as text, or null. */
 export function evaluateDeviceCommit(input) {
   const hit = devicePaths(input).find((p) => isDeviceRepoPath(p));
   return hit ? `a device write to ${hit}: a repository on the device is edited only from a thread started in it` : null;

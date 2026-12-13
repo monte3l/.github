@@ -239,6 +239,10 @@ describe("guard-repo-scope: folder-access device tools (untested against a live 
     deny(device("cd /sessions/abc123/mnt && cd m3l-dev && touch f"), "relative cd into the mount");
     deny(device("bash -c 'rm ~/mnt/m3l-dev/f'"), "bash -c");
     deny(device("cd ~/mnt/m3l-dev; echo \"x > ~/mnt/m3l-dev/f"), "a command it cannot parse that names a write there");
+    deny(device('echo "x >~/mnt/m3l-dev/f'), "a command it cannot parse, with no space after >");
+    deny(device("touch ~/mnt/x/../m3l-dev/f"), "a path with .. is normalized first");
+    deny(device("touch ~/mnt/code/m3l-dev/f"), "a repository inside a connected parent folder");
+    deny(device("rm -rf /sessions/abc123/mnt/Projects/monte3l/m3l-dev/dist"), "deeper still");
   });
 
   it("passes the session's outputs folder, /tmp, another connected folder and reads of a mounted repository", () => {
@@ -249,6 +253,7 @@ describe("guard-repo-scope: folder-access device tools (untested against a live 
     pass(device("mv ~/mnt/Documents/a.pdf ~/mnt/Documents/archive/"), "another connected folder is reorganized");
     pass(device("cat ~/mnt/m3l-dev/README.md && grep -r x $HOME/mnt/m3l-dev"), "reads");
     pass(device("echo x > ~/mnt/notes-m3l-dev/f"), "a folder that only contains the name");
+    pass(device("echo x > ~/mnt/other-project/.github/workflows/ci.yml"), "another project's own .github folder");
   });
 
   it("refuses a device_commit_files path under ~/workspaces/monte3l, at any depth of the input", () => {
