@@ -293,7 +293,8 @@ const DEVICE_REASON = "a repository on the device is edited only from a thread s
 // at any depth below it, so a repository inside a connected parent folder is covered too. `.github` counts
 // only as F itself: deeper it is also any other project's own `.github` folder. Another connected folder,
 // the session's `outputs` and `/tmp` stay writable, because folder access exists to reorganize files
-// outside a repository.
+// outside a repository. Text cannot tell a file from a folder, so a file named like an org repository
+// (`~/mnt/Documents/m3l-notes.txt`) is refused too.
 const MOUNT_REPO_RE = /^(?:~|\$HOME|\$\{HOME\}|\/sessions\/[^/]+)\/mnt\/(?:\.github(?:\/|$)|(?:[^/]+\/)*(?:monte3l|m3l-[A-Za-z0-9._-]+)(?:\/|$))/;
 
 /** A device path, as text, that lies under `workspaces/monte3l` or a mount of an org repository folder. */
@@ -416,7 +417,7 @@ export function evaluateDeviceBash(command, state = { dir: null }, depth = 0) {
     if (sub) return `git ${sub} through folder access: ${DEVICE_REASON}`;
     const writes = /(?:>|\b(?:rm|rmdir|unlink|shred|touch|mkdir|truncate|tee|mv|cp|ln|install|rsync|dd|chmod|chown)\b|\bsed\b[^\n;&|]*\s-[A-Za-z]*i|\bperl\b[^\n;&|]*\s-[A-Za-z]*i)/;
     // Text only, so a `..` in the path is not resolved here, unlike in a command it can read.
-    const names = /(?:^|[\s/"'=])workspaces\/monte3l(?:[/\s"']|$)|(?:^|[\s"'=<>|&;(])(?:~|\$HOME|\$\{HOME\}|\/sessions\/[^/\s]+)\/mnt\/(?:\.github|(?:[^/\s"']+\/)*(?:monte3l|m3l-[A-Za-z0-9._-]+))(?:[/\s"']|$)/;
+    const names = /(?:^|[\s/"'=])workspaces\/monte3l(?:[/\s"']|$)|(?:^|[\s"'=<>|&;(])(?:~|\$HOME|\$\{HOME\}|\/sessions\/[^/\s]+)\/mnt\/(?:\.github|(?:[^/\s"'<>|&;(]+\/)*(?:monte3l|m3l-[A-Za-z0-9._-]+))(?:[/\s"']|$)/;
     return writes.test(command) && names.test(command)
       ? `a write under workspaces/monte3l or an org repository mount through folder access, in a command the hook cannot read: ${DEVICE_REASON}`
       : null;

@@ -245,6 +245,13 @@ describe("guard-repo-scope: folder-access device tools (untested against a live 
     deny(device("rm -rf /sessions/abc123/mnt/Projects/monte3l/m3l-dev/dist"), "deeper still");
   });
 
+  it("judges a long command it cannot parse in linear time", () => {
+    // Every `(~/mnt/` is a place the fallback regex can start; it must not rescan to the end from each.
+    const start = performance.now();
+    pass(device(`echo "x rm ${"(~/mnt/".repeat(30000)}`), "no repository folder named");
+    assert.ok(performance.now() - start < 500, `took ${Math.round(performance.now() - start)} ms`);
+  });
+
   it("passes the session's outputs folder, /tmp, another connected folder and reads of a mounted repository", () => {
     pass(device("echo x > /sessions/abc123/mnt/outputs/report.md"), "the session's outputs folder");
     pass(device("cp ~/mnt/m3l-dev/README.md /sessions/abc123/mnt/outputs/README.md"), "a copy out to outputs");
