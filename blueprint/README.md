@@ -610,7 +610,7 @@ malformed values.
 
 Most copies are custom on purpose. `m3l-design`'s `.gitattributes` keeps bytes
 exact for its checksums, and `m3l-prompt-optimizer`'s gitleaks config allows its
-fake test keys. A custom copy is never reported and never overwritten. Only a
+fake test keys. A custom copy is never a finding and never overwritten (a lagging one is only counted). Only a
 copy that strictly equals an older version of the starter is refreshed, and only
 at a path `sync.json` lists, under `starters` or in the repository's own
 `paths`: `bin/template-sync-pr.sh` reads that list and refuses any other file. A

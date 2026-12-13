@@ -11,7 +11,7 @@ accessed: 2026-12-13
 
 - Measured on 2026-12-13 across the eight consumer repositories, with the tool's `lags` rule: a custom copy's base is the template version it shares the most behaviour lines with (newest on a tie), and it lags when that base is older and the copy lacks a line the template gained since, or keeps one the template dropped.
 - 35 copies were custom: 20 of managed templates and starters, 15 of the unmanaged `release` and `verify`.
-- 7 of them lag: 1 managed (a `workflow-lint` copy that kept older actionlint and zizmor versions) and 6 unmanaged (`release` copies that lack the template's later `if:` guard on the publish job, which skips it when an earlier job failed or the run was cancelled).
+- 7 of them lag: 1 managed (it kept older tool versions) and 6 unmanaged (`release` copies that lack the template's later `if:` guard on the publish job, which skips it when an earlier job failed or the run was cancelled).
 - The other 28 have the current version as their base: their difference is the repository's own change, not a missed template change.
 - I read the lines each lagging copy lacked and kept, and all seven are real template changes the copy does not have. None was a person's deliberate choice that I could see.
 

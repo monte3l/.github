@@ -188,7 +188,8 @@ export function keepHeader(current, copy) {
  * @param {string} copy the repository's file
  * @param {string} current the template, rendered for this repository
  * @param {string[]} history older versions of the template, newest first, each rendered the same way
- * @returns {{ state: "IDENTICAL" | "EQUIVALENT" | "STALE" | "CUSTOM", back?: number }}
+ * @returns {{ state: "IDENTICAL" | "EQUIVALENT" | "STALE" | "CUSTOM", back?: number, lags?: true }}
+ *   `lags` appears only with CUSTOM (see `lags`)
  *   `back` counts versions that differ in more than comments, blank lines or pins
  */
 export function classify(copy, current, history = []) {
