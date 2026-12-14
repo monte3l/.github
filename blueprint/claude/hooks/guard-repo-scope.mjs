@@ -27,6 +27,13 @@
  *   - mcp__remote-devices__device_commit_files: a `devicePath` under `~/workspaces/monte3l` or such a
  *     mount. Untested.
  *
+ * One thread, one repository (tracker: M3L-335): when the session started inside a repository under a
+ * root (`CLAUDE_PROJECT_DIR`, which stays put after a `cd` or a worktree), a write or git write in any
+ * other repository is refused too. The same git directory (a linked worktree) or the same origin (another
+ * clone) counts as the session's own. A session that started in no repository (a cloud thread in
+ * `/workspace`, the folder that holds the clones) keeps the rule above: any monte3l repository passes.
+ * Reads are never judged, and the device tools are judged as before.
+ *
  * Allow-list: `/mnt/project-files`, `/tmp` and `$TMPDIR` (scratchpad, downloads, fixtures),
  * `~/.claude`, and the package caches (`~/.cache`, `~/.npm`, the pnpm store, corepack, `~/Library/Caches`).
  *
@@ -115,8 +122,12 @@ function realOfNearest(p) {
   }
 }
 
-/** The places this hook knows about, for one call. `roots` and `allow` replace the defaults (tests). */
-export function context({ cwd, home, tmp, roots: rootList, allow: allowList } = {}) {
+/**
+ * The places this hook knows about, for one call. `roots` and `allow` replace the defaults (tests).
+ * `project` is the folder the session started in (`CLAUDE_PROJECT_DIR` when not given; an empty string
+ * means none): its repository is the session's own, see `sessionRepo`.
+ */
+export function context({ cwd, home, tmp, roots: rootList, allow: allowList, project } = {}) {
   const h = home || process.env.HOME || homedir();
   const allow = allowList ?? [
     "/mnt/project-files",
@@ -133,7 +144,35 @@ export function context({ cwd, home, tmp, roots: rootList, allow: allowList } = 
   ];
   const roots = rootList ?? [path.join(h, "workspaces", "monte3l"), "/workspace", "/root"];
   const both = (list) => [...new Set(list.flatMap((p) => [path.resolve(p), real(path.resolve(p))]))];
-  return { cwd: cwd || process.cwd(), home: h, allow: both(allow), roots: both(roots) };
+  const ctx = { cwd: cwd || process.cwd(), home: h, allow: both(allow), roots: both(roots) };
+  ctx.session = sessionRepo(project === undefined ? process.env.CLAUDE_PROJECT_DIR : project, ctx);
+  return ctx;
+}
+
+/** `owner/name` of a git URL, lower case and without `.git`, so https, ssh and the cloud proxy compare equal. */
+export function repoKey(url) {
+  const m = /([^/:\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(url ?? "");
+  return m ? `${m[1]}/${m[2]}`.toLowerCase() : null;
+}
+
+/**
+ * The repository the session started in (tracker: M3L-335): `{ dir, config, key }`, or null when the folder
+ * is not given or lies in no repository under a root (a cloud thread in `/workspace`, the folder that holds
+ * the clones, the scratchpad). Then any monte3l repository passes, as before. `CLAUDE_PROJECT_DIR` stays at
+ * the folder the session started in after a `cd` or `EnterWorktree`, unlike the hook input's `cwd`.
+ */
+export function sessionRepo(project, ctx) {
+  if (typeof project !== "string" || project === "") return null;
+  const dir = realOfNearest(path.resolve(project));
+  const root = ctx.roots.find((r) => within(dir, r) && dir !== r);
+  if (!root) return null;
+  try {
+    const config = findConfig(dir, root);
+    if (!config) return null;
+    return { dir, config: real(config), key: repoKey(originUrl(readFileSync(config, "utf8")) ?? "") };
+  } catch {
+    return null; // an unreadable .git where the session started drops only this rule, not the whole hook
+  }
 }
 
 /**
@@ -186,8 +225,11 @@ export function judgePath(target, ctx, isDir = false) {
   const config = findConfig(isDir ? resolved : path.dirname(resolved), root);
   if (!config) return `${what} ${target}, which is under ${root} but in no repository: work inside a monte3l repository (cd into its clone first)`;
   const origin = originUrl(readFileSync(config, "utf8"));
-  if (origin === null || isMonte3lOrigin(origin)) return null;
-  return `${what} ${target}, which is in a repository whose origin is not a monte3l repository`;
+  if (origin !== null && !isMonte3lOrigin(origin)) return `${what} ${target}, which is in a repository whose origin is not a monte3l repository`;
+  const own = ctx.session;
+  // the session's own repository: the same git directory (a linked worktree shares it) or the same origin (another clone)
+  if (!own || real(config) === own.config || (own.key !== null && repoKey(origin) === own.key)) return null;
+  return `${what} ${target}, which is in ${repoKey(origin) ?? "another repository"}, not in the repository this session started in (${own.key ?? own.dir}): one thread works in one repository, so do this from a thread started in that one`;
 }
 
 /** The redirection targets in a command's words: `>f`, `> f`, `2>>f`, `&>f`, `>|f`. Descriptors and /dev are skipped. */
