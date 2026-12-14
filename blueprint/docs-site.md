@@ -48,7 +48,7 @@ A site can also publish what an agent reads, with two opt-in keys in
 `summary`, which `llms.txt` prints after its link. A generated page gets a copy by
 returning its own `markdown` (and may return a `summary`), and without
 `markdown` it is linked to its HTML. `--check` then renders each copy again and fails on a link
-it cannot follow. The kit's README has the full contract. This site uses it, and
+it cannot follow. The kit's README has the full contract, and
 the starter `files/docs.config.mjs` shows the keys.
 
 ## One-time setup
