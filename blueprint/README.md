@@ -497,7 +497,7 @@ compares each consumer's copy with the template, read-only, and
 are behind their templates**. The issue and the job summary hold **counts only**
 (`--public`): how many copies are behind and in how many repositories, never which
 one. The repository is public and a name would tell an outsider where to aim. Run
-`node bin/template-sync.mjs` with `gh` access for the full comparison. Fourteen
+`node bin/template-sync.mjs` with `gh` access for the full comparison. Sixteen
 verbatim starters are compared the same way, see [Starters](#starters).
 
 The log of `template-sync.yml` follows the same rule, and a test drives both scripts
@@ -579,8 +579,11 @@ trigger it.
 
 ### Starters
 
-Fourteen verbatim files from `files/` are compared the same way: `CODEOWNERS`,
-`editorconfig`, `gitattributes`, `gitleaks.toml`, `guard-shared-checkout.mjs`
+Sixteen verbatim files from `files/` are compared the same way: `CODEOWNERS`,
+`editorconfig`, `gitattributes`, `gitleaks.toml`, `policies.yml` and
+`scancode-config.yml` (the ScanCode license policy and ignored paths; a copy
+that lists its own ignored paths is custom and stays as it is),
+`guard-shared-checkout.mjs`
 (the worktree guard), `require-signoff.sh` (the sign-off guard),
 `guard-secret-writes.mjs`, `guard-double-background.mjs`,
 `guard-shell-portability.mjs`, `guard-git-push-signed.mjs`,

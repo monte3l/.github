@@ -113,6 +113,18 @@
       "paths": [
         ".claude/skills/working-tracker-items/SKILL.md"
       ]
+    },
+    "policies.yml": {
+      "mode": "managed",
+      "paths": [
+        "policies.yml"
+      ]
+    },
+    "scancode-config.yml": {
+      "mode": "managed",
+      "paths": [
+        "scancode-config.yml"
+      ]
     }
   },
   "repos": {
