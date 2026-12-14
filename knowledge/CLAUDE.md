@@ -11,7 +11,7 @@ This directory is an LLM-maintained wiki in the shape of Karpathy's pattern. You
 | Index | `knowledge/README.md` | You | Lists every wiki page. Update it on every ingest |
 | Log | `knowledge/log.md` | You | Append-only. Never edit or reorder an entry |
 | Schema | this file | You and a person, together | Change it when a rule here keeps being wrong |
-| Claim check | `knowledge/claims-check.json` | `bin/knowledge-claims.mjs --record`, never by hand | Counts only: `checked_on`, `checked`, `partial`, `unsupported`. No page, card or claim goes in it, because the weekly report that reads it is public |
+| Claim check | `knowledge/claims-check.json` | `bin/knowledge-claims.mjs --record`, never by hand | Counts only: `checked_on`, `checked`, `partial`, `unsupported`, `not_checked_uncited`, `not_checked_own`. No page, card or claim goes in it, because the weekly report that reads it is public |
 
 ## Shapes
 
