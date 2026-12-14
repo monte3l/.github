@@ -466,6 +466,38 @@ check_docs_keep() {
 }
 check_docs_keep
 
+# --- Claude settings (blueprint/files/claude-settings.json) -------------------
+# Every repository adds its own plugins, permissions and hooks to
+# .claude/settings.json, so the template sync can never copy it. This checks the
+# shared part instead: each hook the starter wires is still wired for the same
+# events and tools, however the repository groups its matchers.
+# bin/lib/hook-wiring.mjs does the comparison and the tests cover it. Report only.
+check_claude_hooks() {
+  local settings problems code=0
+  settings="$(file_content .claude/settings.json || true)"
+  if [[ -z "$settings" ]]; then
+    skip "Claude settings: starter hooks" "no .claude/settings.json"
+    return
+  fi
+  if ! command -v node >/dev/null 2>&1; then
+    skip "Claude settings: starter hooks" "node is not installed"
+    return
+  fi
+  problems="$(node "$here/../bin/lib/hook-wiring.mjs" "$here/files/claude-settings.json" <<<"$settings")" || code=$?
+  if [[ "$code" -eq 0 ]]; then
+    printf 'OK     Claude settings: starter hooks\n'
+    ok=$((ok + 1))
+  elif [[ "$code" -eq 1 ]]; then
+    drift=$((drift + 1))
+    printf 'DRIFT  Claude settings: starter hooks: %s\n' "$(paste -sd';' - <<<"$problems" | sed 's/;/; /g')"
+    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: wire each hook as blueprint/files/claude-settings.json does, see Claude Code guards in blueprint/README.md\n' "$repo"
+  else
+    printf 'Claude settings: starter hooks: bin/lib/hook-wiring.mjs failed (exit %s)\n' "$code" >&2
+    exit 3
+  fi
+}
+check_claude_hooks
+
 # A repository with any file in .github/ISSUE_TEMPLATE gets none of the org's
 # forms, not even the ones it has no copy of. .github is where the defaults
 # live, so it is the one repository that has the folder.

@@ -34,6 +34,7 @@ export const INLINE_ITEMS = [
   "REUSE API",
   "roadmap: sections",
   "docs: keep list",
+  "Claude settings: starter hooks",
   "ScanCode: last run",
   "plugin: root CLAUDE.md",
   "plugin: marketplace.json",
