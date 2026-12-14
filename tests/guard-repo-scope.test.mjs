@@ -139,6 +139,35 @@ describe("guard-repo-scope: Bash judges git writes and redirections where they r
     pass(bash("ls -la && cat README.md", ROOT), "plain commands");
   });
 
+  // M3L-333: a thread sets up its clone from a folder that is no repository, and cloud threads run git as
+  // `cd /root/x && git ...` with the payload's cwd at /workspace: the landing directory decides, not the cwd.
+  it("allows clone setup from the scratchpad, /tmp-like folders, ~/.claude and the package caches", () => {
+    const url = "https://github.com/monte3l/app";
+    pass(bash(`git clone ${url} ${path.join(SCRATCH, "app")}`, SCRATCH), "a clone into the scratchpad");
+    pass(bash(`cd ${path.join(SCRATCH, "app")} && git checkout -b x && git add -A`, ROOT), "git writes in a scratch clone");
+    pass(bash(`git -C ${path.join(SCRATCH, "app")} push`, ROOT), "git -C into a scratch clone, from the root");
+    pass(bash(`git clone ${url} ${at("new")}`, SCRATCH), "a clone into the root, run from the scratchpad");
+    pass(bash(`echo x > ${path.join(HOME, ".claude/plans/p.md")}`, ROOT), "a redirection into ~/.claude from the root");
+    pass(bash(`echo x > ${at("app-cache/pkg.json")}`, ROOT), "an allow-listed cache under the root");
+    deny(bash(`cd ${SCRATCH} && cd ${ROOT} && git add .`, SCRATCH), "back from the scratchpad to the root");
+  });
+
+  it("judges where a cloud-style call lands, whatever the payload's cwd (V10)", () => {
+    pass(bash(`cd ${at("cloud")} && git add -A`, ROOT), "a cloud clone from the root as cwd");
+    deny(bash(`cd ${at("plain")} && git add -A`, at("app")), "a cwd in a repository does not cover a cd out of it");
+    deny(bash(`git -C ${at("foreign")} commit -m x`, at("app")), "nor a -C into a foreign repository");
+    deny(bash(`echo x > ${at("notes.md")}`, at("app")), "nor an absolute redirection into the root");
+  });
+
+  it("follows a linked worktree's .git file for git writes too (V11)", () => {
+    const wt = at("app/.claude/worktrees/wt");
+    pass(bash(`cd ${wt} && git add -A`, ROOT), "cd into a worktree");
+    pass(bash(`git -C ${wt} push -u origin x`, ROOT), "git -C into a worktree");
+    pass(bash("git add .", wt), "a worktree as the cwd");
+    deny(bash(`git -C ${at("app/vendor")} commit -m x`, ROOT), "a submodule with a foreign origin");
+    pass(bash(`git -C ${at("broken")} commit -m x`, ROOT), "an unreadable .git file fails open");
+  });
+
   it("stops judging git once the directory comes from something it cannot see", () => {
     pass(bash('cd "$CLONE" && git commit -m x', ROOT), "cd to a variable");
     pass(bash("cd - && git commit -m x", ROOT), "cd -");
