@@ -67,6 +67,9 @@ await expectProblem("a starter path with a glob", (c) => withStarter(c, { mode: 
 await expectProblem("a starter path that is not a string", (c) => withStarter(c, { mode: "managed", paths: [7] }, 7), "not a non-empty string");
 await expectProblem("a starter path listed twice", (c) => withStarter(c, { mode: "managed", paths: [".x.toml", ".x.toml"] }), "lists a path twice");
 await expectProblem("a starter that bootstrap does not write", (c) => { withStarter(c); c.bootstrap.starters = []; }, "would not get it");
+// M3L-313: the plugin metadata check is excluded from bootstrap on purpose, and still refreshed where a plugin keeps it.
+await expectProblem("a starter that bootstrap excludes with a reason is clean", (c) => { withStarter(c, { mode: "managed", paths: ["tools/ci/x.toml"] }); c.bootstrap.starters = []; c.bootstrap.excluded = [{ from: "blueprint/files/x.toml", reason: "only some repositories keep it" }]; }, null);
+await expectProblem("an exclusion of another file does not excuse a starter", (c) => { withStarter(c); c.bootstrap.starters = []; c.bootstrap.excluded = [{ from: "blueprint/files/y.toml", reason: "r" }]; }, "would not get it");
 await expectProblem("a starter whose first path is not where bootstrap writes it", (c) => withStarter(c, { mode: "managed", paths: ["conf/x.toml", ".x.toml"] }, ".x.toml"), 'has "conf/x.toml" as its first path');
 await expectProblem("a starter with the name of a template", (c) => { c.sync.templates.x = "managed"; c.templates["x.yml"] = "name: x\n"; c.sync.starters = { x: { mode: "managed", paths: [".x"] } }; c.files.x = "x"; c.bootstrap.starters = [{ from: "blueprint/files/x", to: ".x" }]; }, "has the name of a workflow template");
 await expectProblem("a repository path for a template is clean", (c) => { c.sync.repos["m3l-x"].paths = { a: ".github/workflows/ci.yml" }; }, null);

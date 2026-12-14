@@ -96,6 +96,12 @@
         ".claude/hooks/require-signoff.sh"
       ]
     },
+    "check-plugin-metadata.mjs": {
+      "mode": "managed",
+      "paths": [
+        "tools/ci/check-plugin-metadata.mjs"
+      ]
+    },
     "vitest-summary.mjs": {
       "mode": "managed",
       "paths": [

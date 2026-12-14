@@ -78,3 +78,15 @@ test("an unreadable manifest, an unreachable repository and no repository name e
   assert.equal(none.status, 2);
   assert.match(none.err, /no repository/);
 });
+
+// M3L-313: the template sync keeps a plugin's copy current, at the path the baseline and the docs name, while
+// bootstrap still leaves the file out, so the sync never adds it to a repository that is not a plugin.
+test("the template sync manages the starter at tools/ci/, and bootstrap still excludes it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const root = path.join(import.meta.dirname, "..");
+  const sync = JSON.parse(readFileSync(path.join(root, "blueprint", "sync.json"), "utf8"));
+  assert.deepEqual(sync.starters["check-plugin-metadata.mjs"], { mode: "managed", paths: ["tools/ci/check-plugin-metadata.mjs"] });
+  const bootstrap = JSON.parse(readFileSync(path.join(root, "blueprint", "bootstrap.json"), "utf8"));
+  assert.ok(bootstrap.excluded.some((entry) => entry.from === "blueprint/files/check-plugin-metadata.mjs"));
+  assert.ok(!bootstrap.starters.some((entry) => entry.from === "blueprint/files/check-plugin-metadata.mjs"));
+});
