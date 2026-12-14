@@ -111,6 +111,10 @@
       "to": ".claude/settings.json"
     },
     {
+      "from": "blueprint/files/sandbox-tests.md",
+      "to": ".claude/rules/sandbox-tests.md"
+    },
+    {
       "from": "LICENSE",
       "to": "LICENSE"
     },
