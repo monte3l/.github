@@ -52,30 +52,6 @@
       "to": ".claude/hooks/require-signoff.sh"
     },
     {
-      "from": "blueprint/files/guard-secret-writes.mjs",
-      "to": ".claude/hooks/guard-secret-writes.mjs"
-    },
-    {
-      "from": "blueprint/files/guard-double-background.mjs",
-      "to": ".claude/hooks/guard-double-background.mjs"
-    },
-    {
-      "from": "blueprint/files/guard-shell-portability.mjs",
-      "to": ".claude/hooks/guard-shell-portability.mjs"
-    },
-    {
-      "from": "blueprint/files/guard-git-push-signed.mjs",
-      "to": ".claude/hooks/guard-git-push-signed.mjs"
-    },
-    {
-      "from": "blueprint/files/signed-range.mjs",
-      "to": "bin/lib/signed-range.mjs"
-    },
-    {
-      "from": "blueprint/files/vitest-summary.mjs",
-      "to": "tools/ci/vitest-summary.mjs"
-    },
-    {
       "from": "blueprint/files/working-tracker-items.md",
       "to": ".claude/skills/working-tracker-items/SKILL.md"
     },

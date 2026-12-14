@@ -184,7 +184,7 @@ describe("verify-on-stop planning", () => {
     assert.ok(roadmapTests.includes("roadmap.test.mjs") && roadmapTests.includes("roadmap-parity.test.mjs"), roadmapTests.join(" "));
     // The push guard's helper and the guard starters are what the harness tests run.
     assert.ok(plan(["bin/lib/signed-range.mjs"]).names.includes("harness-"));
-    const starter = plan(["blueprint/files/guard-secret-writes.mjs"]).names;
+    const starter = plan(["blueprint/files/guard-shared-checkout.mjs"]).names;
     assert.ok(starter.includes("harness-") && starter.includes("bootstrap-parity"));
     assert.equal(plan(["docs/ROADMAP.md"]).check, true);
     const root = path.resolve(hooks, "../..");

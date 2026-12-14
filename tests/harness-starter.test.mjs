@@ -101,40 +101,27 @@ describe("sign-off guard starter", () => {
   });
 });
 
-// Each starter is the live copy that runs in this repository: [starter, live path, matcher or null when it is not a hook].
-const GUARDS = [
-  ["guard-secret-writes.mjs", ".claude/hooks/guard-secret-writes.mjs", "Write|Edit|NotebookEdit"],
-  ["guard-double-background.mjs", ".claude/hooks/guard-double-background.mjs", "Bash"],
-  ["guard-git-push-signed.mjs", ".claude/hooks/guard-git-push-signed.mjs", "Bash"],
-  ["guard-shell-portability.mjs", ".claude/hooks/guard-shell-portability.mjs", "Bash"],
-  ["signed-range.mjs", "bin/lib/signed-range.mjs", null],
+// The groundwork guards and helpers run here too, but m3l-groundwork owns them (tracker: M3L-315): this
+// repository keeps no starter of them, does not bootstrap them and does not sync them, so a second source
+// can never hand out a different version.
+const GROUNDWORK_OWNED = [
+  "guard-secret-writes.mjs",
+  "guard-double-background.mjs",
+  "guard-git-push-signed.mjs",
+  "guard-shell-portability.mjs",
+  "signed-range.mjs",
+  "vitest-summary.mjs",
 ];
 
-describe("guard starters", () => {
-  for (const [name, live, matcher] of GUARDS) {
-    it(`${name} is identical to the copy that runs here, and bootstrap.json and sync.json write it to the same path`, () => {
-      assert.equal(read(`blueprint/files/${name}`), read(live));
-      const entry = JSON.parse(read("blueprint/bootstrap.json")).starters.find((s) => s.from === `blueprint/files/${name}`);
-      assert.equal(entry?.to, live);
-      const starter = JSON.parse(read("blueprint/sync.json")).starters[name];
-      assert.equal(starter?.mode, "managed");
-      assert.equal(starter.paths[0], live, "the first sync path is where bootstrap writes it");
-      if (matcher !== null) {
-        assert.equal(entry.todo, undefined, "no todo: the settings starter wires it");
-        const shipped = starterWiring(name);
-        assert.ok(shipped.some((h) => h.matcher === matcher), `a new repository gets it under ${matcher}`);
-        assert.ok(shipped.every((h) => h.onFailure === "block"));
-        assert.deepEqual(shipped.map((h) => h.command), liveWiring(name).map((h) => h.command), "with the command that runs here");
-      }
-    });
-
-    if (matcher === null) continue;
-    it(`${name} is wired in settings.json under ${matcher} and the README documents the entry`, () => {
-      const settings = JSON.parse(read(".claude/settings.json"));
-      const wired = settings.hooks.PreToolUse.filter((g) => g.matcher === matcher).flatMap((g) => g.hooks).filter((h) => h.command.includes(name));
-      assert.equal(wired.length, 1);
-      assert.equal(wired[0].onFailure, "block");
-      assert.match(read("blueprint/README.md"), /### Other guards/);
+describe("groundwork-owned files", () => {
+  for (const name of GROUNDWORK_OWNED) {
+    it(`${name} has no starter, bootstrap entry, sync entry or twin here, and the settings starter does not wire it`, () => {
+      assert.equal(fs.existsSync(path.join(root, "blueprint/files", name)), false);
+      assert.equal(JSON.parse(read("blueprint/bootstrap.json")).starters.some((s) => s.from.endsWith(`/${name}`)), false);
+      const sync = JSON.parse(read("blueprint/sync.json"));
+      assert.equal(sync.starters[name], undefined);
+      assert.ok(Object.values(sync.repos).every((r) => r.twins?.[name] === undefined));
+      assert.deepEqual(starterWiring(name), []);
     });
   }
 });

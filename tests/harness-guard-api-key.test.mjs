@@ -3,14 +3,12 @@
 // Every value is assembled at run time, so this file carries no token-shaped text for Gitleaks.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const guard = path.join(root, ".claude/hooks/guard-secret-writes.mjs");
-const starter = path.join(root, "blueprint/files/guard-secret-writes.mjs");
 const { findSecrets, SECRET_KEYS } = await import(guard);
 
 const KEY = ["API", "KEY"].join("_");
@@ -19,9 +17,8 @@ const blocked = (line) => assert.ok(findSecrets(line).length > 0, `should block:
 const allowed = (line) => assert.deepEqual(findSecrets(line), [], `should allow: ${line}`);
 
 describe("secret guard: API_KEY", () => {
-  it("lists the key, and the starter is the same file as the repository's own copy", () => {
+  it("lists the key", () => {
     assert.ok(SECRET_KEYS.includes(KEY));
-    assert.equal(fs.readFileSync(starter, "utf8"), fs.readFileSync(guard, "utf8"));
   });
 
   it("blocks a literal in the usual assignment forms, in any case", () => {

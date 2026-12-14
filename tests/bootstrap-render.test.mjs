@@ -78,8 +78,10 @@ assert.ok(go({ kind: "simple" }).todo.some((t) => t.startsWith(".github/workflow
 assert.deepEqual(go({ kind: "simple" }).todo.map((t) => t.split(":")[0]), [".github/workflows/verify.yml"], "only verify is left for a person");
 const settings = JSON.parse(text0(go({ kind: "simple" }), ".claude/settings.json"));
 const wired = (matcher) => settings.hooks.PreToolUse.find((entry) => entry.matcher === matcher).hooks.map((hook) => hook.command.match(/hooks\/([\w.-]+)"/)[1]);
-assert.deepEqual(wired("Bash").sort(), ["guard-double-background.mjs", "guard-git-push-signed.mjs", "guard-secret-writes.mjs", "guard-shared-checkout.mjs", "guard-shell-portability.mjs", "require-signoff.sh"], "the settings starter wires all six hooks under Bash");
-assert.deepEqual(wired("Write|Edit|NotebookEdit").sort(), ["guard-secret-writes.mjs", "guard-shared-checkout.mjs"], "and the two that guard a file edit");
+// The other guards (secret writes, double background, shell portability, the push guard) come with the
+// groundwork bootstrap, which writes and wires them itself (tracker: M3L-315).
+assert.deepEqual(wired("Bash").sort(), ["guard-shared-checkout.mjs", "require-signoff.sh"], "the settings starter wires the two org hooks under Bash");
+assert.deepEqual(wired("Write|Edit|NotebookEdit").sort(), ["guard-shared-checkout.mjs"], "and the one that guards a file edit");
 assert.ok(settings.hooks.PreToolUse.flatMap((entry) => entry.hooks).every((hook) => hook.onFailure === "block"), "every guard fails closed");
 for (const script of [...wired("Bash"), ...wired("Write|Edit|NotebookEdit")]) {
   assert.ok(out.files.some((f) => f.to === `.claude/hooks/${script}`), `${script} is written, so the entry has something to run`);

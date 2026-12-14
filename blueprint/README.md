@@ -35,7 +35,7 @@ in `m3l-groundwork`.
 | `issue-types.json`       | The organization's six issue types (Bug, Feature, Task, Gap, Debt, Verify). A record: issue types are an org setting, so nothing applies it |
 | `../.github/workflows/bestpractices-sync.yml`, `../bin/bestpractices-sync.mjs`, `../bin/lib/bestpractices.mjs`, `../bin/bestpractices-sync-pr.sh` | The daily run that keeps each registered project's `.bestpractices.json` and its bestpractices.dev answers in step. It publishes counts only. See [OpenSSF Best Practices sync](#openssf-best-practices-sync) |
 | `docs-site.md`           | The docs site standard, the Cloudflare one-time setup and the runbook. See [Docs site](#docs-site) |
-| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `guard-secret-writes.mjs`, `guard-double-background.mjs`, `guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and `signed-range.mjs` (see [Other guards](#other-guards)), `vitest-summary.mjs` (a Vitest repository's job-summary reporter, see [Test reports](#test-reports)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `sandbox-tests.md` (the test rules for `.claude/rules/`, see [Sandbox prerequisites](#sandbox-prerequisites)) and `claude-settings.json` (the `.claude/settings.json` that wires the six guards; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
+| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `sandbox-tests.md` (the test rules for `.claude/rules/`, see [Sandbox prerequisites](#sandbox-prerequisites)) and `claude-settings.json` (the `.claude/settings.json` that wires the two org hooks; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
 | `environments.example.json` | An example `npm-publish` environment. Not applied by the script: it needs real reviewer ids            |
 | `claude/managed-settings.json` | The Claude Code policy for the whole Claude Team organization, pasted into the admin console by an Owner. Never applied by the script. Its `hooks` block is generated from `claude/hooks/` by `bin/managed-hook.mjs`. See [Claude Code managed settings](#claude-code-managed-settings) |
 | `claude/hooks/guard-git-options.mjs`, `claude/hooks/guard-repo-scope.mjs`, `../bin/managed-hook.mjs` | The sources of the two managed hooks (git options, and keeping writes inside a repository), and the script that embeds them in `claude/managed-settings.json` (`--write`) or checks that the embedded copies are the sources (`--check`, part of `bin/check.mjs`). Edit the sources, never the embedded commands. See [Claude Code managed settings](#claude-code-managed-settings) |
@@ -124,7 +124,7 @@ lists which. This is what makes the order work:
 | `docs/design.md` | The project brief: context, goals, non-goals, users, approach and open questions. The groundwork bootstrap and a new contributor read it first |
 | `.claude/CLAUDE.md` | A short file for Claude Code: what the project is, `@docs/design.md`, and the conventions it cannot discover. It is under `.claude/` because a plugin repository must not have a `CLAUDE.md` at its root. Official guidance is to keep it under 200 lines and to leave out what Claude can read from the code ([Anthropic: memory](https://code.claude.com/docs/en/memory), [best practices](https://code.claude.com/docs/en/best-practices)) |
 | `.claude/rules/sandbox-tests.md` | Not gated: the three rules that keep tests working under the sandbox, the same in every repository and refreshed by the template sync, see [Sandbox prerequisites](#sandbox-prerequisites) |
-| `.claude/settings.json` | Wires the six guard hooks from the start, so they work from the first push and no pull request is needed to turn them on. Each repository then adds its own settings, so the file is never synced: the baseline item `Claude settings: starter hooks` reports a repository that stops wiring one of the guards |
+| `.claude/settings.json` | Wires the two org hooks (the worktree and sign-off guards) from the start, so they work from the first push and no pull request is needed to turn them on. The groundwork bootstrap adds and wires its own guards after it. Each repository then adds its own settings, so the file is never synced: the baseline item `Claude settings: starter hooks` reports a repository that stops wiring one of the two |
 | `SECURITY.md` | Gated because the baseline reports its unfilled prompts as drift (`security policy: placeholders`), and on a public repository a later pull request to fix them is blocked by the red `verify`. The first real trial run showed it |
 | `README.md`, `ROADMAP.md` | Filled in by the owner instead of left with placeholders ([GitHub: About READMEs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes)) |
 
@@ -498,7 +498,7 @@ compares each consumer's copy with the template, read-only, and
 are behind their templates**. The issue and the job summary hold **counts only**
 (`--public`): how many copies are behind and in how many repositories, never which
 one. The repository is public and a name would tell an outsider where to aim. Run
-`node bin/template-sync.mjs` with `gh` access for the full comparison. Seventeen
+`node bin/template-sync.mjs` with `gh` access for the full comparison. Eleven
 verbatim starters are compared the same way, see [Starters](#starters).
 
 The log of `template-sync.yml` follows the same rule, and a test drives both scripts
@@ -580,23 +580,27 @@ trigger it.
 
 ### Starters
 
-Seventeen verbatim files from `files/` are compared the same way: `CODEOWNERS`,
+Eleven verbatim files from `files/` are compared the same way: `CODEOWNERS`,
 `editorconfig`, `gitattributes`, `gitleaks.toml`, `policies.yml` and
 `scancode-config.yml` (the ScanCode license policy and ignored paths; a copy
 that lists its own ignored paths is custom and stays as it is),
 `sandbox-tests.md` (the test rules, written to `.claude/rules/sandbox-tests.md`,
 see [Sandbox prerequisites](#sandbox-prerequisites)), `guard-shared-checkout.mjs`
 (the worktree guard), `require-signoff.sh` (the sign-off guard),
-`guard-secret-writes.mjs`, `guard-double-background.mjs`,
-`guard-shell-portability.mjs`, `guard-git-push-signed.mjs`,
-`signed-range.mjs` (its helper), `check-plugin-metadata.mjs` (a plugin's
-manifest parity check, at `tools/ci/`), `vitest-summary.mjs` (the Vitest
-job-summary reporter) and `working-tracker-items.md` (the Claude Code skill
-that takes a tracker item from reading to close-out, written to
+`check-plugin-metadata.mjs` (a plugin's manifest parity check, at `tools/ci/`)
+and `working-tracker-items.md` (the Claude Code skill that takes a tracker item
+from reading to close-out, written to
 `.claude/skills/working-tracker-items/SKILL.md`), see
-[Claude Code guards](#claude-code-guards) and
-[Test reports](#test-reports). A repository may keep one at
-a few paths (`CODEOWNERS` at `.github/`, the root or `docs/`). They are listed
+[Claude Code guards](#claude-code-guards).
+
+`m3l-groundwork` owns the other guards (`guard-secret-writes.mjs`,
+`guard-double-background.mjs`, `guard-shell-portability.mjs`,
+`guard-git-push-signed.mjs`), the push guard's helper `signed-range.mjs` and the
+Vitest reporter `vitest-summary.mjs`. A repository gets and updates them through
+the groundwork bootstrap and `--update`, never through this sync, so two sources
+cannot hand out two versions of one file (tracker: M3L-315).
+
+A repository may keep a starter at a few paths (`CODEOWNERS` at `.github/`, the root or `docs/`). They are listed
 under `starters` in `sync.json`, and the first path is where a new repository
 gets the file, which `bin/sync-parity.mjs` checks against `bootstrap.json`.
 `check-plugin-metadata.mjs` is the exception: `bootstrap.json` excludes it with a
@@ -607,12 +611,13 @@ is also how `m3l-mentor` and `m3l-groundwork` show their `ci.yml` as the
 `verify` copy.
 
 Two optional keys keep a refresh from doing harm. A starter may list `requires`
-(the push guard requires `signed-range.mjs`, which it imports): it is refreshed
+(the starters it imports or cannot work without; none does today, since the push
+guard and its helper moved to `m3l-groundwork`): it is refreshed
 only when every starter it needs, in the same repository, is current or is
-refreshed in the same run. Beside a helper that is custom, missing or skipped it
+refreshed in the same run. Beside a needed starter that is custom, missing or skipped it
 is held back (`H4` in the table, `HELD` in the data), nothing is written for it,
-and the findings (the local run, never the public issue) say so: `m3l-x: .claude/hooks/guard-git-push-signed.mjs is 4
-versions behind its starter, but is not refreshed: bin/lib/signed-range.mjs is
+and the findings (the local run, never the public issue) say so: `m3l-x: GUARD is 4
+versions behind its starter, but is not refreshed: HELPER is
 custom. Refresh the pair together by hand`. A repository may also leave a
 template or starter out for good with `repos.<name>.skip` (a list of names): it
 is not read, written or reported (`skip` in the table), which is how a repository
@@ -620,11 +625,11 @@ that keeps its own version on purpose says so. `bin/sync-parity.mjs` fails on a
 `requires` that names no starter, and on a `skip` that names neither a template
 nor a starter.
 
-A repository may also keep extra verbatim copies of a starter, its twins:
-`m3l-groundwork` emits a project from `templates/core`, which holds a copy of each
-guard and of the push guard's helper beside the one the repository runs itself, and
-its own test requires the two to match. `repos.<name>.twins` maps a starter to a
-list of paths (`"signed-range.mjs": ["templates/core/bin/lib/signed-range.mjs"]`).
+A repository may also keep extra verbatim copies of a starter, its twins, such as a
+template folder it emits projects from. No repository lists any today:
+`m3l-groundwork` kept its guard twins under `templates/core` until it took the
+guards over (tracker: M3L-315). `repos.<name>.twins` maps a starter to a
+list of paths (`"STARTER": ["templates/core/PATH"]`).
 Each twin is a unit of its own, shown as `STARTER+1`, `STARTER+2` in the table, and
 refreshed exactly like the starter's main copy: the same history decides whether
 it is stale (only an older version is, so a twin that someone edited stays
@@ -632,8 +637,7 @@ custom), it keeps the header it has or none, and `bin/template-sync-pr.sh` sends
 its path because `sync.json` names it.
 
 A twin is refreshed on its own, even when the main copy of the same starter in that
-repository is custom. A repository that pins the two to match (`m3l-groundwork`'s
-`org-guard-starters` test) then sees its CI fail on the sync pull request, which is
+repository is custom. A repository that pins the two to match then sees its CI fail on the sync pull request, which is
 visible and is the point: someone brings the other copy up to date. A twin of a
 starter that `requires` another waits for the twin of that one, and the two are paired
 by position in their lists, so list a guard's twin and its helper's twin at the same
@@ -1313,10 +1317,10 @@ summary appends one totals-only block for every Vitest process. A job that runs
 the unit suite and the end-to-end suite, where those tests run `pnpm verify` in
 generated projects, ends up with a stack of identical blocks that say nothing
 about what failed or what is slow. A repository whose tests run on Vitest uses
-the `vitest-summary.mjs` starter instead: one block per run, titled by what it
-is.
+the `vitest-summary.mjs` reporter instead: one block per run, titled by what it
+is. `m3l-groundwork` owns it (tracker: M3L-315).
 
-Copy `files/vitest-summary.mjs` to `tools/ci/vitest-summary.mjs` and list it in
+The groundwork bootstrap writes it to `tools/ci/vitest-summary.mjs`. List it in
 `vitest.config.ts`. Setting `reporters` turns the automatic `github-actions`
 reporter off, so it is listed again with its summary off, which keeps the pull
 request annotations:
@@ -1361,12 +1365,9 @@ used. There is no italic text, at most one alert and never `[!CAUTION]`, and
 every number column is right-aligned. A report over 900 KiB keeps the table and
 drops the details, since GitHub caps a step summary at 1 MiB.
 
-A new repository gets the file at `tools/ci/vitest-summary.mjs`, as with every
-starter, whether or not its tests run on Vitest: a starter cannot require that.
-A repository that does not use Vitest deletes it, or lists it under
-`repos.<name>.skip` in `sync.json`. It is under `starters` in `sync.json`, so the
-template sync refreshes a copy at `tools/ci/` (and a twin that `m3l-groundwork`
-keeps under `templates/core`) like any other starter.
+The groundwork `--update` keeps a copy current. It is not a starter here, so
+neither `bootstrap.json` nor the template sync writes it, and two sources cannot
+hand out two versions of it.
 
 ## Claude Code plugins
 
@@ -1406,10 +1407,10 @@ identical apart from its header, as `repair-core-bare.mjs` does.
 
 | Hook | Blocks | Needs |
 | ---- | ------ | ----- |
-| `guard-secret-writes.mjs` | A write (`Write`, `Edit`, `NotebookEdit`) that puts a real secret on disk | Node only; the starter `files/guard-secret-writes.mjs`, see [Other guards](#other-guards) |
-| `guard-double-background.mjs` | A Bash call that backgrounds a command twice (`run_in_background` plus `&` or `nohup`) | Node only; the starter `files/guard-double-background.mjs` |
-| `guard-shell-portability.mjs` | A Bash call that is certain to fail in zsh or on macOS (see [Shell portability guard](#shell-portability-guard)) | Node only; the starter `files/guard-shell-portability.mjs` |
-| `guard-git-push-signed.mjs` | A `git push` with an unsigned outgoing commit, where signing is on | `bin/lib/signed-range.mjs` or `.claude/hooks/lib/signed-range.mjs`, the starter `files/signed-range.mjs`; the starter `files/guard-git-push-signed.mjs` |
+| `guard-secret-writes.mjs` | A write (`Write`, `Edit`, `NotebookEdit`) that puts a real secret on disk | Node only; from the groundwork bootstrap, see [Other guards](#other-guards) |
+| `guard-double-background.mjs` | A Bash call that backgrounds a command twice (`run_in_background` plus `&` or `nohup`) | Node only; from the groundwork bootstrap |
+| `guard-shell-portability.mjs` | A Bash call that is certain to fail in zsh or on macOS (see [Shell portability guard](#shell-portability-guard)) | Node only; from groundwork's `harness-extras` pack |
+| `guard-git-push-signed.mjs` | A `git push` with an unsigned outgoing commit, where signing is on | `bin/lib/signed-range.mjs` or `.claude/hooks/lib/signed-range.mjs`; both from the groundwork bootstrap |
 | `require-signoff.sh` | A `git commit` without `-s` | `jq` or `perl`; the starter `files/require-signoff.sh`, see [Sign-off guard](#sign-off-guard) |
 | `guard-shared-checkout.mjs` | An edit, a `git commit` or a new branch in a repository's main checkout | Node only; the starter `files/guard-shared-checkout.mjs`, see [Worktree guard](#worktree-guard) |
 
@@ -1457,12 +1458,15 @@ repository's own hook, and `tests/harness-signoff.test.mjs` runs it.
 ### Other guards
 
 `guard-secret-writes.mjs`, `guard-double-background.mjs`,
-`guard-shell-portability.mjs` and `guard-git-push-signed.mjs` are starters too,
-with `signed-range.mjs` (the helper of the push guard). A new repository gets it
-in `bin/lib/`; the sync also finds and refreshes a copy at `.claude/hooks/lib/`, where
-a repository whose root is a plugin has no `bin/`. The copy in this repository is the one that runs and the one
-`tests/harness-starter.test.mjs` compares with the starter. A new repository gets all of them wired
-by `files/claude-settings.json`; an existing one wires each in
+`guard-shell-portability.mjs` and `guard-git-push-signed.mjs`, with
+`signed-range.mjs` (the helper of the push guard), are not starters here:
+`m3l-groundwork` owns them (tracker: M3L-315). Its bootstrap writes and wires
+them, and its `--update` keeps them current; this repository neither bootstraps
+nor syncs them, so two sources cannot hand out two versions. The helper lives in
+`bin/lib/`, or at `.claude/hooks/lib/` where a repository whose root is a plugin
+has no `bin/`. `files/claude-settings.json` wires only the two org hooks, so a
+new repository never names a script it does not have yet. A repository that
+wires one by hand puts it in
 `.claude/settings.json`: the secret guard inside a `Write|Edit|NotebookEdit`
 matcher (a notebook edit names its file `notebook_path` and carries
 `new_source`, which the guard reads like `file_path` and `content`), the other
@@ -1622,15 +1626,10 @@ What the guards read, so a change to them can be judged:
 - **Push guard and its helper are one unit.** `guard-git-push-signed.mjs` loads
   `signed-range.mjs` from `bin/lib/` or, where the root is a plugin and keeps no
   `bin/`, from `.claude/hooks/lib/` (the first copy that serves it wins). The sync reads
-  only the first copy it finds, so keep one copy, not two. The template sync refreshes
-  each file on its own. A guard beside a helper that is missing or older does not crash (under
+  only the first copy it finds, so keep one copy, not two. A guard beside a helper that is missing or older does not crash (under
   `onFailure: "block"` that would refuse every `Bash` call): it blocks a command
   that looks like a push, saying to refresh both files, and lets any other command
-  through. They are refreshed together: `guard-git-push-signed.mjs` lists
-  `signed-range.mjs` under `requires` in `sync.json`, so the sync never refreshes
-  the guard in a repository whose helper is custom or missing (a finding says so),
-  and refreshes both when both are stale. A repository that keeps its own helper
-  refreshes the pair by hand, or lists the guard under `skip`.
+  through. The groundwork `--update` refreshes the pair together.
 
 ### Shell portability guard
 
