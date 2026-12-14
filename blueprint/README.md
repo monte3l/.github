@@ -498,7 +498,7 @@ compares each consumer's copy with the template, read-only, and
 are behind their templates**. The issue and the job summary hold **counts only**
 (`--public`): how many copies are behind and in how many repositories, never which
 one. The repository is public and a name would tell an outsider where to aim. Run
-`node bin/template-sync.mjs` with `gh` access for the full comparison. Fourteen
+`node bin/template-sync.mjs` with `gh` access for the full comparison. Seventeen
 verbatim starters are compared the same way, see [Starters](#starters).
 
 The log of `template-sync.yml` follows the same rule, and a test drives both scripts
@@ -580,14 +580,17 @@ trigger it.
 
 ### Starters
 
-Fourteen verbatim files from `files/` are compared the same way: `CODEOWNERS`,
-`editorconfig`, `gitattributes`, `gitleaks.toml`, `sandbox-tests.md` (the test
-rules, written to `.claude/rules/sandbox-tests.md`, see
-[Sandbox prerequisites](#sandbox-prerequisites)), `guard-shared-checkout.mjs`
+Seventeen verbatim files from `files/` are compared the same way: `CODEOWNERS`,
+`editorconfig`, `gitattributes`, `gitleaks.toml`, `policies.yml` and
+`scancode-config.yml` (the ScanCode license policy and ignored paths; a copy
+that lists its own ignored paths is custom and stays as it is),
+`sandbox-tests.md` (the test rules, written to `.claude/rules/sandbox-tests.md`,
+see [Sandbox prerequisites](#sandbox-prerequisites)), `guard-shared-checkout.mjs`
 (the worktree guard), `require-signoff.sh` (the sign-off guard),
 `guard-secret-writes.mjs`, `guard-double-background.mjs`,
 `guard-shell-portability.mjs`, `guard-git-push-signed.mjs`,
-`signed-range.mjs` (its helper), `vitest-summary.mjs` (the Vitest
+`signed-range.mjs` (its helper), `check-plugin-metadata.mjs` (a plugin's
+manifest parity check, at `tools/ci/`), `vitest-summary.mjs` (the Vitest
 job-summary reporter) and `working-tracker-items.md` (the Claude Code skill
 that takes a tracker item from reading to close-out, written to
 `.claude/skills/working-tracker-items/SKILL.md`), see
@@ -595,7 +598,10 @@ that takes a tracker item from reading to close-out, written to
 [Test reports](#test-reports). A repository may keep one at
 a few paths (`CODEOWNERS` at `.github/`, the root or `docs/`). They are listed
 under `starters` in `sync.json`, and the first path is where a new repository
-gets the file, which `bin/sync-parity.mjs` checks against `bootstrap.json`. A
+gets the file, which `bin/sync-parity.mjs` checks against `bootstrap.json`.
+`check-plugin-metadata.mjs` is the exception: `bootstrap.json` excludes it with a
+reason, because only a plugin copies it, so it has no bootstrap path to match. The
+sync refreshes a plugin's stale copy and never adds one to another repository. A
 repository that keeps a file elsewhere says so under `repos.<name>.paths`, which
 is also how `m3l-mentor` and `m3l-groundwork` show their `ci.yml` as the
 `verify` copy.
@@ -1376,7 +1382,7 @@ and a second one splits each plugin's install id.
 | A release is a tag `<name>--vX.Y.Z`, the form `claude plugin tag` uses, created by the shared release workflow | The tags ruleset and immutable releases stop the tag from moving, and the catalog pins it. `m3l-groundwork` is the exception: its plugin version mirrors the CLI, so its tag is `@monte3l/groundwork@X.Y.Z` |
 | The README's Quickstart, Settings and Manage sections give every command as both `claude plugin …` and `/plugin …` | Users install from a shell script or from a session, and should not have to translate. A plugin with `userConfig` options lists them in Settings with the ways to set them, and never shows a secret passed on the command line |
 | `claude plugin validate --strict .` runs in the repository's `verify` | A manifest error should fail before a release, not after |
-| `tools/ci/check-plugin-metadata.mjs` (the starter `files/check-plugin-metadata.mjs`, never in the plugin root's `bin/`) runs in the repository's `verify`, with `GH_TOKEN: ${{ github.token }}`: `description` equals the GitHub description, and `keywords`, if set, equal the GitHub topics | A plugin's top-level `bin/` is not a place for CI tools. The plugins reference says of it: "Files here are on the Bash tool's PATH while the plugin is enabled, so Claude runs them as bare commands. claude.ai and Cowork don't install a plugin that has this directory". A CI script there would be on every user's PATH, and a plugin with the directory does not install on claude.ai. The baseline item looks for the file name in a workflow, so any folder outside `bin/` satisfies it. Claude Code's plugin reference makes `description`, `keywords` and `author` optional and ties none of them to GitHub, so `validate` cannot catch a manifest that drifted from the repository, the org site and the catalog entry. Four such fixes landed after the merge. The check compares with the live repository: change the GitHub setting first (`gh repo edit`), then the manifest, then re-run the check. The baseline already holds the GitHub side to `projects.json` |
+| `tools/ci/check-plugin-metadata.mjs` (the starter `files/check-plugin-metadata.mjs`, never in the plugin root's `bin/`) runs in the repository's `verify`, with `GH_TOKEN: ${{ github.token }}`: `description` equals the GitHub description, and `keywords`, if set, equal the GitHub topics | A plugin's top-level `bin/` is not a place for CI tools. The plugins reference says of it: "Files here are on the Bash tool's PATH while the plugin is enabled, so Claude runs them as bare commands. claude.ai and Cowork don't install a plugin that has this directory". A CI script there would be on every user's PATH, and a plugin with the directory does not install on claude.ai. The baseline item looks for the file name in a workflow, so any folder outside `bin/` satisfies it. Claude Code's plugin reference makes `description`, `keywords` and `author` optional and ties none of them to GitHub, so `validate` cannot catch a manifest that drifted from the repository, the org site and the catalog entry. Four such fixes landed after the merge. The check compares with the live repository: change the GitHub setting first (`gh repo edit`), then the manifest, then re-run the check. The baseline already holds the GitHub side to `projects.json`. The template sync refreshes a copy at `tools/ci/` that falls behind the starter, see [Starters](#starters) |
 | `author` is `{ "name": "Enrico Lionello" }`, and `keywords` is set | Guidance, not checked. `author.name` is the only required part of `author`; the other plugins carry just the name, and one adds an email. `keywords` is discovery tags, and a set that equals the topics gives search the same words everywhere |
 | No `CLAUDE.md` at the plugin root; keep it in `.claude/` | `validate --strict` warns about a root `CLAUDE.md`, and Claude Code does not load it from a plugin |
 | Listing is a pull request to `m3l-plugins` that adds an entry pinned to the tag and its full commit SHA, with a `homepage` on `monte3l.com` and a `description` identical to `plugin.json` | `bin/check-catalog.mjs` fails the pull request otherwise |

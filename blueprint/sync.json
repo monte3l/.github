@@ -102,6 +102,12 @@
         ".claude/hooks/require-signoff.sh"
       ]
     },
+    "check-plugin-metadata.mjs": {
+      "mode": "managed",
+      "paths": [
+        "tools/ci/check-plugin-metadata.mjs"
+      ]
+    },
     "vitest-summary.mjs": {
       "mode": "managed",
       "paths": [
@@ -112,6 +118,18 @@
       "mode": "managed",
       "paths": [
         ".claude/skills/working-tracker-items/SKILL.md"
+      ]
+    },
+    "policies.yml": {
+      "mode": "managed",
+      "paths": [
+        "policies.yml"
+      ]
+    },
+    "scancode-config.yml": {
+      "mode": "managed",
+      "paths": [
+        "scancode-config.yml"
       ]
     }
   },

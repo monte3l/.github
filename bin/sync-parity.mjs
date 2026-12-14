@@ -9,7 +9,8 @@
  * `blueprint/projects.json`; a flag nobody declared; a `sync:if` block in a
  * template that is not closed, or names an undeclared flag; or, for a starter, a
  * file that is not in `blueprint/files/`, a path that could leave the repository,
- * or a first path that is not where `bootstrap.json` writes it; a `requires` that
+ * or a first path that is not where `bootstrap.json` writes it (a starter that `bootstrap.json`
+ * excludes with a reason has no such path to match); a `requires` that
  * names no starter, a repository `skip` that names neither a template nor a starter, and a
  * repository `twins` entry that names no starter or lists a path twice or one already taken.
  *
@@ -90,6 +91,9 @@ export default async function parity({ root }) {
   // Read only when there is a starter, so a tree without any does not need the file.
   const bootstrap = Object.keys(starters).length === 0 ? null : JSON.parse(await read("blueprint/bootstrap.json"));
   const bootstrapped = new Map((bootstrap?.starters ?? []).map((entry) => [entry.from, entry.to]));
+  // A file bootstrap.json leaves out with a reason (the plugin metadata check, which only a plugin copies) can
+  // still be a starter: the sync refreshes a stale copy where one exists, and a new repository gets none.
+  const excluded = new Set((bootstrap?.excluded ?? []).map((entry) => entry.from));
   for (const [name, entry] of Object.entries(starters)) {
     const where = `blueprint/sync.json: the starter "${name}"`;
     if (name in config.templates) problems.push(`${where} has the name of a workflow template, so a path override for it would be ambiguous`);
@@ -113,8 +117,9 @@ export default async function parity({ root }) {
     for (const p of entry.paths) problems.push(...pathProblems(where, p));
     if (new Set(entry.paths).size !== entry.paths.length) problems.push(`${where} lists a path twice`);
     const target = bootstrapped.get(`blueprint/files/${name}`);
-    if (target === undefined) problems.push(`${where} is not a starter in blueprint/bootstrap.json, so a new repository would not get it`);
-    else if (target !== entry.paths[0]) problems.push(`${where} has "${entry.paths[0]}" as its first path, but bootstrap.json writes it to "${target}"`);
+    if (target === undefined) {
+      if (!excluded.has(`blueprint/files/${name}`)) problems.push(`${where} is not a starter in blueprint/bootstrap.json, so a new repository would not get it, nor excluded there with a reason`);
+    } else if (target !== entry.paths[0]) problems.push(`${where} has "${entry.paths[0]}" as its first path, but bootstrap.json writes it to "${target}"`);
   }
   for (const [repo, entry] of Object.entries(config.repos)) {
     if (!projects.has(repo)) problems.push(`blueprint/sync.json: "repos" lists "${repo}", which is not in blueprint/projects.json`);

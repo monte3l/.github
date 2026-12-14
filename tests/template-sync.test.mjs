@@ -214,4 +214,21 @@ jobs:
   eq("a tie goes to the newest version, so it does not lag", lags("name: L\nother: 1\n", "name: L\nnew: 1\n", ["name: L\nold: 1\n"]), false);
 }
 
+console.log("--- the ScanCode config files are managed starters in every consumer (tracker: M3L-312)");
+{
+  const { readFileSync } = await import("node:fs");
+  const config = JSON.parse(readFileSync(new URL("../blueprint/sync.json", import.meta.url), "utf8"));
+  for (const repo of Object.keys(config.repos)) {
+    for (const name of ["policies.yml", "scancode-config.yml"]) {
+      const unit = unitsFor(config, repo).find((u) => u.name === name);
+      eq(`${repo}: ${name} is a managed starter at the root`, unit && { kind: unit.kind, managed: unit.managed, paths: unit.paths, skipped: unit.skipped }, { kind: "starter", managed: true, paths: [name], skipped: false });
+    }
+  }
+  // A copy with its own ignored paths is a person's work and stays custom; an older verbatim copy is refreshed.
+  const scancode = readFileSync(new URL("../blueprint/files/scancode-config.yml", import.meta.url), "utf8");
+  const older = scancode.replace('  - "design/source/brand/*"\n', "");
+  eq("an older verbatim scancode-config.yml is stale", classify(older, scancode, [older]), { state: "STALE", back: 1 });
+  eq("a scancode-config.yml with its own ignored path is custom", classify(`${scancode}  - "tests/fixtures/licenses.txt"\n`, scancode, [older]).state, "CUSTOM");
+}
+
 console.log(failed ? `\n${failed} FAILED` : "\nALL CLASSIFIER CASES BEHAVE"); process.exit(failed ? 1 : 0);
