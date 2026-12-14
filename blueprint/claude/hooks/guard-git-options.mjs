@@ -35,6 +35,10 @@
  *   - merge, rebase, pull, cherry-pick, revert: `--strategy` (and `-s` where it means that) naming
  *     anything but a built-in strategy, because git runs `git-merge-NAME` from the path
  *   - an argument built from an expansion that could be one of those options
+ *
+ * Denied whatever the options: `git commit` or `git push` chained with another command in the same call
+ * (`&&`, `||`, `;`, `|`, `&`, a new line). The sandbox exclusion matches the whole call, so the chained form runs
+ * sandboxed and fails; the reason says to run it as a call of its own (tracker: M3L-268).
  */
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -256,7 +260,14 @@ export function parse(src, depth = 0) {
     if (words.length > 0) commands.push(words);
     words = [];
   };
-  const nested = (body) => commands.push(...parse(body, depth + 1));
+  // A command from a `$( )`, backtick or here-document body is marked `nested`: it runs inside a word of
+  // another command, so it does not make the call a chain (chainProblem)
+  const nested = (body) => {
+    for (const c of parse(body, depth + 1)) {
+      c.nested = true;
+      commands.push(c);
+    }
+  };
   /**
    * The index of the last `)` of the arithmetic command `(( ... ))` at `at`, or -1 when it is not one. Bash's
    * rule: it is arithmetic only when the `)` that closes the second `(` is at once followed by another `)`.
@@ -787,6 +798,41 @@ function inspectScript(script, ctx, depth) {
   return null;
 }
 
+/** The git subcommands that may not share a call with another command (tracker: M3L-268). */
+export const ALONE_SUBCOMMANDS = ["commit", "push"];
+
+/** The subcommand of a git command's arguments: the first word that is no global option, or null. */
+function subcommand(args) {
+  for (let j = 0; j < args.length; j++) {
+    const w = args[j];
+    if (w.dynamic) return null;
+    if (w.value === "-C" || w.value === "-c" || GLOBAL_WITH_VALUE.includes(w.value)) j++;
+    else if (!w.value.startsWith("-")) return w.value;
+  }
+  return null;
+}
+
+/**
+ * A `git commit` or `git push` chained with another command in one call (`&&`, `||`, `;`, `|`, `&` or a new
+ * line), or null. The sandbox exclusions (`git commit *`, `git push *`) match the whole call, so a chained one
+ * runs inside the sandbox, where signing and the push credentials are out of reach. A command substitution
+ * or here-document inside the git command (`-m "$(cat <<EOF ...)"`) is part of it and does not count.
+ */
+function chainProblem(commands) {
+  const top = commands.filter((c) => !c.nested);
+  if (top.length < 2) return null;
+  for (const words of top) {
+    const { i } = leading(words);
+    const head = words[i];
+    if (!head || head.dynamic || head.value.split("/").pop() !== "git") continue;
+    const sub = subcommand(words.slice(i + 1));
+    if (ALONE_SUBCOMMANDS.includes(sub)) {
+      return `git ${sub} is chained with another command in this call (&&, ||, ;, |, & or a new line). The sandbox exclusion for git ${sub} matches only a call that is git ${sub} alone, so this one would run sandboxed and fail. Run each command as its own Bash call: a cd or git add first, then git ${sub} by itself, and read its output in the next call instead of piping it`;
+    }
+  }
+  return null;
+}
+
 /**
  * Judge one Bash command.
  * @param {string} command
@@ -796,7 +842,7 @@ function inspectScript(script, ctx, depth) {
 export function evaluate(command, where = {}) {
   try {
     const ctx = { env: [], dirs: [], moved: false, cwd: where.cwd || process.cwd(), home: where.home || process.env.HOME || homedir() };
-    return { deny: inspectScript(command, ctx, 0) };
+    return { deny: inspectScript(command, ctx, 0) ?? chainProblem(parse(command)) };
   } catch {
     return { deny: /\bgit\b/.test(command) ? "git is in a command this hook cannot read completely, so it cannot judge it" : null };
   }

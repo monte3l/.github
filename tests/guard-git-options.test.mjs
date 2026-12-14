@@ -244,18 +244,18 @@ describe("guard-git-options: what a text match cannot see", () => {
       "echo $((1 << 2)) && git status",
       "((n = 1 << 3))\ngit status",
       'git commit -s -m "$(( 1 << 2 ))"',
-      "git commit -s -m \"$(( 2 << 1 ))\"\ngit status",
+      "git tag -a v1 -m \"$(( 2 << 1 ))\"\ngit status",
     ]) allowed(cmd);
   });
 
   it("finds the end of a substitution the way bash does: ANSI-C quotes, nested quotes, backticks (security review)", () => {
     // $'a\')b' is the text a')b, so the paren inside it does not close anything
-    allowed("git commit -s -m \"$(echo $'a\\')b')\" && git status");
+    allowed("git tag -a v1 -m \"$(echo $'a\\')b')\" && git status");
     allowed("git commit -s -m \"$(echo $'x\\'' )\"");
     // the quotes of a substitution inside double quotes are its own
-    allowed('git commit -s -m "$(echo "$(echo ")")")" && git status');
+    allowed('git tag -a v1 -m "$(echo "$(echo ")")")" && git status');
     // a paren in a backtick body is part of that body
-    allowed("git commit -s -m \"$(echo `echo ')'`)\" && git status");
+    allowed("git tag -a v1 -m \"$(echo `echo ')'`)\" && git status");
     // and what follows is still read, so a command after such a construct is seen
     denied("echo $(echo $'a\\')b')\ngit rebase -x evil main");
     denied('echo "$(echo "$(echo ")")")"; git rebase -x evil main');
@@ -499,7 +499,7 @@ describe("guard-git-options: parser edge cases (security review)", () => {
 
   it("allows an ordinary commit message in a here-document, with quotes and parentheses in it", () => {
     allowed("git commit -s -m \"$(cat <<'EOF'\nfix: don't break it (really)\n\nIt's \"fine\" now.\nEOF\n)\"");
-    allowed("git commit -s -m \"$(cat <<'EOF'\nfix: x\nEOF\n)\" && git status");
+    allowed("git tag -a v1 -m \"$(cat <<'EOF'\nfix: x\nEOF\n)\" && git status");
   });
 
   it("denies a variable that makes git read another config, write another file or trace somewhere", () => {
@@ -531,6 +531,50 @@ describe("guard-git-options: parser edge cases (security review)", () => {
   it("does not trust an option that takes its value only sometimes", () => {
     for (const cmd of ["git pull -j $X", "git fetch --jobs $X origin", "git fetch -j $X origin"]) denied(cmd);
     allowed("git fetch -j 4 origin");
+  });
+});
+
+// M3L-268: the exclusion `git commit *` matches the whole call, so a chained commit or push runs sandboxed and fails.
+describe("guard-git-options: git commit and git push run as a call of their own", () => {
+  const reason = (cmd) => evaluate(cmd, WHERE).deny ?? "";
+
+  it("denies a commit or push chained with &&, ||, ;, |, & or a new line, with the fix in the reason", () => {
+    for (const cmd of [
+      "git add . && git commit -s -m x",
+      "git commit -s -m x && git push",
+      "cd /root/app && git commit -s -m x",
+      "git commit -s -m x; git status",
+      "git push -u origin main 2>&1 | tail -5",
+      "git commit -s -m x || true",
+      "git push & wait",
+      "git status\ngit commit -s -m x",
+      "(cd sub && git push)",
+      "git -C sub commit -s -m x && git log -1",
+      "/usr/bin/git push origin main | cat",
+      "env -C ../repo git commit -s -m x; echo done",
+    ]) denied(cmd);
+    assert.match(reason("git add . && git commit -s -m x"), /git commit is chained .* Run each command as its own Bash call/);
+    assert.match(reason("git push 2>&1 | tail"), /^git push is chained/);
+  });
+
+  it("allows a plain call, a message built in a substitution or here-document, and chains of other git commands", () => {
+    for (const cmd of [
+      "git commit -s -m x",
+      "git push -u origin claude/x",
+      "git commit -s -m \"$(cat <<'EOF'\nfix: x\n\nBody.\nEOF\n)\"",
+      "git commit -s -F - <<'EOF'\nfix: x\nEOF",
+      "git commit -s -m \"$(printf 'a\\nb'; echo c)\"",
+      "git push origin main 2>&1",
+      "git push &",
+      "git status && git log -1 && git diff",
+      "git add a b && git status",
+      "echo git commit && ls",
+      "git log --grep commit | head",
+    ]) allowed(cmd);
+  });
+
+  it("judges the options first, so a dangerous option keeps its own reason", () => {
+    assert.match(reason("git push --receive-pack=evil && echo"), /receive-pack|helper|program/);
   });
 });
 
