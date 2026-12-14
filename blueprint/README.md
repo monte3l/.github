@@ -1973,8 +1973,9 @@ runs commands unsandboxed, which `failIfUnavailable` turns into a startup
 failure. Docker, Chromium and rootless Podman do not work inside the sandbox.
 Tools that ignore proxy variables (database clients, plain `ssh`, UDP tools)
 fail too. So does Node's built-in `fetch`, which tries direct DNS and fails with
-`ENOTFOUND`; `NODE_USE_ENV_PROXY=1` on that one command makes it use the proxy
-(Node's documentation, not Anthropic's). Do not set it globally: the test suites'
+`ENOTFOUND` on macOS or `EAI_AGAIN` on Linux; `NODE_USE_ENV_PROXY=1` on that one
+command makes it use the proxy (Node's documentation, not Anthropic's). The proxy
+still refuses a host the sandbox does not allow. Do not set it globally: the test suites'
 stub servers on `127.0.0.1` would then go through the proxy. Claude Code sets `$TMPDIR` to a directory the sandbox can write, but
 on macOS a `mktemp` with no template ignores it and writes under
 `/var/folders`, which is refused: see the Shell scripts rule above. A test
