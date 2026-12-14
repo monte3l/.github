@@ -190,6 +190,7 @@ bin/new-repo.sh m3l-NAME --kind plugin                       # from the worktree
 
 For `--kind plugin`, also copy `blueprint/files/check-plugin-metadata.mjs` from `.github` to
 `tools/ci/` in the folder by hand (never to the plugin root's `bin/`, see [Claude Code plugins](README.md#claude-code-plugins)).
+From then on the template sync refreshes that copy when it falls behind the starter.
 Run it from `verify`, with `claude plugin validate --strict .`, when `verify` gets its real checks (that is not
 scaffolding): the baseline reports `plugin: validate` and `plugin: metadata check` until both run.
 
