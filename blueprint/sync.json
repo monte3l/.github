@@ -50,6 +50,12 @@
         ".gitleaks.toml"
       ]
     },
+    "sandbox-tests.md": {
+      "mode": "managed",
+      "paths": [
+        ".claude/rules/sandbox-tests.md"
+      ]
+    },
     "guard-shared-checkout.mjs": {
       "mode": "managed",
       "paths": [

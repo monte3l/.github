@@ -35,7 +35,7 @@ in `m3l-groundwork`.
 | `issue-types.json`       | The organization's six issue types (Bug, Feature, Task, Gap, Debt, Verify). A record: issue types are an org setting, so nothing applies it |
 | `../.github/workflows/bestpractices-sync.yml`, `../bin/bestpractices-sync.mjs`, `../bin/lib/bestpractices.mjs`, `../bin/bestpractices-sync-pr.sh` | The daily run that keeps each registered project's `.bestpractices.json` and its bestpractices.dev answers in step. It publishes counts only. See [OpenSSF Best Practices sync](#openssf-best-practices-sync) |
 | `docs-site.md`           | The docs site standard, the Cloudflare one-time setup and the runbook. See [Docs site](#docs-site) |
-| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `guard-secret-writes.mjs`, `guard-double-background.mjs`, `guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and `signed-range.mjs` (see [Other guards](#other-guards)), `vitest-summary.mjs` (a Vitest repository's job-summary reporter, see [Test reports](#test-reports)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here) and `claude-settings.json` (the `.claude/settings.json` that wires the six guards; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
+| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `guard-secret-writes.mjs`, `guard-double-background.mjs`, `guard-shell-portability.mjs`, `guard-git-push-signed.mjs` and `signed-range.mjs` (see [Other guards](#other-guards)), `vitest-summary.mjs` (a Vitest repository's job-summary reporter, see [Test reports](#test-reports)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `sandbox-tests.md` (the test rules for `.claude/rules/`, see [Sandbox prerequisites](#sandbox-prerequisites)) and `claude-settings.json` (the `.claude/settings.json` that wires the six guards; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
 | `environments.example.json` | An example `npm-publish` environment. Not applied by the script: it needs real reviewer ids            |
 | `claude/managed-settings.json` | The Claude Code policy for the whole Claude Team organization, pasted into the admin console by an Owner. Never applied by the script. Its `hooks` block is generated from `claude/hooks/` by `bin/managed-hook.mjs`. See [Claude Code managed settings](#claude-code-managed-settings) |
 | `claude/hooks/guard-git-options.mjs`, `claude/hooks/guard-repo-scope.mjs`, `../bin/managed-hook.mjs` | The sources of the two managed hooks (git options, and keeping writes inside a repository), and the script that embeds them in `claude/managed-settings.json` (`--write`) or checks that the embedded copies are the sources (`--check`, part of `bin/check.mjs`). Edit the sources, never the embedded commands. See [Claude Code managed settings](#claude-code-managed-settings) |
@@ -123,6 +123,7 @@ lists which. This is what makes the order work:
 | --- | --- |
 | `docs/design.md` | The project brief: context, goals, non-goals, users, approach and open questions. The groundwork bootstrap and a new contributor read it first |
 | `.claude/CLAUDE.md` | A short file for Claude Code: what the project is, `@docs/design.md`, and the conventions it cannot discover. It is under `.claude/` because a plugin repository must not have a `CLAUDE.md` at its root. Official guidance is to keep it under 200 lines and to leave out what Claude can read from the code ([Anthropic: memory](https://code.claude.com/docs/en/memory), [best practices](https://code.claude.com/docs/en/best-practices)) |
+| `.claude/rules/sandbox-tests.md` | Not gated: the three rules that keep tests working under the sandbox, the same in every repository and refreshed by the template sync, see [Sandbox prerequisites](#sandbox-prerequisites) |
 | `.claude/settings.json` | Wires the six guard hooks from the start, so they work from the first push and no pull request is needed to turn them on |
 | `SECURITY.md` | Gated because the baseline reports its unfilled prompts as drift (`security policy: placeholders`), and on a public repository a later pull request to fix them is blocked by the red `verify`. The first real trial run showed it |
 | `README.md`, `ROADMAP.md` | Filled in by the owner instead of left with placeholders ([GitHub: About READMEs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes)) |
@@ -497,7 +498,7 @@ compares each consumer's copy with the template, read-only, and
 are behind their templates**. The issue and the job summary hold **counts only**
 (`--public`): how many copies are behind and in how many repositories, never which
 one. The repository is public and a name would tell an outsider where to aim. Run
-`node bin/template-sync.mjs` with `gh` access for the full comparison. Thirteen
+`node bin/template-sync.mjs` with `gh` access for the full comparison. Fourteen
 verbatim starters are compared the same way, see [Starters](#starters).
 
 The log of `template-sync.yml` follows the same rule, and a test drives both scripts
@@ -579,8 +580,10 @@ trigger it.
 
 ### Starters
 
-Thirteen verbatim files from `files/` are compared the same way: `CODEOWNERS`,
-`editorconfig`, `gitattributes`, `gitleaks.toml`, `guard-shared-checkout.mjs`
+Fourteen verbatim files from `files/` are compared the same way: `CODEOWNERS`,
+`editorconfig`, `gitattributes`, `gitleaks.toml`, `sandbox-tests.md` (the test
+rules, written to `.claude/rules/sandbox-tests.md`, see
+[Sandbox prerequisites](#sandbox-prerequisites)), `guard-shared-checkout.mjs`
 (the worktree guard), `require-signoff.sh` (the sign-off guard),
 `guard-secret-writes.mjs`, `guard-double-background.mjs`,
 `guard-shell-portability.mjs`, `guard-git-push-signed.mjs`,
@@ -1987,9 +1990,17 @@ fixture that does not switch signing off. A shell fixture such as
 
 A new repository gets the three test rules (no signing in a fixture commit, a
 `mktemp` template under `$TMPDIR`, `NODE_USE_ENV_PROXY=1` only on the command
-that needs it) in its `.claude/CLAUDE.md`, from the starter
-`blueprint/files/claude-md`. `tests/starter-sandbox-rules.test.mjs` keeps them
-there. An existing repository adds them in a pull request of its own (tracker: M3L-168).
+that needs it) in `.claude/rules/sandbox-tests.md`, from the starter
+`blueprint/files/sandbox-tests.md`, and its `.claude/CLAUDE.md` points at that file.
+The rule file has no `paths` frontmatter, so Claude Code loads it at launch with
+the same priority as `.claude/CLAUDE.md`
+([Anthropic: memory](https://code.claude.com/docs/en/memory), "Organize rules with
+`.claude/rules/`"). It is a managed starter, so the template sync refreshes a copy
+that only fell behind, which it could not do while the rules sat inside each
+repository's own CLAUDE.md. How a repository meets the rules goes in its own rule
+files, never in this one. `tests/starter-sandbox-rules.test.mjs` keeps the rules in
+the starter and out of the CLAUDE.md starter. The sync never adds a file, so an
+existing repository adds it in a pull request of its own (tracker: M3L-168, M3L-314).
 
 ## Not covered
 
