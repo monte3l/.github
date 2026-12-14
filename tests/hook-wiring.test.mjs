@@ -125,7 +125,7 @@ function definition(name) {
 }
 
 /** Runs check_claude_hooks against a repository holding these files. */
-function baseline(files) {
+function baseline(files, here = path.join(root, "blueprint")) {
   const dir = mkdtempSync(path.join(tmpdir(), "hook-wiring-"));
   for (const [rel, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
@@ -134,7 +134,7 @@ function baseline(files) {
   const program = `set -eEuo pipefail
 trap 'exit 3' ERR
 repo=monte3l/x mode=check ok=0 drift=0 skipped=0
-here=${JSON.stringify(path.join(root, "blueprint"))}
+here=${JSON.stringify(here)}
 gh() {
   local file=${JSON.stringify(dir)}/"\${2#repos/monte3l/x/contents/}"
   [[ -f "$file" ]] || return 1
@@ -167,4 +167,16 @@ test("the baseline item: OK, DRIFT with each missing hook, or SKIP with no setti
   assert.equal(none.status, 0, none.err);
   assert.match(none.out, /SKIP {3}Claude settings: starter hooks/);
   assert.match(none.out, /counts ok=0 drift=0 skipped=1/);
+});
+
+test("the baseline item exits 3 when the checker itself fails, never reporting OK or DRIFT", () => {
+  // The real module beside a blueprint folder with no starter: it exits 2, which is a failed check, not drift.
+  const tree = mkdtempSync(path.join(tmpdir(), "hook-wiring-bp-"));
+  mkdirSync(path.join(tree, "bin", "lib"), { recursive: true });
+  mkdirSync(path.join(tree, "blueprint"));
+  writeFileSync(path.join(tree, "bin", "lib", "hook-wiring.mjs"), readFileSync(path.join(root, "bin", "lib", "hook-wiring.mjs")));
+  const broken = baseline({ ".claude/settings.json": JSON.stringify(starter) }, path.join(tree, "blueprint"));
+  assert.equal(broken.status, 3);
+  assert.doesNotMatch(broken.out, /OK|DRIFT/);
+  assert.match(broken.err, /hook-wiring\.mjs failed \(exit 2\)/);
 });

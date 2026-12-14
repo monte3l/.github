@@ -1405,8 +1405,11 @@ identical apart from its header, as `repair-core-bare.mjs` does.
 | `guard-shared-checkout.mjs` | An edit, a `git commit` or a new branch in a repository's main checkout | Node only; the starter `files/guard-shared-checkout.mjs`, see [Worktree guard](#worktree-guard) |
 
 Every `main` ruleset requires signed commits and the org asks for a DCO
-sign-off, so the hooks catch a rejected push before it happens. The script does
-not check for them: whether a repository runs Claude Code is its own decision.
+sign-off, so the hooks catch a rejected push before it happens. The script checks
+them only in a repository that has `.claude/settings.json` (`Claude settings:
+starter hooks`, a `SKIP` without one): whether a repository runs Claude Code is
+its own decision. The item checks that each hook is wired, not its
+`onFailure`.
 
 A hook that can block sets `"onFailure": "block"` next to its `timeout`. Claude
 Code treats a hook that cannot start, times out or exits with any code but 0 or
