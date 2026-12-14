@@ -48,7 +48,7 @@ The detail for `bin/apply-repo-baseline.sh`, `org-audit`, `settle`/`pick`/`skip`
 
 The per-file list of hooks, agents, skills and workflows under `.claude/` is in `.claude/rules/harness.md`, which loads when you work under `.claude/`. What matters in every session:
 
-- Work in a worktree off `origin/main`: `guard-shared-checkout.mjs` blocks edits, `git commit` and new branches in the main checkout (`EnterWorktree`, or `bin/wt.sh REPO BRANCH` for a sibling repository).
+- Work in a worktree off `origin/main`: `guard-shared-checkout.mjs` blocks edits, `git commit` and new branches in the main checkout (`EnterWorktree`, or `bin/wt.sh REPO BRANCH` for a sibling repository). Where the managed repository-scope hook is live, a session started in this repository cannot edit a sibling's worktree (M3L-335): do that work from a thread started in the sibling.
 - `guard-protected-paths.mjs` blocks edits to `design/source/**`, `design/tokens.css`, `design/SHA256SUMS` and `_site/`; re-sync with `sync-design.sh` instead.
 - `.claude/settings.json` asks before outward actions (`gh workflow run`, `gh pr merge`, `gh api` writes, `gh repo create|delete`, `bin/new-repo.sh --apply`).
 - Run the `template-invariants-reviewer` agent before a PR touching templates, blueprint, design or workflows.

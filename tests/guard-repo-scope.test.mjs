@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { decide, findConfig, isMonte3lOrigin, originUrl, redirections } from "../blueprint/claude/hooks/guard-repo-scope.mjs";
+import { decide, findConfig, isMonte3lOrigin, originUrl, redirections, repoKey } from "../blueprint/claude/hooks/guard-repo-scope.mjs";
 import { parse } from "../blueprint/claude/hooks/guard-git-options.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,7 +57,8 @@ fs.mkdirSync(SCRATCH, { recursive: true });
 fs.symlinkSync(ROOT, path.join(HOME, "clones"));
 fs.symlinkSync(at("app"), path.join(HOME, "app-link"));
 
-const WHERE = { home: HOME, roots: [ROOT], allow: [path.join(HOME, ".claude"), SCRATCH, at("app-cache")] };
+// project "": a session that started in no repository, whatever CLAUDE_PROJECT_DIR the test runner has
+const WHERE = { home: HOME, roots: [ROOT], allow: [path.join(HOME, ".claude"), SCRATCH, at("app-cache")], project: "" };
 const run = (tool, input, cwd = ROOT) => decide({ tool_name: tool, tool_input: input, cwd }, WHERE);
 const write = (file, cwd) => run("Write", { file_path: file, content: "x" }, cwd);
 const bash = (command, cwd) => run("Bash", { command }, cwd);
@@ -300,6 +301,71 @@ describe("guard-repo-scope: folder-access device tools (untested against a live 
     pass(commit({ files: [{ devicePath: "~/workspaces/monte3l-archive/x" }] }), "a folder that only starts with the name");
     deny(commit({ files: [{ devicePath: "/sessions/abc123/mnt/m3l-dev/README.md" }] }), "a mounted repository folder");
     pass(commit({ files: [{ devicePath: "/sessions/abc123/mnt/outputs/report.md" }] }), "the session's outputs folder");
+  });
+});
+
+// M3L-335: one thread, one repository. The session's repository is where it started (CLAUDE_PROJECT_DIR).
+describe("guard-repo-scope: a session that started in a repository stays in it", () => {
+  repo(at("other"), "https://github.com/monte3l/other.git");
+  repo(at("app-copy"), "https://github.com/monte3l/app"); // a second clone of app, over https
+  const from = (project) => ({ ...WHERE, project });
+  const as = (project, tool, input, cwd) => decide({ tool_name: tool, tool_input: input, cwd }, from(project));
+  const writeAs = (project, file, cwd = project) => as(project, "Write", { file_path: file, content: "x" }, cwd);
+  const bashAs = (project, command, cwd = project) => as(project, "Bash", { command }, cwd);
+  const wt = at("app/.claude/worktrees/wt");
+
+  it("allows the session's own repository, its linked worktrees and another clone with the same origin", () => {
+    pass(writeAs(at("app"), at("app/src/x.ts")), "same repository");
+    pass(writeAs(at("app"), path.join(wt, "src/x.ts")), "a worktree of it, from the main checkout");
+    pass(writeAs(wt, at("app/README.md")), "the main checkout, from a session started in a worktree");
+    pass(bashAs(at("app"), `git -C ${wt} add -A`), "git in its worktree");
+    pass(writeAs(at("app"), at("app-copy/x")), "another clone of the same origin");
+    pass(writeAs(at("app/src"), at("app/x")), "a session started in a subfolder of it");
+  });
+
+  it("refuses another monte3l repository, whatever the cwd, with a reason that names both", () => {
+    const reason = writeAs(at("app"), at("other/README.md"));
+    deny(reason, "a Write to another repository");
+    assert.match(reason, /monte3l\/other, not in the repository this session started in \(monte3l\/app\)/);
+    deny(bashAs(at("app"), `cd ${at("other")} && git add -A`), "a cd into it");
+    deny(bashAs(at("app"), `git -C ${at("other")} commit -m x`), "git -C into it");
+    deny(bashAs(at("app"), `echo x > ${at("other/f")}`), "a redirection into it");
+    deny(bashAs(at("app"), "git add -A", at("other")), "the payload's cwd moved there: the starting folder still decides");
+    deny(writeAs(at("app"), at("fresh/x")), "a repository with no origin yet");
+    deny(writeAs(at("fresh"), at("app/x")), "from a session in a repository with no origin");
+    pass(writeAs(at("fresh"), at("fresh/x")), "that repository itself");
+  });
+
+  it("keeps today's rule when the session started in no repository, and leaves reads and the allow-list alone", () => {
+    for (const project of [ROOT, at("plain"), SCRATCH, "/workspace-like", ""]) {
+      pass(writeAs(project, at("app/x"), ROOT), `any monte3l repository from ${project || "no project"}`);
+      pass(writeAs(project, at("other/x"), ROOT), `another one from ${project || "no project"}`);
+      deny(writeAs(project, at("notes.md"), ROOT), `still not the root from ${project || "no project"}`);
+    }
+    pass(bashAs(at("app"), `cat ${at("other/README.md")} && git -C ${at("other")} log -1`), "reads of another repository");
+    pass(writeAs(at("app"), path.join(SCRATCH, "x")), "the scratchpad");
+    pass(bashAs(at("app"), `git clone https://github.com/monte3l/other ${path.join(SCRATCH, "other")} && cd ${path.join(SCRATCH, "other")} && git add -A`), "a scratch clone of another repository");
+    deny(writeAs(at("app"), at("foreign/x")), "a foreign origin is still refused");
+  });
+
+  it("does not change the device tools, and fails open on a starting repository it cannot read", () => {
+    pass(as(at("app"), "mcp__remote-devices__device_bash", { command: "echo x > /tmp/f" }, at("app")), "device_bash elsewhere");
+    pass(writeAs(at("broken"), at("other/x"), ROOT), "an unreadable .git where the session started");
+    deny(writeAs(at("broken"), at("notes.md"), ROOT), "which still leaves the root refused");
+    deny(writeAs(at("broken"), at("plain/x"), ROOT), "and a folder that is no repository");
+    deny(as(at("broken"), "mcp__remote-devices__device_bash", { command: "git push" }, ROOT), "and the device tools judged");
+  });
+
+  it("treats a submodule of the session's repository as another repository unless its origin is the same", () => {
+    deny(writeAs(at("app"), at("app/vendor/lib.js")), "a submodule with its own origin");
+  });
+
+  it("reads owner/name from every origin form", () => {
+    for (const url of ["git@github.com:monte3l/App.git", "https://github.com/monte3l/app", "ssh://git@github.com/monte3l/app.git/", "http://local_proxy@127.0.0.1:1234/git/monte3l/app"]) {
+      assert.equal(repoKey(url), "monte3l/app", url);
+    }
+    assert.equal(repoKey("https://github.com/monte3l/.github"), "monte3l/.github");
+    assert.equal(repoKey(""), null);
   });
 });
 
