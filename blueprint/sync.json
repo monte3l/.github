@@ -62,40 +62,6 @@
         ".claude/hooks/guard-shared-checkout.mjs"
       ]
     },
-    "guard-secret-writes.mjs": {
-      "mode": "managed",
-      "paths": [
-        ".claude/hooks/guard-secret-writes.mjs"
-      ]
-    },
-    "guard-double-background.mjs": {
-      "mode": "managed",
-      "paths": [
-        ".claude/hooks/guard-double-background.mjs"
-      ]
-    },
-    "guard-shell-portability.mjs": {
-      "mode": "managed",
-      "paths": [
-        ".claude/hooks/guard-shell-portability.mjs"
-      ]
-    },
-    "guard-git-push-signed.mjs": {
-      "mode": "managed",
-      "paths": [
-        ".claude/hooks/guard-git-push-signed.mjs"
-      ],
-      "requires": [
-        "signed-range.mjs"
-      ]
-    },
-    "signed-range.mjs": {
-      "mode": "managed",
-      "paths": [
-        "bin/lib/signed-range.mjs",
-        ".claude/hooks/lib/signed-range.mjs"
-      ]
-    },
     "require-signoff.sh": {
       "mode": "managed",
       "paths": [
@@ -106,12 +72,6 @@
       "mode": "managed",
       "paths": [
         "tools/ci/check-plugin-metadata.mjs"
-      ]
-    },
-    "vitest-summary.mjs": {
-      "mode": "managed",
-      "paths": [
-        "tools/ci/vitest-summary.mjs"
       ]
     },
     "working-tracker-items.md": {
@@ -157,26 +117,6 @@
       ],
       "paths": {
         "verify": ".github/workflows/ci.yml"
-      },
-      "twins": {
-        "guard-double-background.mjs": [
-          "templates/core/.claude/hooks/guard-double-background.mjs"
-        ],
-        "guard-git-push-signed.mjs": [
-          "templates/core/.claude/hooks/guard-git-push-signed.mjs"
-        ],
-        "guard-secret-writes.mjs": [
-          "templates/core/.claude/hooks/guard-secret-writes.mjs"
-        ],
-        "guard-shell-portability.mjs": [
-          "templates/packs/harness-extras/files/.claude/hooks/guard-shell-portability.mjs"
-        ],
-        "signed-range.mjs": [
-          "templates/core/bin/lib/signed-range.mjs"
-        ],
-        "vitest-summary.mjs": [
-          "templates/core/tools/ci/vitest-summary.mjs"
-        ]
       }
     },
     "m3l-output-governor": {

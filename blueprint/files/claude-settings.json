@@ -13,30 +13,6 @@
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-git-push-signed.mjs\"",
-            "timeout": 30,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-double-background.mjs\"",
-            "timeout": 30,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-shell-portability.mjs\"",
-            "timeout": 30,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-secret-writes.mjs\"",
-            "timeout": 30,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
             "if": "Bash(git *)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-shared-checkout.mjs\"",
             "timeout": 30,
@@ -47,12 +23,6 @@
       {
         "matcher": "Write|Edit|NotebookEdit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-secret-writes.mjs\"",
-            "timeout": 30,
-            "onFailure": "block"
-          },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-shared-checkout.mjs\"",

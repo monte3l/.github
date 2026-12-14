@@ -34,8 +34,8 @@ test("matchers are read as the hooks reference describes them", () => {
 
 test("the starter names its tools, and every one of its hook wants is listed", () => {
   const list = wants(starter);
-  assert.ok(list.length >= 9);
-  assert.ok(list.some((w) => w.tool === "NotebookEdit" && w.script === ".claude/hooks/guard-secret-writes.mjs"));
+  assert.ok(list.length >= 5);
+  assert.ok(list.some((w) => w.tool === "NotebookEdit" && w.script === ".claude/hooks/guard-shared-checkout.mjs"));
   assert.ok(list.some((w) => w.tool === "Bash" && w.script === ".claude/hooks/guard-shared-checkout.mjs" && w.if === "Bash(git *)"));
   assert.throws(() => wants({ hooks: { PreToolUse: [{ matcher: ".*", hooks: [hook("x.mjs")] }] } }), /does not name its tools/);
 });
@@ -74,16 +74,13 @@ test("a hook left out, or wired for fewer tools, is named", () => {
   assert.deepEqual(missingHooks(starter, less), ["PreToolUse Bash: .claude/hooks/require-signoff.sh"]);
   const narrow = clone();
   narrow.hooks.PreToolUse.find((g) => g.matcher === "Write|Edit|NotebookEdit").matcher = "Write|Edit";
-  assert.deepEqual(missingHooks(starter, narrow), [
-    "PreToolUse NotebookEdit: .claude/hooks/guard-secret-writes.mjs",
-    "PreToolUse NotebookEdit: .claude/hooks/guard-shared-checkout.mjs",
-  ]);
+  assert.deepEqual(missingHooks(starter, narrow), ["PreToolUse NotebookEdit: .claude/hooks/guard-shared-checkout.mjs"]);
 });
 
 test("another if, another event, or switched-off hooks do not count", () => {
   const other = clone();
-  for (const h of other.hooks.PreToolUse[0].hooks) if (h.command.includes("guard-git-push-signed")) h.if = "Bash(git push --dry-run *)";
-  assert.deepEqual(missingHooks(starter, other), ["PreToolUse Bash: .claude/hooks/guard-git-push-signed.mjs"]);
+  for (const h of other.hooks.PreToolUse[0].hooks) if (h.command.includes("require-signoff.sh")) h.if = "Bash(git push --dry-run *)";
+  assert.deepEqual(missingHooks(starter, other), ["PreToolUse Bash: .claude/hooks/require-signoff.sh"]);
   const moved = { hooks: { PostToolUse: starter.hooks.PreToolUse } };
   assert.equal(missingHooks(starter, moved).length, wants(starter).length);
   assert.deepEqual(missingHooks(starter, { ...clone(), disableAllHooks: true }), ["disableAllHooks is true, so no hook runs"]);
@@ -160,7 +157,7 @@ test("the baseline item: OK, DRIFT with each missing hook, or SKIP with no setti
   less.hooks.PreToolUse.pop();
   const drift = baseline({ ".claude/settings.json": JSON.stringify(less) });
   assert.equal(drift.status, 0, drift.err);
-  assert.match(drift.out, /^DRIFT {2}Claude settings: starter hooks: PreToolUse Write: \.claude\/hooks\/guard-secret-writes\.mjs; /m);
+  assert.match(drift.out, /^DRIFT {2}Claude settings: starter hooks: PreToolUse Write: \.claude\/hooks\/guard-shared-checkout\.mjs;/m);
   assert.match(drift.out, /counts ok=0 drift=1 skipped=0/);
 
   const none = baseline({});

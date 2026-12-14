@@ -434,15 +434,7 @@ describe("push guard beside a helper it does not match", () => {
     assert.equal(r.status, 2);
   });
 
-  it("is one unit for the sync: the guard and its helper are both managed starters, written side by side", () => {
-    const sync = JSON.parse(fs.readFileSync(path.join(root, "blueprint/sync.json"), "utf8"));
-    const guard = sync.starters["guard-git-push-signed.mjs"];
-    const helper = sync.starters["signed-range.mjs"];
-    assert.equal(guard?.mode, "managed");
-    assert.equal(helper?.mode, "managed");
-    assert.deepEqual([guard.paths[0], helper.paths[0]], [".claude/hooks/guard-git-push-signed.mjs", "bin/lib/signed-range.mjs"]);
-    // A repository whose root is a plugin keeps the helper beside the guard instead, and the sync follows it there.
-    assert.deepEqual(helper.paths, ["bin/lib/signed-range.mjs", ".claude/hooks/lib/signed-range.mjs"]);
+  it("loads its helper from bin/lib/ or, where the root is a plugin, from beside the guard", () => {
     // The relative imports the guard loads are the helper's paths from the guard's.
     const text = fs.readFileSync(path.join(root, ".claude/hooks/guard-git-push-signed.mjs"), "utf8");
     assert.ok(text.includes('import("../../bin/lib/signed-range.mjs")'));
