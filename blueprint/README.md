@@ -32,6 +32,7 @@ in `m3l-groundwork`.
 | `org.json`               | The organization's display name, description and website. Never applied or checked by the script, because it is an org setting. An Owner sets it, see [Descriptions](#descriptions) |
 | `tracking.md`            | Where a project records bugs, gaps, limits, unverified claims, decisions and planned work, with which tool, and the one-time org setup. See [Tracking work](tracking.md) |
 | `claude-md-reference.md` | What a repository's `.claude/CLAUDE.md` is written and audited against: each section with when it earns its lines, and how Claude Code loads the file. A reference, never copied into a repository. Its guidance is in HTML comments, so read it as code. See [CLAUDE.md reference](claude-md-reference.md) |
+| `claude-code-prompt-reference.md` | What a structured prompt for Claude Code is written against: when XML tags are worth using, what each tag is for, and the profile a brief follows. A reference, never copied into a repository. See [Claude Code prompt reference](claude-code-prompt-reference.md) |
 | `work-items.md`          | How an item in the private tracker is written: the fields, the six description parts, one template per issue type, and the style. See [Work items](work-items.md) |
 | `issue-types.json`       | The organization's six issue types (Bug, Feature, Task, Gap, Debt, Verify). A record: issue types are an org setting, so nothing applies it |
 | `../.github/workflows/bestpractices-sync.yml`, `../bin/bestpractices-sync.mjs`, `../bin/lib/bestpractices.mjs`, `../bin/bestpractices-sync-pr.sh` | The daily run that keeps each registered project's `.bestpractices.json` and its bestpractices.dev answers in step. It publishes counts only. See [OpenSSF Best Practices sync](#openssf-best-practices-sync) |
@@ -1808,6 +1809,10 @@ Anthropic guidance, and no check enforces them.
   Claude Code, the Claude API, GitHub, a tool or a standard, read the vendor's
   current page and cite it in the pull request, or say that none exists. Do not
   rely on recalled behaviour, and say "unverified" where a page did not load.
+
+A brief, the body of a new skill or agent, and an SDK or headless prompt follow
+the [Claude Code prompt reference](claude-code-prompt-reference.md). It is
+optional for a prompt typed in a session.
 
 ### Files that a tool writes
 
