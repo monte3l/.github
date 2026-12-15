@@ -30,6 +30,8 @@ A `CLAUDE.md` is read by whichever model the session or the subagent runs on, so
 - All four have [a 1M token context window and 128K tokens of maximum output](../raw/claude-models-overview.md).
 - In Claude Code the default effort is [`medium` for all four](../raw/claude-code-model-config.md), which differs from [the API's `high`](../raw/claude-models-overview.md) for Fable 5.2 and Sonnet 5.5.
 - One effort level is [not the same amount of thinking on two models](../raw/claude-code-model-config.md), so a setting does not carry over.
+- On Fable 5.2, [most of the gain in capability is already there at `high`](../raw/claude-fable-5-2-whats-new.md), the API default.
+- Opus 5.5 at its default `medium` [matched or beat Opus 5 at `high` on coding and knowledge work](../raw/prompting-claude-opus-5-5.md), by Anthropic's own account.
 - The same text costs [about 30 percent more tokens on Haiku 5.5 than on Haiku 4.5](../raw/claude-haiku-5-5-migration.md), depending on the content.
 
 ## Which one to start with
