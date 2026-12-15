@@ -14,14 +14,20 @@ Until then there are none, and `verify` fails on purpose. -->
 
 - Commit with `git commit -s`, signed, as a Conventional Commit. The `main` ruleset rejects
   anything else.
-- Work in a worktree off a freshly fetched `origin/main`, never in the main checkout. A hook
-  blocks edits and commits there.
-- Markdown follows m3l-design: bold, never italics, GitHub alerts matched to severity,
+- Work in a worktree off a freshly fetched `origin/main`. A hook blocks edits and commits in
+  the main checkout.
+- Markdown follows m3l-design: bold and no italics, GitHub alerts matched to severity,
   plain sentences, tables for tabular data.
 - Tests follow the organization's sandbox rules in `.claude/rules/sandbox-tests.md`, which
   Claude Code loads at launch. The template sync keeps that file current, so change it in
   `monte3l/.github`, not in this repository.
+- A change is done when the check that exercises it passes. A syntax-only check does not count. If
+  no real check can run, say which one and why.
 
 ## Gotchas
 
-<!-- Add a line here each time Claude gets something wrong twice: what it did, what is true. -->
+<!-- Add a line here each time Claude gets something wrong twice: what it did, what is true.
+Remove it when it is fixed. -->
+
+<!-- Before you add a section, check in `blueprint/claude-md-reference.md` (monte3l/.github) when it
+earns its lines. Claude Code strips these comments, so they cost no context. -->
