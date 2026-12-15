@@ -14,6 +14,7 @@ The [engineering standard](../blueprint/README.md) is not here. It is written by
 | [Keeping copied workflows current](wiki/template-sync-options.md) | Decision | How stale workflow copies are found and refreshed, and why reusable workflows wait |
 | [Scaffolding a project before the groundwork bootstrap](wiki/project-scaffolding.md) | Decision | Why a new project is scaffolded in a local folder with its documents in the first push, and what that means for the bootstrap |
 | [Moving secret scanning to Betterleaks](wiki/secret-scanning-betterleaks.md) | Decision | Why the move waits for Betterleaks v2.0.0, what v2 changes for a Gitleaks repository, and what is still unverified |
+| [Claude models and the instructions written for them](wiki/claude-models-for-instructions.md) | Research | Which models there are, where to start, and which of their habits change how a `CLAUDE.md` line is written |
 
 ## How it is kept
 

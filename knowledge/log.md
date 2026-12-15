@@ -149,3 +149,7 @@ New primary card for the Scorecard releases. The `v5.7.0` notes change how Pinne
 ## [2026-12-13] decision | This repository stops publishing monte3l.com
 
 The docs site built from this repository is retired (M3L-298), and `bin/check.mjs` keeps the checks that do not need a site (M3L-299). The llms.txt page now says the standard is read as Markdown on GitHub, and the project sites keep llms.txt while they last. No `reviewed` date was changed.
+
+## [2026-12-15] ingest | Claude models and the instructions written for them
+
+Nine cards: the models overview, Claude Code's model configuration, what is new in Fable 5.2, the Haiku 5.5 migration guide and five prompting guides. They back a new page on how each model reads instructions. Three cards were read in part and say so. The claim check was not run on the page.
