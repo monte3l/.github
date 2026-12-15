@@ -356,6 +356,20 @@ Org sections
 -->
 
 <!--
+More than one package
+  The repository's main CLAUDE.md holds what every package needs: the toolchain, the commands for the
+  whole repository and the commit rules. What only one package needs goes in one of two places:
+    A CLAUDE.md in the package       : its owner keeps it beside the code. It loads when Claude works with
+                                       a file there, or at launch in a session started in that folder.
+    A rule in `.claude/rules/`       : all conventions stay in one place, or one rule covers files in many
+                                       folders, such as `**/*.test.ts`. With `paths:`, it loads with
+                                       a matching file.
+  The org's repositories keep their hooks in the root's `.claude/settings.json`, so start the session at
+  the root. One started in a package folder still loads the CLAUDE.md files above it, but not that
+  settings file: its hooks do not run and its permission rules do not apply.
+-->
+
+<!--
 Extension points: use these before this file grows
 
 `.claude/rules/*.md`
@@ -380,8 +394,12 @@ Extension points: use these before this file grows
 
 `.claude/settings.json`
   Hooks and permission rules, for what must happen every time. Run checks from a Stop hook: exit code 2
-  sends Claude back to work with the output. Use PostToolUse for a fast per-file step such as a
-  formatter. An InstructionsLoaded hook logs which instruction files loaded, and why.
+  sends Claude back to work with the output. After eight blocks in a row with no tool call between them,
+  Claude Code lets the turn end, so a Stop hook is a strong check and not a guarantee.
+  `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` raises the limit. What must hold before a merge also needs a required
+  check in CI.
+  Use PostToolUse for a fast per-file step such as a formatter. An InstructionsLoaded hook logs which
+  instruction files loaded, and why.
   In a monorepo, `claudeMdExcludes` skips other teams' files. A managed CLAUDE.md cannot be excluded.
 
 Plugins and MCP servers
@@ -430,6 +448,8 @@ Sources, read on 2026-12-15
   https://code.claude.com/docs/en/best-practices
   https://code.claude.com/docs/en/sub-agents
   https://code.claude.com/docs/en/skills
+  https://code.claude.com/docs/en/hooks
+  https://code.claude.com/docs/en/large-codebases
   https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2
   https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5
   https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5
