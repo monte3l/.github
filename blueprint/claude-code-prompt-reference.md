@@ -135,8 +135,8 @@ An invented task in a TypeScript monorepo. It is self-contained, so it also work
 </examples>
 
 <workflow>
-  Before the first edit, list the shared change and every caller it reaches.
-  Stop and ask if one of them is outside the scope.
+  After the change in packages/shared and before any edit in apps/api, list every
+  caller it reaches. Stop and ask if one of them is outside the scope.
 </workflow>
 
 <tool_usage>
@@ -183,7 +183,7 @@ An invented task in a TypeScript monorepo. It is self-contained, so it also work
 | `inputs` | The files or values to work on | `@path` in a typed prompt, a plain path elsewhere. For a skill, see [Arguments in a skill](#arguments-in-a-skill) |
 | `examples` | The format or style you want | Three to five, relevant and different from each other, each in an `example` tag. [verified] The skeleton has one to stay short. A `rationale` line says why the output is right |
 | `workflow` | A plan gate or a pause | For a risky change or one that crosses packages. In Claude Code, use plan mode: the plan is a file that is loaded again after a compaction. [verified] Do not write "explore, then implement". Claude reads the code before it edits |
-| `tool_usage` | Which tools, and whether to delegate | Giving the same task to a subagent does not make the answer better. A fresh reviewer does help. [verified] Name the skills to use here. Do not show Fable 5.2 a token budget. [verified] |
+| `tool_usage` | Which tools, and whether to delegate | Giving the same task to a subagent does not make the answer better. A separate review of the finished work, by an agent that has not seen it, does help. [verified] Name the skills to use here. Do not show Fable 5.2 a token budget. [verified] |
 | `success_criteria` | The bar the result must pass | Items that a command can check. The same text works as a `/goal` condition: one measurable end state, the check that proves it, and what must not change. [verified] |
 | `verification` | The check that proves it | A real check: the tests, the type checker or the build. Ask for the command and its output. [verified] Leave out "double-check your answer", see [Write a check, not a ritual](#write-a-check-not-a-ritual) |
 | `output_format` | What to hand back | Say what to produce and how long it should be, because effort does not reliably change the length of a reply. [verified] |
@@ -231,8 +231,8 @@ When the check must run every time, use a Stop hook in Claude Code. Exit code 2 
 
 | Where | What to use |
 | --- | --- |
-| Claude Code, with a skill or an agent | `/goal` or a Stop hook. Leave out "keep going until it is done": Claude Code's documentation says such lines cause extra work more often than they fix a stall. Limit `claude -p` with `--max-turns` or `--max-budget-usd`. [verified] |
-| An SDK system prompt | The text from the model's own guide, added from the first request. Keep your own confirmation step for risky actions. [verified] |
+| A session, or the body of a skill or an agent | `/goal` or a Stop hook. Leave out "keep going until it is done": the text also loads where a person is watching, and Claude Code's documentation says such lines cause extra work more often than they fix a stall. [verified] |
+| The run's own prompt, for the SDK or `claude -p` | The text from the model's own guide, added from the first request. Keep your own confirmation step for risky actions. Limit `claude -p` with `--max-turns` or `--max-budget-usd`. [verified] |
 
 ## Text for one observed habit
 
@@ -261,6 +261,7 @@ The models, their prices, their effort defaults and their habits change often, s
 ## What is unverified
 
 - **Whether `@path` inside a `SKILL.md` loads the file.** The skills page lists `@` file references among the features that skills from an MCP server lack, which suggests that local skills have them. [inferred] Use a Markdown link until a test shows it.
+- **Whether a named check costs the largest models anything.** Claude Code's documentation calls reminders to test usually unnecessary for Fable models, see [the same point on the wiki page](../knowledge/wiki/claude-models-for-instructions.md#what-is-unverified). A brief keeps the check, because it also asks for the evidence.
 - **Whether tags do better than Markdown headings in a brief or a skill.** Anthropic's engineering post offers both and says that the exact format matters less as models improve. No prompt was compared here.
 
 ## Sources
