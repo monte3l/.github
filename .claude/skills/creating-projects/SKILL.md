@@ -123,7 +123,7 @@ left. Interview the owner one document at a time and write only what they say:
 | `ROADMAP.md` | The five sections; `blueprint/tracking.md` says what each holds |
 | `SECURITY.md` | What the project covers and where its main risk is, which versions are supported, who maintains it, and what it does and does not guarantee. The advisory link is already filled. It is gated because the baseline reports a leftover prompt as drift, and on a public repository a later pull request to fix it is blocked by the red `verify` |
 | `docs/design.md` | Context, goals, non-goals, users, approach, open questions |
-| `.claude/CLAUDE.md` | One sentence on what it is, and what Claude cannot find by reading the code. Keep it short (Anthropic advises under 200 lines). Leave `## Commands` as the comment: the bootstrap fills it |
+| `.claude/CLAUDE.md` | One sentence on what it is, and what Claude cannot find by reading the code. Keep it short (Anthropic advises under 200 lines). Leave `## Commands` as the comment: the bootstrap fills it. If the owner wants a section the starter lacks, `blueprint/claude-md-reference.md` says when it earns its lines |
 
 Each write is its own yes. Code in a fenced block or between backticks is never a
 placeholder, so the owner's examples are safe. Optional and not checked: any other
