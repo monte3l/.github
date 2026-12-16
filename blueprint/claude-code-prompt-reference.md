@@ -223,7 +223,7 @@ A brief hands one ticket to an agent that has not seen the conversation. It pass
 
 Haiku 5.5 can report a code change as done without a check at `low` and `medium` effort, and Sonnet 5.5 at `low`. Their guides ask for a real check, and say that a syntax-only check or a command that failed to start does not count. [verified]
 
-The Opus 5 guide says to remove lines such as "include a final verification step" and "use a subagent to verify", because they cause extra work and improve nothing. [verified] That this also holds for Opus 5.5 is [inferred].
+The Opus 5 guide says to remove lines such as "include a final verification step" and "use a subagent to verify", because they cause extra work and improve nothing. [verified] That this also holds for Opus 5.5 is [inferred]. A separate review of finished work that you ask for on purpose is different: see `tool_usage` in [The tags](#the-tags).
 
 When the check must run every time, use a Stop hook in Claude Code. Exit code 2 sends Claude back to work. [verified]
 
@@ -249,14 +249,14 @@ Add one of these when you see the habit, and not before. Take the wording from t
 | Adds to duplicated code where you want it restructured | [Fable 5.2][fable] | A sentence that says the model owns the code. It also brings changes nobody asked for |
 | Follows instructions inside pasted text | [Opus 5.5][opus] | Tags with a random id around the pasted block, and a policy line |
 | Looks silent in a long run | [Fable 5.2][fable], [Opus 5.5][opus], [Sonnet 5.5][sonnet] | Show the progress updates in the client first, then ask for them |
-| Skips a search through the sources on a loosely specified task | [Opus 5.5][opus] | Explore broadly before the first action |
+| Skips a search through the sources on a loosely specified task across several connected apps | [Opus 5.5][opus] | Explore broadly before the first action |
 | Falls back on a default style in frontend work | [Opus 5.5][opus] | Name the patterns to avoid |
 
 ## Which model to write for
 
 Write for the smallest model that will run the prompt. [inferred] Text that is concrete enough for Haiku 5.5 rarely hurts a larger model, with two exceptions: write a check and not a ritual, and give a scope and a reason instead of a bare "never". A technique that Anthropic measured on one model should be tested before it is used on another. [verified]
 
-The models, their prices, their effort defaults and their habits change often, so they are not on this page. They are in [Claude models and the instructions written for them](../knowledge/wiki/claude-models-for-instructions.md), where each claim has a source and the page has a review date.
+The models, their prices and their effort defaults change often, so they are not on this page. They are in [Claude models and the instructions written for them](../knowledge/wiki/claude-models-for-instructions.md), where each claim has a source and the page has a review date.
 
 ## What is unverified
 
