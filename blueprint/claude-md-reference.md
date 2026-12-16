@@ -73,7 +73,7 @@ Remove stale caution [verified for Fable 5.2]
       treats "never" as absolute: "ask before deleting files", not "never delete files";
     - name the routine steps that need no approval;
     - narrow a stop condition such as "stop and review at the first error".
-  It also follows style rules closely, so a hard limit on sentence length makes its prose choppy.
+  It also follows style rules closely, so a hard limit on sentence length can make its prose choppy.
 
 Write a check, not a ritual
   Opus 5 verifies its own work, and its guide says to remove lines such as "include a final
