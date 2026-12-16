@@ -11,6 +11,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { render } from "../bin/lib/template-sync.mjs";
 
 const root = path.join(import.meta.dirname, "..");
 const read = (rel) => readFileSync(path.join(root, rel), "utf8");
@@ -196,6 +197,24 @@ test("the template's assets job builds the released commit, not the run's", () =
   // Read from outputs_json, which every pin of release-prepare.yml has: a missing output would be an empty ref.
   assert.match(job, /ref: \$\{\{ fromJSON\(needs\.prepare\.outputs\.outputs_json\)\.sha \}\}/);
   assert.doesNotMatch(job, /github\.sha|GITHUB_SHA/);
+});
+
+test("the template tells finalize which commit was built, with and without the assets job", () => {
+  for (const flags of [[], ["assets"]]) {
+    const text = render(read("workflow-templates/release.yml"), { flags });
+    const finalize = text.slice(text.indexOf("\n  finalize:"));
+    assert.match(finalize, /^ {6}built-sha: \$\{\{ fromJSON\(needs\.prepare\.outputs\.outputs_json\)\.sha \}\}$/m);
+  }
+});
+
+test("the template pins prepare and finalize to the same commit", () => {
+  // A finalize pin from before `built-sha` existed fails the run at startup.
+  const pins = [...read("workflow-templates/release.yml").matchAll(/uses: .*\/release-([a-z]+)\.yml@([0-9a-f]{40}) #/g)];
+  assert.deepEqual(
+    pins.map((pin) => pin[1]),
+    ["prepare", "finalize"],
+  );
+  assert.equal(pins[0][2], pins[1][2]);
 });
 
 test("the template's tag check compares the tag with the commit that was checked out", () => {

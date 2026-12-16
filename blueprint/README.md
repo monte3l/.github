@@ -935,14 +935,15 @@ signed-commits rule holds with no bypass actor.
 
 The released commit is the one the release pull request merged as. It is not
 always the run's own commit (`github.sha`): a run can wait for an approval while
-`main` moves on, and a later run picks up a release that failed. From the pin of
-the shared workflows that carries this change:
+`main` moves on, and a later run picks up a release that failed. From commit
+`07b3dcd` of the shared workflows, the first that
+`workflow-templates/release.yml` pins with these rules:
 
 | Rule | Why |
 | ---- | --- |
 | The App token that creates the release and the one that publishes it have `workflows: write` | If a file under `.github/workflows/` changed on `main` after the released commit, GitHub refuses [to create](https://docs.github.com/en/rest/releases/releases#create-a-release) and [to update](https://docs.github.com/en/rest/releases/releases#update-a-release) the release without it, with a 403 or a 404. `GITHUB_TOKEN` cannot have that permission |
 | The finalize files check the tag against the commit on the draft, and that this commit is on the default branch | Comparing with `github.sha` would refuse a good release that a later run picked up |
-| A finalize file refuses a draft whose assets were built from another commit. The caller names the commit in `built-sha`, and an empty one means the run's own | A job that still builds from `github.sha` would put other code under the tag. Without `built-sha` such a late run stops before publishing |
+| A finalize file refuses a draft with assets when the commit the caller names in `built-sha` is not the released one. An empty `built-sha` means the run's own commit. The file cannot see what a job really built | A job that still builds from `github.sha` would put other code under the tag. Without `built-sha` such a late run stops before publishing |
 | A repository's own job checks out `${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}` and never builds from `github.sha` | The assets must come from the commit the tag names. Pass the same expression as `built-sha` in the commit that moves the finalize pin: an older pin has no such input, and the run fails at startup. `outputs_json` holds every release-please output, so this works with any pin of `release-prepare.yml`. A package that is not at the root reads `<path>--sha` |
 
 The publish job runs in the `release` environment, because the App keys live
