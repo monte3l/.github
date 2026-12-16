@@ -6,10 +6,13 @@ name: Release
 # release, a repository-specific job may attach assets to it, and `finalize`
 # attests and publishes it.
 #
-# The two shared workflows are pinned to a full commit SHA like any action:
-# Dependabot's `github-actions` entry keeps the pin current. Everything
-# specific to this repository (an npm publish, a tarball) is a job between
-# `prepare` and `finalize`, never a change to the shared workflows.
+# The two shared workflows are pinned to a full commit SHA like any action,
+# but nothing moves the pin: Dependabot moves a SHA pin only to a newer tagged
+# release, and monte3l/.github has no tags. The baseline's `release: workflow
+# pin age` item reports a pin that is behind, and a person moves it in a pull
+# request. Everything specific to this repository (an npm publish, a tarball)
+# is a job between `prepare` and `finalize`, never a change to the shared
+# workflows.
 #
 # Adopting:
 #   1. Copy a starter from blueprint/files/release-please/ to

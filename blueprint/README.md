@@ -1040,8 +1040,10 @@ request cannot merge.
 > the ruleset is applied to it.
 
 The shared workflows are pinned in each caller by full commit SHA like any
-action, and Dependabot's `github-actions` entry keeps the pin current. A change
-to them reaches a repository only through that pull request.
+action, but nothing moves the pin. Dependabot moves a SHA pin only to a newer
+tagged release, and this repository has no tags, so it never opens a pull
+request for these pins. A change to them reaches a repository only when a person
+moves its pin in a pull request, after `release: workflow pin age` reports it.
 
 ## README structure
 
