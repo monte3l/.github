@@ -146,7 +146,7 @@ The integration tests need `DATABASE_URL`, the connection string of the local te
                      | Tests     | `node --test --test-timeout=120000 "tests/*.test.mjs"` | Before a commit |
                      | Doc gate  | `node bin/check.mjs`                                   | Before a commit |
                      | One test  | `node --test --test-timeout=120000 tests/parse.test.mjs` | While you work |
-                   followed by "Run both before a commit."
+                   followed by "Run both before a commit. Both must pass."
   Model notes    : Name the test runner. A smaller model may not infer it.
 -->
 
@@ -364,9 +364,10 @@ Org sections
   itself: a rule without `paths:` at launch, a path-scoped rule when Claude works with a matching file.
   A table repeats what the files already say, costs context in every session, and goes stale when a
   rule is added or renamed. If a rule must be known before a matching file is opened, remove its
-  `paths:` so it loads at launch, instead of naming it here. A sentence that states a rule which holds
-  everywhere and says which rule file has the detail is not a table, and may stay. The starter's line about
-  `.claude/rules/sandbox-tests.md` stays, because it says where to change that file, not what it holds.
+  `paths:` so it loads at launch, instead of naming it here. A sentence that states a rule which
+  holds everywhere and says which rule file has the detail is not a table, and may stay. The
+  starter's line about `.claude/rules/sandbox-tests.md` stays, because it says where to change that
+  file, not what it holds.
   Do not list the skills. Claude already sees the name and description of each skill it can start. A
   skill with `disable-model-invocation: true` is the exception, because its description is not in the
   context: name it only if Claude should suggest it.
