@@ -97,8 +97,11 @@ jobs:
     permissions:
       contents: write # gh release upload to the draft
     steps:
+      # The released commit, not this run's: the run may have waited for an
+      # approval, or be a later one that picks up a failed release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -112,8 +115,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag_name }}
-          BUILT_SHA: ${{ github.sha }}
         run: |
+          built="$(git rev-parse HEAD)"
           # Through the API with the token, so a private repository works. An
           # annotated tag points at a tag object, whose target is the commit.
           ref="$(gh api "repos/${REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.type + " " + .object.sha')"
@@ -121,10 +124,10 @@ jobs:
           if [ "$kind" = "tag" ]; then
             sha="$(gh api "repos/${REPOSITORY}/git/tags/${sha}" --jq '.object.sha')"
           fi
-          if [ "$sha" = "$BUILT_SHA" ]; then
+          if [ "$sha" = "$built" ]; then
             exit 0
           fi
-          echo "::error title=Release tag does not match the build::${TAG} points at '${sha}' but the assets were built from ${BUILT_SHA}."
+          echo "::error title=Release tag does not match the build::${TAG} points at '${sha}' but the assets were built from ${built}."
           exit 1
 
       - name: Build the tarball and its SBOM

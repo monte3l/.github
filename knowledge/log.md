@@ -153,3 +153,7 @@ The docs site built from this repository is retired (M3L-298), and `bin/check.mj
 ## [2026-12-15] ingest | Claude models and the instructions written for them
 
 Nine cards: the models overview, Claude Code's model configuration, what is new in Fable 5.2, the Haiku 5.5 migration guide and five prompting guides. They back a new page on how each model reads instructions. Three cards were read in part and say so. The claim check was not run on the page.
+
+## [2026-12-16] ingest | The release App holds the Workflows permission
+
+One observation card. It replaces the 2026-11-19 reading that the release App had no Workflows permission, and the template sync page now says why the two Apps stay apart all the same (M3L-352). No `reviewed` date was changed.

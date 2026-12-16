@@ -13,6 +13,12 @@ name: Release prepare
 # it must trigger the required checks, which `GITHUB_TOKEN` never does, and
 # GitHub signs commits made through the API as the App, so they satisfy the
 # `main` ruleset's signed-commits rule without a bypass actor.
+#
+# Why `workflows: write`: a run can wait for an approval while `main` moves on.
+# GitHub refuses to create a release (403 or 404) on a commit whose files under
+# `.github/workflows/` differ from the default branch, unless the token may
+# modify workflows. `GITHUB_TOKEN` never can, an App can:
+# https://docs.github.com/en/rest/releases/releases#create-a-release
 on:
   workflow_call:
     inputs:
@@ -83,6 +89,7 @@ jobs:
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-pull-requests: write
+          permission-workflows: write
 
       # No checkout: release-please reads and writes through the API.
       - name: Run release-please

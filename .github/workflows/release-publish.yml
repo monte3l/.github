@@ -22,17 +22,21 @@ on:
         description: Tag of the draft release to publish
         type: string
         required: true
+      built-sha:
+        description: Commit the caller's own job built the draft's assets from. Empty means the run's own commit. A draft with assets built from any other commit than the released one is refused
+        type: string
+        default: ""
       notify:
         description: JSON array of repository names (same owner) that receive a `release-published` dispatch
         type: string
         default: "[]"
     secrets:
       RELEASE_APP_CLIENT_ID:
-        description: Client ID of the release App. Needed only when `notify` is not empty. Pass it by name; the value is read from the calling repository's `release` environment
-        required: false
+        description: Client ID of the release App. Pass it by name; the value is read from the calling repository's `release` environment
+        required: true
       RELEASE_APP_PRIVATE_KEY:
-        description: Private key of the release App. Needed only when `notify` is not empty. Pass it by name; the value is read from the calling repository's `release` environment
-        required: false
+        description: Private key of the release App. Pass it by name; the value is read from the calling repository's `release` environment
+        required: true
 
 permissions: {}
 
@@ -41,12 +45,17 @@ jobs:
     name: Publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The App keys are secrets of the calling repository's `release` environment.
+    # If that environment has required reviewers, this job waits for them too.
+    environment: release
     # Same group as release-finalize.yml, so the two cannot race.
     concurrency:
       group: release-finalize-${{ github.repository }}
       cancel-in-progress: false
     permissions:
       contents: write
+    outputs:
+      sha: ${{ steps.draft.outputs.sha }}
     steps:
       # `gh release view <tag>` cannot see a draft, so find it by listing.
       - name: Find the draft and check its tag
@@ -54,30 +63,76 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          BUILT_SHA: ${{ inputs.built-sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-            jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .id' | head -n 1)"
-          if [[ -z "$id" ]]; then
+          release="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | "\(.id) \(.target_commitish) \(.assets | length)"' | head -n 1)"
+          if [[ -z "$release" ]]; then
             echo "No release for tag $TAG" >&2
             exit 1
           fi
-          # A tag that points anywhere but the commit being released means
-          # someone moved it or the release was cut from the wrong run.
-          ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")"
-          if [[ "$(jq -r .object.type <<<"$ref")" == "commit" && "$(jq -r .object.sha <<<"$ref")" != "$GITHUB_SHA" ]]; then
-            echo "Tag $TAG does not point at $GITHUB_SHA" >&2
+          read -r id sha assets <<<"$release"
+          # The released commit is the one release-please wrote on the draft, not
+          # $GITHUB_SHA: a run that waited for an approval, or a later run that
+          # picks up a failed release, releases an older commit than its own.
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "The draft for $TAG names no commit: $sha" >&2
             exit 1
           fi
-          echo "id=$id" >>"$GITHUB_OUTPUT"
+          # A tag anywhere else means someone made or moved it by hand. An
+          # annotated tag points at a tag object, whose target is the commit.
+          ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')"
+          read -r kind tagged <<<"$ref"
+          if [[ "$kind" == "tag" ]]; then
+            tagged="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tagged" --jq .object.sha)"
+          fi
+          if [[ "$tagged" != "$sha" ]]; then
+            echo "Tag $TAG points at $tagged, not at the released commit $sha" >&2
+            exit 1
+          fi
+          # And the commit must be in the default branch's history.
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$DEFAULT_BRANCH" --jq .status)"
+          if [[ "$status" != "ahead" && "$status" != "identical" ]]; then
+            echo "The released commit $sha is not on $DEFAULT_BRANCH" >&2
+            exit 1
+          fi
+          # A caller that still builds from its run's commit would put other code
+          # under this tag, so it has to name the commit it built.
+          built="${BUILT_SHA:-$GITHUB_SHA}"
+          if [[ "$assets" != "0" && "$built" != "$sha" ]]; then
+            echo "The assets were built from $built, not from the released commit $sha" >&2
+            exit 1
+          fi
+          {
+            echo "id=$id"
+            echo "sha=$sha"
+          } >>"$GITHUB_OUTPUT"
+
+      # Publishing needs `workflows: write` too when the workflow files on the
+      # default branch changed after the released commit, and `GITHUB_TOKEN`
+      # cannot have it:
+      # https://docs.github.com/en/rest/releases/releases#update-a-release
+      # The token is made last, so no earlier step can use it.
+      - name: Mint a token to publish with
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-workflows: write
 
       - name: Publish the release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           RELEASE_ID: ${{ steps.draft.outputs.id }}
         run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
 
-  # A release published with `GITHUB_TOKEN` fires no `release` event, so the
-  # consumers are told with an explicit dispatch, sent as the App.
+  # A `release` event starts workflows in the repository that released, never in
+  # another one, so the consumers are told with a dispatch, sent as the App.
   notify:
     name: Notify ${{ matrix.repository }}
     needs: [publish]
@@ -108,6 +163,7 @@ jobs:
           TARGET: ${{ matrix.repository }}
           TAG: ${{ inputs.tag }}
           OWNER: ${{ github.repository_owner }}
+          SHA: ${{ needs.publish.outputs.sha }}
         run: |
           if [[ ! "$TARGET" =~ ^[A-Za-z0-9._-]+$ ]]; then
             echo "Not a repository name: $TARGET" >&2
@@ -117,4 +173,4 @@ jobs:
             -f event_type=release-published \
             -f "client_payload[repository]=$GITHUB_REPOSITORY" \
             -f "client_payload[tag]=$TAG" \
-            -f "client_payload[sha]=$GITHUB_SHA"
+            -f "client_payload[sha]=$SHA"
