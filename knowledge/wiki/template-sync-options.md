@@ -10,6 +10,7 @@ sources:
   - raw/dependency-review-config-file-observation.md
   - raw/gitleaks-config-precedence.md
   - raw/github-app-permissions.md
+  - raw/release-app-permissions-observation.md
   - raw/custom-copy-lag-observation.md
 ---
 
@@ -47,7 +48,7 @@ The 14 custom managed copies are 6 `dependency-review`, 3 `docs-live`, 1 `docs` 
 - **Data stays out of templates.** The package allow-list can move to `.github/dependency-review-config.yml`: the [action's config schema](../raw/dependency-review-config-file.md) accepts it, and an input set in the workflow overrides the file. The workflow must therefore stop setting it. The action fails on a missing file and on one with no key, so every repository needs the file and a starter holds `allow-dependencies-licenses: []`. The site URL is a parameter filled from `projects.json`.
 - **`GITLEAKS_CONFIG` is redundant.** Nothing is changed for it. [Gitleaks](../raw/gitleaks-config-precedence.md) already reads `.gitleaks.toml` at the scan root. The template sets the variable anyway, so do all six copies, and the two copies called custom differ only in key order.
 - **A custom copy that lags is counted, not refreshed.** A custom copy can still miss a change the template made after it was copied. [On 2026-12-13](../raw/custom-copy-lag-observation.md) 7 of 35 custom copies lagged that way, 6 of them `release` copies, and the lines they lacked were real template changes. Its base is the version it shares the most behaviour lines with, which is a guess, and a person may keep an old line on purpose, so the weekly job summary shows the count and the issue does not. The rule is `lags` in [the classifier](../../bin/lib/template-sync.mjs) (tracker: M3L-123).
-- **The bot is a separate App.** The reason is the permission it needs. Editing a workflow file needs the Workflows permission, which [the release App does not hold](../raw/github-app-permissions.md). With it, whoever holds the key could open a pull request that changes what CI runs. A separate App, installed on the consumers only and with its key in a protected environment, keeps that apart from releasing. It will only open pull requests, and a person merges.
+- **The bot is a separate App.** The reason is the permission it needs. Editing a workflow file needs the Workflows permission, which [the release App did not hold](../raw/github-app-permissions.md) when this was decided. [Since 2026-12-16 it does](../raw/release-app-permissions-observation.md), to create and publish a release after a workflow change. The Apps stay apart because their keys, installations and environments differ. With the permission, whoever holds the key could open a pull request that changes what CI runs. The release App's key now carries that power as well. A separate App, installed on the consumers only and with its key in a protected environment, still limits what one leaked key reaches. It will only open pull requests, and a person merges.
 
 ## What exists and what is next
 

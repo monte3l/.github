@@ -38,12 +38,12 @@ function permissions(block) {
   return map;
 }
 
-/** The step named `name` inside a job block, up to the next step. */
+/** The step named `name` inside a job block, up to the next step or the comment above it. */
 function step(block, name) {
   const lines = block.split("\n");
   const start = lines.findIndex((line) => line === `      - name: ${name}`);
   assert.ok(start >= 0, `no step ${name}`);
-  let end = lines.findIndex((line, i) => i > start && /^ {6}- /.test(line));
+  let end = lines.findIndex((line, i) => i > start && /^ {6}(- |#)/.test(line));
   if (end < 0) end = lines.length;
   return lines.slice(start, end).join("\n");
 }

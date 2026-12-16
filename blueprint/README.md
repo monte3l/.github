@@ -693,8 +693,9 @@ bestpractices.dev (see [OpenSSF Best Practices sync](#openssf-best-practices-syn
 which also needs `issues` write), never on `.github`. The key is in
 the `template-sync` environment of `monte3l/.github` (`SYNC_APP_CLIENT_ID`,
 `SYNC_APP_PRIVATE_KEY`), limited to `main` and listed in
-`.github/environments.json`. The release App stays without `workflows`. Each
-leg mints a token for the one repository it changes.
+`.github/environments.json`. It stays apart from the release App, which holds
+`workflows` only to create and publish a release (see
+[Which commit is released](#which-commit-is-released)). Each leg mints a token for the one repository it changes.
 
 The workflow runs every Monday at 06:15 UTC, an hour after the weekly
 `freshness.yml` issue reports what is stale, and a scheduled run is a real one:
@@ -930,6 +931,24 @@ The pull request and its commits are made as the **release App**, not
 GitHub signs a commit the App makes through the API, so the `main` ruleset's
 signed-commits rule holds with no bypass actor.
 
+### Which commit is released
+
+The released commit is the one the release pull request merged as. It is not
+always the run's own commit (`github.sha`): a run can wait for an approval while
+`main` moves on, and a later run picks up a release that failed. From the pin of
+the shared workflows that carries this change:
+
+| Rule | Why |
+| ---- | --- |
+| The App token that creates the release and the one that publishes it have `workflows: write` | If a file under `.github/workflows/` changed on `main` after the released commit, GitHub refuses [to create](https://docs.github.com/en/rest/releases/releases#create-a-release) and [to update](https://docs.github.com/en/rest/releases/releases#update-a-release) the release without it, with a 403 or a 404. `GITHUB_TOKEN` cannot have that permission |
+| The finalize files check the tag against the commit on the draft, and that this commit is on the default branch | Comparing with `github.sha` would refuse a good release that a later run picked up |
+| A finalize file refuses a draft whose assets were built from another commit. The caller names the commit in `built-sha`, and an empty one means the run's own | A job that still builds from `github.sha` would put other code under the tag. Without `built-sha` such a late run stops before publishing |
+| A repository's own job checks out `${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}` and never builds from `github.sha` | The assets must come from the commit the tag names. Pass the same expression as `built-sha` in the commit that moves the finalize pin: an older pin has no such input, and the run fails at startup. `outputs_json` holds every release-please output, so this works with any pin of `release-prepare.yml`. A package that is not at the root reads `<path>--sha` |
+
+The publish job runs in the `release` environment, because the App keys live
+there. Where that environment has required reviewers, the publish waits for an
+approval of its own, like the prepare and notify jobs.
+
 ### Verifying a release
 
 `gh release verify <tag>` checks the release attestation GitHub makes for an
@@ -948,11 +967,15 @@ signer:
 gh attestation verify <file> -R monte3l/<repo> --signer-repo monte3l/.github
 ```
 
+The commit inside this second attestation is the one the run was started for. It
+is later than the tag's when a later run picked up the release, so do not pass
+the tag's commit as `--source-digest`.
+
 ### One-time setup (an Owner)
 
 | What | Value |
 | ---- | ----- |
-| The `monte3l-release` GitHub App, owned by the organization and installed on selected repositories (every repository today; add a new one) | Contents and Pull requests write. Metadata read. Nothing else |
+| The `monte3l-release` GitHub App, owned by the organization and installed on selected repositories (every repository today; add a new one) | Contents, Pull requests and Workflows write. Metadata read. Nothing else. Workflows is there for one case: see [Which commit is released](#which-commit-is-released) |
 | Secret `RELEASE_APP_CLIENT_ID` of each repository's `release` environment | The App's client ID. Per repository, like `JANITOR_APP_CLIENT_ID`: an environment limited to `main`, which the shared release workflows declare on the jobs that make the token (a job that calls a reusable workflow cannot). `bin/env-secrets.sh set` writes it to every repository that has the environment. It is not an organization secret |
 | Secret `RELEASE_APP_PRIVATE_KEY` of each repository's `release` environment | The App's private key, per repository like the client ID. Rotate it yearly like any other secret, with one `bin/env-secrets.sh set RELEASE_APP_PRIVATE_KEY` for all of them |
 | Allowed actions | `googleapis/release-please-action@*` in the organization's allowed-actions list. Actions the shared workflows use that GitHub owns need nothing. Without the entry every `Release` run fails at startup with "is not allowed", and a run that failed that way cannot be re-run |
@@ -969,7 +992,10 @@ token, with an error that names neither. The order matters for a repository
 that already releases: the shared workflows declare the environment only from the
 pin that carries that change (`release: workflow pin age` reports a pin that
 predates it), so move the pin first, set the keys in the environment, and only
-then drop an organization secret of the same name.
+then drop an organization secret of the same name. The App's `workflows`
+permission has an order too: it is granted, and accepted on the installation,
+before a pin moves to the shared workflows that ask for it. A token request for
+a permission the installation lacks fails, and every release run stops there.
 
 ### Adopting in a repository
 
