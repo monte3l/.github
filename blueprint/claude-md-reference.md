@@ -43,6 +43,7 @@ Length
 What to leave out
   Two questions from the best-practices page: could Claude find this by reading the code, and
   would it go and look? If both are yes, leave it out.
+  A table or list of the files in `.claude/rules/` is one such case: see "Org sections" below.
   `/doctor` applies the same test: it cuts directory layouts, dependency lists and architecture
   overviews, and keeps pitfalls, rationale and conventions that differ from tool defaults.
   `/doctor prompt-audit` (v2.1.283 or later) reports instructions written for older models,
@@ -137,6 +138,15 @@ The integration tests need `DATABASE_URL`, the connection string of the local te
                    groundwork bootstrap fills this section.
   Best practice  : Real commands that work today, with when to run each, and how to run one test file.
                    If a check must pass before Claude finishes, also enforce it with a Stop hook.
+  No single command: Many repositories have no `pnpm verify`. Then list every command that makes up
+                   the full check, in the order to run them, and say in one line that all of them
+                   must pass. Do not invent a wrapper script only for this file. For example, a
+                   repository with no package manager:
+                     | Task      | Command                                                | When            |
+                     | Tests     | `node --test --test-timeout=120000 "tests/*.test.mjs"` | Before a commit |
+                     | Doc gate  | `node bin/check.mjs`                                   | Before a commit |
+                     | One test  | `node --test --test-timeout=120000 tests/parse.test.mjs` | While you work |
+                   followed by "Run both before a commit."
   Model notes    : Name the test runner. A smaller model may not infer it.
 -->
 
@@ -292,7 +302,10 @@ test("parse rejects an unknown key", () => {
 <!--
   Use            : The bar a change must pass.
   Status         : Recommended. Where the bar must hold, enforce it with a Stop hook.
-  Best practice  : Items that a command can check. State the bar, not a ritual.
+  Best practice  : Items that a command can check. State the bar, not a ritual. Where the repository
+                   has no single check command, name the commands that must pass before a commit,
+                   and keep the starter's line that a change is done when the check that exercises
+                   it passes.
   Model notes    : The first line follows the Haiku 5.5 guide. [verified for a system prompt,
                    inferred for CLAUDE.md]
 -->
@@ -347,9 +360,13 @@ Org sections
                             request. Say the rule. Do not list the agents.
     Freshness             : the repository holds facts with a review date, and Claude must know who may
                             move the date and what the check reports.
-    Rules (a table)       : a path-scoped rule has to be known before a matching file is opened.
-                            Otherwise leave it out: rules load by themselves. The starter's line about
-                            `.claude/rules/sandbox-tests.md` stays, because it says where to change it.
+  Do not add a rules table, or any list of the files in `.claude/rules/`. Claude Code loads them by
+  itself: a rule without `paths:` at launch, a path-scoped rule when Claude works with a matching file.
+  A table repeats what the files already say, costs context in every session, and goes stale when a
+  rule is added or renamed. If a rule must be known before a matching file is opened, remove its
+  `paths:` so it loads at launch, instead of naming it here. A sentence that states a rule which holds
+  everywhere and says which rule file has the detail is not a table, and may stay. The starter's line about
+  `.claude/rules/sandbox-tests.md` stays, because it says where to change that file, not what it holds.
   Do not list the skills. Claude already sees the name and description of each skill it can start. A
   skill with `disable-model-invocation: true` is the exception, because its description is not in the
   context: name it only if Claude should suggest it.
