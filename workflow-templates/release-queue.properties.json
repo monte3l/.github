@@ -1,0 +1,6 @@
+{
+  "name": "Release queue",
+  "description": "On each push to the default branch, cancel older Release runs that still wait for an approval at Prepare, using the organization's shared workflow.",
+  "iconName": "octicon stop",
+  "categories": ["Deployment"]
+}

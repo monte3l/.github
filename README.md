@@ -142,8 +142,8 @@ Two further limits on files that are inherited:
 - **Enforced:** nothing. A template is a starting point, and each needs its
   `.properties.json` card to appear.
 - **Offered:** `claude`, `commit-lint`, `dco`, `dependency-review`, `docs`,
-  `docs-live`, `environments`, `gitleaks`, `labeler`, `release`, `reuse`,
-  `scancode`, `scorecard`, `verify`, `workflow-lint`.
+  `docs-live`, `environments`, `gitleaks`, `labeler`, `release`,
+  `release-queue`, `reuse`, `scancode`, `scorecard`, `verify`, `workflow-lint`.
 - **A repository adds:** the copy. The `main` ruleset requires checks named
   `verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off` and `Commit lint`, and gates
   `CodeQL` through code-scanning merge protection:
@@ -404,6 +404,9 @@ One row per file or group of files. **Delivery** is one of:
 | Release workflow | `workflow-templates/release.yml` | **Template** | Copy it, add any repository-specific job between `prepare` and `finalize`, and set `notify` | Script: `release: workflow` |
 | Release card | `workflow-templates/release.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Shared release workflows | `.github/workflows/release-prepare.yml`, `release-finalize.yml`, `release-publish.yml` | **Not delivered**. Called by each repository's `release.yml`, pinned by commit SHA | Move the pin by hand when `release: workflow pin age` reports it behind. Dependabot never moves it, because this repository has no tags | actionlint and zizmor in `workflow-lint.yml` |
+| Release queue workflow | `workflow-templates/release-queue.yml` | **Template** | Copy it unchanged next to a `release.yml` that calls `release-prepare.yml` | Nothing checks that a repository has it |
+| Release queue card | `workflow-templates/release-queue.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
+| Shared release queue workflow | `.github/workflows/cancel-waiting-releases.yml` | **Not delivered**. Called by each repository's `release-queue.yml`, pinned by commit SHA | Move the pin by hand: Dependabot never does, and the pin age item does not watch it | actionlint and zizmor in `workflow-lint.yml` |
 | Release configuration | `blueprint/files/release-please/` | **Checked**. Starting points only | Commit its own `release-please-config.json` and `.release-please-manifest.json` | Script: `release: config`, `release: manifest`, `release: workflow pin`, `release: app installation`, `release: app secrets`, `release: immutable releases` |
 | Release exemptions | `blueprint/release.json` | **Checked** | Nothing | Script: `SKIP release` for a listed repository. `appUsers` also lists repositories that publish nothing but open pull requests as the release App |
 | Verify workflow | `workflow-templates/verify.yml` | **Template** | Copy it, replace the placeholder lane with the repository's own checks, and keep the job name `verify`, which the `main` ruleset requires | Job name matched by hand (see [Parity check](#parity-check)) |

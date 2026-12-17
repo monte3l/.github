@@ -46,6 +46,7 @@ in `m3l-groundwork`.
 | `../.github/workflows/org-audit.yml`, `../bin/org-audit.sh` | The weekly read-only run of the script over every repository, reported in one tracking issue. See [Org audit](#org-audit) |
 | `../workflow-templates/environments.yml` | The weekly `env-janitor` cleanup workflow. See [Environment cleanup](#environment-cleanup) |
 | `../workflow-templates/release.yml`, `commit-lint.yml` | The release caller and the Conventional Commits check. The shared workflows they call are `../.github/workflows/release-prepare.yml`, `release-finalize.yml` and `release-publish.yml`. See [Releases](#releases) |
+| `../workflow-templates/release-queue.yml` | The caller that cancels older `Release` runs still waiting at `Prepare`, through `../.github/workflows/cancel-waiting-releases.yml`. See [A run waiting for an approval](#a-run-waiting-for-an-approval) |
 
 `integration_id` values in the `main` ruleset are GitHub's own apps (15368 is
 GitHub Actions), so they are the same in every organization. CodeQL is not a
@@ -950,6 +951,41 @@ The publish job runs in the `release` environment, because the App keys live
 there. Where that environment has required reviewers, the publish waits for an
 approval of its own, like the prepare and notify jobs.
 
+### A run waiting for an approval
+
+`release.yml` runs one at a time, and a run that waits for an approval keeps its
+place. So a run nobody approved at `Prepare` would hold back every later one.
+`workflow-templates/release-queue.yml` clears it: on each push to the default
+branch it calls `cancel-waiting-releases.yml`, which cancels the older `Release`
+runs still waiting at `Prepare`. The newest run then gets its turn, and needs an
+approval like any other.
+
+| Choice | Why |
+| ------ | --- |
+| Only a run whose one job is the prepare job, still waiting | It has not started a step, so there is no tag and no draft to lose. release-please reads the whole history, so the newer run picks up a merged release pull request |
+| A caller file of its own, not a job in `release.yml` | A job in `release.yml` waits in the same queue |
+| `actions: write`, with no App key and no environment | Cancelling needs nothing more, and a job in the `release` environment would wait for an approval itself |
+| Not `cancel-in-progress: true` | It would cancel a run whatever it is doing, also halfway through a publish |
+
+What it does not solve:
+
+- **A run waiting at the publish still holds the queue.** It has a tag and a
+  draft, and cancelling it would strand them. Approve it, or reject it and clean
+  up the draft. A run waiting at `Notify` holds it too: the release is published
+  by then, so rejecting it only loses the dispatch to the consumers.
+- **An approval can land while the run is being cancelled.** The run is read
+  again just before the cancel, which leaves a moment. An approval in that moment
+  can interrupt `Prepare`. If a cancelled run shows steps in its `Prepare` job,
+  look for a tag or a draft release before you approve the next run.
+- **A re-run is left alone**, because an earlier attempt may have made a draft.
+  Approve or cancel it by hand.
+- **A `release.yml` with a job that does not need `prepare` is never cleared**,
+  because the run then has more than one job.
+
+Copy the file only where `release.yml` calls `release-prepare.yml`: the job is
+found by the name that file gives it. The baseline does not check for the copy.
+Nothing moves its pin either, for the same reason as the release pins.
+
 ### Verifying a release
 
 `gh release verify <tag>` checks the release attestation GitHub makes for an
@@ -1005,7 +1041,7 @@ a permission the installation lacks fails, and every release run stops there.
    `.release-please-manifest.json`. Set `bootstrap-sha` to the commit of the
    last release, so release-please does not release the history again, and the
    manifest to the current version.
-2. Copy `workflow-templates/release.yml` and `commit-lint.yml`.
+2. Copy `workflow-templates/release.yml`, `release-queue.yml` and `commit-lint.yml`.
 3. Set `notify` in `release.yml` to the repositories that consume this one.
 4. Put any repository-specific job between `prepare` and `finalize`. A repository that ships a source tarball can use the `assets` block of `release.yml`: it refuses a released commit that is not on the default branch, checks the tag through the API with the token (so a private repository works), runs `git archive`, runs `scripts/release-sbom.mjs` if the repository has one (it writes `<tarball>.cdx.json`) and uploads to the draft. It attests nothing: `finalize` attests every asset on the draft by glob, and `actions/attest` takes one literal file for `sbom-path`, never a glob, which is why a spelled-out SBOM path broke releases. The SBOM is then a signed asset, not a predicate of the tarball. A repository that wants that keeps its own job and sets `attest: false`.
    - **Opt-in twice.** The job runs only when the repository variable `RELEASE_ASSETS` is `true`, so a copy made through Actions, New workflow, which keeps the `# sync:if assets` / `# sync:end` markers as comments and so contains the job, skips it and still publishes (`finalize` uses `!failure()` so that a skipped job does not skip it). It also needs a `.node-version` file. Set the variable, and drop the marker lines.
