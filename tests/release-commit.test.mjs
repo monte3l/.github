@@ -191,12 +191,76 @@ test("release-prepare.yml asks for workflows: write, for this repository only", 
   assert.match(mint, /repositories: \$\{\{ github\.event\.repository\.name \}\}/);
 });
 
-test("the template's assets job builds the released commit, not the run's", () => {
+const SWITCH = "Switch to the released commit, which must be on the default branch";
+
+/** The steps of the template's assets job, each as its text. A comment above a step belongs to the one before it. */
+function assetsSteps() {
   const template = read("workflow-templates/release.yml");
   const job = template.slice(template.indexOf("\n  assets:"), template.indexOf("\n  finalize:"));
-  // Read from outputs_json, which every pin of release-prepare.yml has: a missing output would be an empty ref.
-  assert.match(job, /ref: \$\{\{ fromJSON\(needs\.prepare\.outputs\.outputs_json\)\.sha \}\}/);
-  assert.doesNotMatch(job, /github\.sha|GITHUB_SHA/);
+  return job.split(/^(?= {6}- )/m).slice(1);
+}
+
+test("the template's assets job builds the released commit, not the run's", () => {
+  const steps = assetsSteps();
+  // Read from outputs_json, which every pin of release-prepare.yml has: a missing output would be an empty SHA.
+  assert.match(steps[1], /^ {10}RELEASED_SHA: \$\{\{ fromJSON\(needs\.prepare\.outputs\.outputs_json\)\.sha \}\}$/m);
+  assert.doesNotMatch(steps.join(""), /github\.sha|GITHUB_SHA/);
+});
+
+test("the template's assets job checks out the default branch with its history, and switches in the next step", () => {
+  const steps = assetsSteps();
+  assert.match(steps[0], /^ {6}- uses: actions\/checkout@[0-9a-f]{40} /);
+  assert.match(steps[0], /^ {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/m);
+  assert.match(steps[0], /^ {10}fetch-depth: 0$/m);
+  assert.ok(steps[1].startsWith(`      - name: ${SWITCH}\n`));
+  assert.equal(steps.join("").match(/actions\/checkout@/g).length, 1);
+});
+
+test("the template's switch takes a commit on the default branch, and refuses any other and anything but a full SHA", () => {
+  const program = script(step(read("workflow-templates/release.yml"), SWITCH));
+  const dir = mkdtempSync(path.join(tmpdir(), "release-switch-"));
+  // The person's own git config must not change what the step does.
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (...args) => {
+    const result = spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd: dir, encoding: "utf8", env });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const commit = (message) => {
+    git("-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", message);
+    return git("rev-parse", "HEAD");
+  };
+  const runSwitch = (sha) => {
+    git("checkout", "-q", "main");
+    const result = spawnSync("bash", ["-e", "-c", program], { cwd: dir, encoding: "utf8", env: { ...env, RELEASED_SHA: sha } });
+    return { status: result.status, text: result.stdout + result.stderr, head: git("rev-parse", "HEAD") };
+  };
+  try {
+    git("init", "-q", "-b", "main");
+    const first = commit("one");
+    const tip = commit("two");
+    git("checkout", "-q", "-b", "side", first);
+    const side = commit("side");
+    for (const sha of [tip, first]) {
+      const result = runSwitch(sha);
+      assert.equal(result.status, 0, result.text);
+      assert.equal(result.head, sha);
+    }
+    for (const [sha, message] of [
+      [side, /is not in the history of the default branch/],
+      ["d".repeat(40), /is not in the history of the default branch/],
+      ["", /not a commit/],
+      ["main", /not a commit/],
+      [first.slice(0, 7), /not a commit/],
+    ]) {
+      const result = runSwitch(sha);
+      assert.equal(result.status, 1, `'${sha}' was accepted`);
+      assert.match(result.text, message);
+      assert.equal(result.head, tip);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the template tells finalize which commit was built, with and without the assets job", () => {
