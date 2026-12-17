@@ -1,0 +1,117 @@
+name: Cancel waiting releases
+
+# Reusable workflow: cancels the older `Release` runs of the calling repository
+# that still wait for an approval at their first job, so the newest one gets
+# its turn. Called on every push to the default branch from each repository's
+# `release-queue.yml` (see workflow-templates/release-queue.yml).
+#
+# Why: `release.yml` lets one run at a time through its concurrency group, and
+# the `release` environment can have required reviewers. A run nobody approves
+# holds the group, and every later run stays behind it.
+#
+# Why not `cancel-in-progress: true` in release.yml: it would cancel a run
+# whatever it is doing, also one that is half way through a publish.
+#
+# Why cancelling loses nothing: a run that waits at `Prepare` has not started a
+# single step. It has made no tag and no draft. release-please reads the whole
+# history, so the newer run picks up a merged release pull request, and waits
+# for an approval of its own.
+#
+# What it never cancels:
+#   - a run past `Prepare`. One that waits at the publish has a tag and a draft
+#     already, and cancelling it would strand them. It still holds the queue.
+#     The test is strict: the run must have exactly one job, the one of
+#     release-prepare.yml, and that job must be waiting. GitHub creates the
+#     jobs that need `Prepare` only after it ends.
+#   - a re-run (attempt 2 or later). An earlier attempt may have made a draft.
+#   - the `Release` run of this same commit, or one created after this run.
+#
+# Every run is read again just before its cancel, because an approval can land
+# in between. A moment is left between that read and the cancel: an approval
+# that lands exactly there can interrupt `Prepare`. See "A run waiting for an
+# approval" in blueprint/README.md.
+#
+# It needs `actions: write` and nothing else: no App key, no environment (it
+# would wait for an approval itself) and no checkout.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  cancel:
+    name: Cancel waiting runs
+    if: >-
+      github.event_name == 'push'
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Never the group of release.yml: this job has to run while that one is held.
+    concurrency:
+      group: cancel-waiting-releases-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      actions: write # list the runs and their jobs, and cancel a run
+    steps:
+      - name: Cancel older runs that wait at Prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # The job of release-prepare.yml, as a run lists it: the caller's job
+          # name, a slash, then this.
+          PREPARE_JOB: Release PR and draft
+        run: |
+          set -euo pipefail
+          runs="repos/$GITHUB_REPOSITORY/actions/runs"
+          started="$(gh api "$runs/$GITHUB_RUN_ID" --jq .created_at)"
+
+          # Is this run older than ours, on its first attempt, and waiting?
+          older='.status == "waiting" and .run_attempt == 1
+            and .head_branch == $branch and .head_sha != $sha and .created_at < $started'
+          # Is the prepare job the only job it has, and still waiting?
+          at_prepare='.total_count == 1 and (.jobs | length) == 1
+            and (.jobs[0].name | endswith(" / " + $job)) and .jobs[0].status == "waiting"'
+
+          # Prints true or false from two fresh reads. A failed call stops the
+          # step: it never reads as a yes.
+          cancellable() {
+            local run jobs
+            run="$(gh api "$runs/$1")" || return 3
+            jobs="$(gh api "$runs/$1/jobs?per_page=100")" || return 3
+            jq -n --argjson run "$run" --argjson jobs "$jobs" \
+              --arg branch "$DEFAULT_BRANCH" --arg sha "$GITHUB_SHA" \
+              --arg started "$started" --arg job "$PREPARE_JOB" \
+              "(\$run | $older) and (\$jobs | $at_prepare)"
+          }
+
+          # Read into a variable first, so a failed call is not an empty list.
+          waiting="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting&per_page=100" \
+            --jq '.workflow_runs[].id')"
+          if [[ -z "$waiting" ]]; then
+            echo "No release run is waiting"
+            exit 0
+          fi
+
+          failed=0
+          while IFS= read -r id; do
+            # Read for each run, so nothing comes between the answer and the
+            # cancel.
+            answer="$(cancellable "$id")"
+            if [[ "$answer" != "true" ]]; then
+              echo "Kept run $id: it is not an older run waiting at Prepare"
+              continue
+            fi
+            if gh api -X POST "$runs/$id/cancel" >/dev/null; then
+              echo "Asked GitHub to cancel run $id, which was waiting at Prepare"
+              continue
+            fi
+            # Someone may have approved, rejected or cancelled it just now.
+            answer="$(cancellable "$id")"
+            if [[ "$answer" == "true" ]]; then
+              echo "::error title=Release run not cancelled::run $id still waits at Prepare and holds the release queue"
+              failed=1
+            else
+              echo "Kept run $id: it stopped waiting before the cancel"
+            fi
+          done <<<"$waiting"
+          exit "$failed"
