@@ -2,6 +2,7 @@
 reviewed: 2026-11-19
 sources:
   - raw/dependabot-options-reference.md
+  - raw/dependabot-actions-sha-update.md
   - raw/renovate-custom-managers.md
   - raw/ossf-scorecard-checks.md
   - raw/ossf-scorecard-releases.md
@@ -20,7 +21,7 @@ Two kinds of value go stale without anything noticing. Tool versions pinned by h
 
 ## Hand-pinned versions
 
-[Dependabot](../raw/dependabot-options-reference.md) updates `uses:` references, including reusable workflows, and no page says it reads another version string. It also applies a 3-day cooldown by default, and the organization sets 7 days. `blueprint/pins.json` records each hand pin and the files that carry it. `bin/pin-parity.mjs` fails the build when a copy is missed, and `bin/pin-freshness.sh` reports a pin behind the newest release that is at least seven days old, to match the cooldown.
+[Dependabot](../raw/dependabot-options-reference.md) updates `uses:` references, including reusable workflows, and no page says it reads another version string. It [moves a SHA pin only when the source repository has a version tag](../raw/dependabot-actions-sha-update.md), so the pins of the shared release workflows in `monte3l/.github`, which has no tags, are moved by hand when `release: workflow pin age` reports them behind. It also applies a 3-day cooldown by default, and the organization sets 7 days. `blueprint/pins.json` records each hand pin and the files that carry it. `bin/pin-parity.mjs` fails the build when a copy is missed, and `bin/pin-freshness.sh` reports a pin behind the newest release that is at least seven days old, to match the cooldown.
 
 **Why a report and not Renovate.** [Renovate](../raw/renovate-custom-managers.md) can do this with a regex manager and has its own cooldown. It would need a bot with write access to workflow files, and its signed commits (`platformCommit`) need it to run as a GitHub App. A weekly issue and a human pull request avoid both, and Renovate stays an option if the number of pins grows.
 
