@@ -65,15 +65,10 @@ jobs:
           runs="repos/$GITHUB_REPOSITORY/actions/runs"
           started="$(gh api "$runs/$GITHUB_RUN_ID" --jq .created_at)"
 
-          # Is this run older than ours, on its first attempt, and waiting?
-          older='.status == "waiting" and .run_attempt == 1
-            and .head_branch == $branch and .head_sha != $sha and .created_at < $started'
-          # Is the prepare job the only job it has, and still waiting?
-          at_prepare='.total_count == 1 and (.jobs | length) == 1
-            and (.jobs[0].name | endswith(" / " + $job)) and .jobs[0].status == "waiting"'
-
-          # Prints true or false from two fresh reads. A failed call stops the
-          # step: it never reads as a yes.
+          # Prints true or false from two fresh reads: is the run older than ours,
+          # on its first attempt and waiting, and is the prepare job the only job
+          # it has, and still waiting? A failed call stops the step: it never
+          # reads as a yes.
           cancellable() {
             local run jobs
             run="$(gh api "$runs/$1")" || return 3
@@ -81,7 +76,12 @@ jobs:
             jq -n --argjson run "$run" --argjson jobs "$jobs" \
               --arg branch "$DEFAULT_BRANCH" --arg sha "$GITHUB_SHA" \
               --arg started "$started" --arg job "$PREPARE_JOB" \
-              "(\$run | $older) and (\$jobs | $at_prepare)"
+              '($run | .status == "waiting" and .run_attempt == 1
+                and .head_branch == $branch and .head_sha != $sha
+                and .created_at < $started)
+              and ($jobs | .total_count == 1 and (.jobs | length) == 1
+                and (.jobs[0].name | endswith(" / " + $job))
+                and .jobs[0].status == "waiting")'
           }
 
           # Read into a variable first, so a failed call is not an empty list.
