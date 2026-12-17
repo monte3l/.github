@@ -17,6 +17,7 @@
     "gitleaks": "managed",
     "labeler": "managed",
     "release": "unmanaged",
+    "release-queue": "managed",
     "reuse": "managed",
     "scancode": "managed",
     "scorecard": "managed",
