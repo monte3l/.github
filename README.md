@@ -142,8 +142,8 @@ Two further limits on files that are inherited:
 - **Enforced:** nothing. A template is a starting point, and each needs its
   `.properties.json` card to appear.
 - **Offered:** `claude`, `commit-lint`, `dco`, `dependency-review`, `docs`,
-  `docs-live`, `environments`, `gitleaks`, `labeler`, `release`, `reuse`,
-  `scancode`, `scorecard`, `verify`, `workflow-lint`.
+  `docs-live`, `environments`, `gitleaks`, `labeler`, `release`,
+  `release-queue`, `reuse`, `scancode`, `scorecard`, `verify`, `workflow-lint`.
 - **A repository adds:** the copy. The `main` ruleset requires checks named
   `verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off` and `Commit lint`, and gates
   `CodeQL` through code-scanning merge protection:

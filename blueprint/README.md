@@ -971,7 +971,8 @@ What it does not solve:
 
 - **A run waiting at the publish still holds the queue.** It has a tag and a
   draft, and cancelling it would strand them. Approve it, or reject it and clean
-  up the draft.
+  up the draft. A run waiting at `Notify` holds it too: the release is published
+  by then, so rejecting it only loses the dispatch to the consumers.
 - **An approval can land while the run is being cancelled.** The run is read
   again just before the cancel, which leaves a moment. An approval in that moment
   can interrupt `Prepare`. If a cancelled run shows steps in its `Prepare` job,
