@@ -102,12 +102,31 @@ jobs:
     permissions:
       contents: write # gh release upload to the draft
     steps:
-      # The released commit, not this run's: the run may have waited for an
-      # approval, or be a later one that picks up a failed release.
+      # The default branch first, with its history, then the released commit: the
+      # one the draft's tag points at. Not this run's own, because the run may
+      # have waited for an approval, or be a later one that picks up a failed
+      # release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
           persist-credentials: false
+
+      # No code from the released commit runs before this proves it is on the
+      # default branch, so this job never builds unmerged code.
+      - name: Switch to the released commit, which must be on the default branch
+        env:
+          RELEASED_SHA: ${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}
+        run: |
+          if [[ ! "$RELEASED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=No released commit::release-please reported '${RELEASED_SHA}', not a commit."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASED_SHA" HEAD; then
+            echo "::error title=Released commit is not on the default branch::${RELEASED_SHA} is not in the history of the default branch."
+            exit 1
+          fi
+          git checkout --detach "$RELEASED_SHA"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -185,8 +204,8 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag_name }}
       # The commit the assets were built from. `finalize` compares this value with
       # the released commit and cannot see what a job really built, so a job of
-      # your own that builds assets must check out this same commit, never
-      # `github.sha`.
+      # your own that builds assets must switch to this same commit the way
+      # `assets` does, never build `github.sha`.
       built-sha: ${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}
       notify: "[]"
     secrets:
