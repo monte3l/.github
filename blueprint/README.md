@@ -23,12 +23,12 @@ in `m3l-groundwork`.
 | `release.json`           | The shared release workflows the script looks for in each repository's workflows (`workflow` is prepare, `finalize` lists the files that end a release), and the repositories exempt from releasing, each with its reason. Checked by the script, never applied. See [Releases](#releases) |
 | `dependabot-exemptions.json` | The lockfile folders a repository leaves out of `dependabot.yml` on purpose, each with its reason, keyed by repository and folder. The `Dependabot: lockfile folders` item reads it. A folder that is not here and has no `npm` entry is drift |
 | `docs-keep.json`         | The documentation each repository keeps on GitHub, each pattern with its reason, the Markdown that is not documentation, and the files on their way to the private space. The `docs: keep list` item reads it through `../bin/lib/docs-keep.mjs`. A Markdown file it does not name is drift. See [Docs keep list](#docs-keep-list) |
-| `projects.json`          | Every monte3l repository: its docs-site URL (`site`, left out for a repository without one), card line, description and topics, and `roadmap`, the path of its ROADMAP when that is not `ROADMAP.md` (the Project README links it). `profile/README.md`'s table and each repository's GitHub description and topics are checked against it. The card line was the org site's project card; it is still held to the wording rules until the other sites retire and its future is decided. See [Descriptions](#descriptions) |
+| `projects.json`          | Every monte3l repository: its docs-site URL (`site`, left out for a repository without one), card line, description and topics, and `roadmap`, the path of its ROADMAP when that is not `ROADMAP.md` (the Project README links it). `profile/README.md`'s table and each repository's GitHub description and topics are checked against it. The card line was the org site's project card; it is still held to the wording rules until its future is decided. See [Descriptions](#descriptions) |
 | `openssf.json`           | The OpenSSF Best Practices level every public repository should reach (`minimum`: a metal level and a Baseline level), and the repositories exempt from it, each with its reason. Checked by the script, never applied |
 | `pins.json`              | The tool versions pinned by hand because Dependabot does not read them (`GITLEAKS_VERSION`, the actionlint image, zizmor): the version, the upstream repository, the text each listed file must contain. `bin/pin-parity.mjs` checks every copy offline, and `.github/workflows/freshness.yml` reports a stale pin weekly. Never applied by the script |
 | `upstream.json`          | The upstream policies the standard follows (the OpenSSF Scorecard checks and releases, the OpenSSF Baseline, the OpenSSF Best Practices criteria, the REUSE specification) and the value of each that a person last reviewed. `bin/upstream-watch.sh` compares them weekly and `.github/workflows/freshness.yml` reports a change in one issue. Never applied by the script. See [Keeping the standard current](#keeping-the-standard-current) |
-| `sync.json`              | How the template sync treats each workflow template and each verbatim starter (`managed` or `unmanaged`), the paths a starter may be kept at, the optional blocks a repository takes (its flags), and which repositories are consumers, with the paths where one keeps a file elsewhere. `bin/sync-parity.mjs` checks it against `workflow-templates/`, `files/`, `bootstrap.json` and `projects.json`. Never applied by the script. See [Workflow template sync](#workflow-template-sync) |
-| `bootstrap.json`         | What a new repository starts with: the starter files, the workflow templates, the optional parts (`--kind`, docs, Claude, environments) and where each is written. Never applied by the script. `bin/bootstrap-parity.mjs` fails `bin/check.mjs` if a starter or template is neither listed nor excluded with a reason, or if an entry points at a missing file, writes a path twice or outside the repository, or has a key or condition nobody defined |
+| `sync.json`              | How the template sync treats each workflow template and each verbatim starter (`managed` or `unmanaged`), the paths a starter may be kept at, the optional blocks a repository takes (its flags, none today), and which repositories are consumers, with the paths where one keeps a file elsewhere. `bin/sync-parity.mjs` checks it against `workflow-templates/`, `files/`, `bootstrap.json` and `projects.json`. Never applied by the script. See [Workflow template sync](#workflow-template-sync) |
+| `bootstrap.json`         | What a new repository starts with: the starter files, the workflow templates, the optional parts (`--kind`, Claude) and where each is written. Never applied by the script. `bin/bootstrap-parity.mjs` fails `bin/check.mjs` if a starter or template is neither listed nor excluded with a reason, or if an entry points at a missing file, writes a path twice or outside the repository, or has a key or condition nobody defined |
 | `org.json`               | The organization's display name, description and website. Never applied or checked by the script, because it is an org setting. An Owner sets it, see [Descriptions](#descriptions) |
 | `tracking.md`            | Where a project records bugs, gaps, limits, unverified claims, decisions and planned work, with which tool, and the one-time org setup. See [Tracking work](tracking.md) |
 | `claude-md-reference.md` | What a repository's `.claude/CLAUDE.md` is written and audited against: each section with when it earns its lines, and how Claude Code loads the file. A reference, never copied into a repository. Its guidance is in HTML comments, so read it as code. See [CLAUDE.md reference](claude-md-reference.md) |
@@ -36,8 +36,7 @@ in `m3l-groundwork`.
 | `work-items.md`          | How an item in the private tracker is written: the fields, the six description parts, one template per issue type, and the style. See [Work items](work-items.md) |
 | `issue-types.json`       | The organization's six issue types (Bug, Feature, Task, Gap, Debt, Verify). A record: issue types are an org setting, so nothing applies it |
 | `../.github/workflows/bestpractices-sync.yml`, `../bin/bestpractices-sync.mjs`, `../bin/lib/bestpractices.mjs`, `../bin/bestpractices-sync-pr.sh` | The daily run that keeps each registered project's `.bestpractices.json` and its bestpractices.dev answers in step. It publishes counts only. See [OpenSSF Best Practices sync](#openssf-best-practices-sync) |
-| `docs-site.md`           | The docs site standard, the Cloudflare one-time setup and the runbook. See [Docs site](#docs-site) |
-| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, and for a docs site `docs.config.mjs`, `deploy-tools/`, `environments.json` (the environment cleanup policy) and `dependency-review-config-docs.yml` (the `sharp` exemptions), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `sandbox-tests.md` (the test rules for `.claude/rules/`, see [Sandbox prerequisites](#sandbox-prerequisites)) and `claude-settings.json` (the `.claude/settings.json` that wires the two org hooks; see [The documents a person writes first](#the-documents-a-person-writes-first)), `release-please/` (the release configuration starters), and for a docs site `docs.config.mjs` and `deploy-tools/`. The script only checks that the repository has the matching file, and does not check the README at all |
+| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, `environments.json` (the environment cleanup policy, see [Environment cleanup](#environment-cleanup); not bootstrapped), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `sandbox-tests.md` (the test rules for `.claude/rules/`, see [Sandbox prerequisites](#sandbox-prerequisites)) and `claude-settings.json` (the `.claude/settings.json` that wires the two org hooks; see [The documents a person writes first](#the-documents-a-person-writes-first)), and `release-please/` (the release configuration starters). The script only checks that the repository has the matching file, and does not check the README at all |
 | `environments.example.json` | An example `npm-publish` environment. Not applied by the script: it needs real reviewer ids            |
 | `claude/managed-settings.json` | The Claude Code policy for the whole Claude Team organization, pasted into the admin console by an Owner. Never applied by the script. Its `hooks` block is generated from `claude/hooks/` by `bin/managed-hook.mjs`. See [Claude Code managed settings](#claude-code-managed-settings) |
 | `claude/hooks/guard-git-options.mjs`, `claude/hooks/guard-repo-scope.mjs`, `../bin/managed-hook.mjs` | The sources of the two managed hooks (git options, and keeping writes inside a repository), and the script that embeds them in `claude/managed-settings.json` (`--write`) or checks that the embedded copies are the sources (`--check`, part of `bin/check.mjs`). Edit the sources, never the embedded commands. See [Claude Code managed settings](#claude-code-managed-settings) |
@@ -93,11 +92,11 @@ The script has three modes, and a person works between the second and the third:
 | Mode | What it does | Changes |
 | --- | --- | --- |
 | (default) | Renders every file into a temporary directory, reads the project folder if it exists, and prints what `--apply` would do | Nothing |
-| `--prepare` | Creates the project folder, `$M3L_ROOT/NAME` or next to this repository's main checkout, and renders every starter into it. No `git init`, so the folder can be edited in place. For `--docs` it also vendors the design | A folder on your machine, nothing remote |
+| `--prepare` | Creates the project folder, `$M3L_ROOT/NAME` or next to this repository's main checkout, and renders every starter into it. No `git init`, so the folder can be edited in place | A folder on your machine, nothing remote |
 | `--apply` | Checks the folder, asks once, makes the folder a repository, creates it on GitHub and applies the baseline | A repository, App installations, shared secrets, its settings |
 
 The repository must be in `projects.json` already (and in the profile table),
-because its description, topics and site come from there, and it must not
+because its description and topics come from there, and it must not
 exist: the script never changes an existing repository.
 
 What goes in is `bootstrap.json`: the starters, the workflow templates (rendered
@@ -146,9 +145,9 @@ With `--apply`, in this order:
 
 | Step | Why this order |
 | --- | --- |
-| Check the folder: it exists, holds no `.git`, has every file the options render and no placeholder in a gated document. For `--docs`, also the design copy | All of it is refused **before** the confirmation, because after it the repository exists and cannot be taken back |
+| Check the folder: it exists, holds no `.git`, has every file the options render and no placeholder in a gated document | All of it is refused **before** the confirmation, because after it the repository exists and cannot be taken back |
 | Ask once | Nothing has been created yet |
-| `git init` in the folder, the lockfile check and the docs gate (`--docs`), one signed-off commit, then create the repository | Nothing is pushed yet. The folder is the working tree that gets pushed, so there is no later clone. A run that stops before the repository exists removes the `.git` it made, so `--apply` can run again |
+| `git init` in the folder, one signed-off commit, then create the repository | Nothing is pushed yet. The folder is the working tree that gets pushed, so there is no later clone. A run that stops before the repository exists removes the `.git` it made, so `--apply` can run again |
 | Add the repository to the four Apps | They are installed on selected repositories, so a new one is not covered until it is added. The first real run showed gh's OAuth token is accepted; GitHub documents the call for a classic token, so another kind may be refused: that is listed for a person (organization settings, GitHub Apps, Configure, repositories), never a failure |
 | Share the organization secret (`GITLEAKS_LICENSE`), create the `release` environment when there is a kind, and turn on immutable releases | A new repository is shared no organization secret by default. The release App's two keys are not organization secrets: they are secrets of the repository's own `release` environment, limited to `main`, which the script creates and whose keys it leaves for a person (a hidden prompt on a terminal, otherwise listed with the command). The baseline reports a missing key but does not set it. This comes **before the push**, because the push starts Gitleaks and Release at once, and a secret set afterwards does not rescue those first runs. These are organization or repository writes, covered by the confirmation |
 | Push `main` | The ruleset does not exist yet, so this is the one direct push the repository ever gets |
@@ -170,30 +169,9 @@ for the retry.
 It needs `gh` as an organization owner, with the `repo`, `workflow` (the push
 includes workflow files) and `admin:org` scopes, which it checks before creating
 anything (`--prepare` and the plan only need it to ask that the repository does not
-exist). Every mode needs `gh`, `git`, `jq` and `node`, and `--docs` also `npm` and gh 2.81 or later.
+exist). Every mode needs `gh`, `git`, `jq` and `node`.
 
 A private repository gets neither `scorecard.yml` (it cannot check itself out) nor `dependency-review.yml` (it needs a public repository or Code Security), and the first push always shows the placeholder `verify` step failing: it fails on purpose until a person replaces it with the repository's checks.
-
-`--docs` adds a docs site, which is most of the nine steps of
-[Wiring a new site](docs-site.md#wiring-a-new-site): the docs kit config, the
-deploy tools with a reviewed, committed lockfile (copied from a starter that Dependabot keeps current, so no `npm install` runs at bootstrap), the `docs`, `docs-live`, `docs-freshness` and
-`environments` workflows, `.node-version`, the environment cleanup policy, the
-`sharp` exemptions in the dependency-review config, a Dependabot entry for
-`tools/deploy`, and the design **vendored** from the pinned m3l-design release by
-its own `bin/sync-design.sh`, which verifies the attestation, at `--prepare`. The release is fetched by its full tag ref, never by a name that a branch could also have, because the script then runs it with your credentials. At `--apply` it runs the real
-docs gate (`build.mjs --check`) on the folder **before anything is created**, so
-a site that would fail its first deploy fails on your machine. It then creates the
-`docs-cloudflare` and `env-janitor` environments limited to `main`, asks for the
-four secrets they hold (a hidden prompt on a terminal, otherwise listed as steps for a
-person) and, after the settings, dispatches the cleanup workflow
-once as a dry run and waits for it: the baseline wants one green run of it, and
-it proves the App, the secrets and the policy resolve together. Left for a person: the Cloudflare DNS check, a docs lane in
-`verify.yml` so a pull request is gated, and the repository's entry in
-`design-system.json`'s `consumers`. A docs repository's `docs.config.mjs` excludes
-the files a site does not publish (`ROADMAP.md`, `docs/design.md`, `.claude/`), because the docs gate fails on Markdown that is neither
-a page nor excluded. Its starters for the two options differ (a docs repository's Dependabot,
-dependency-review config and README), and `bootstrap.json` chooses between them
-with `requires` and `!requires`.
 
 ## Design system
 
@@ -209,7 +187,7 @@ system is a commit in the repository.
 | Tier     | When                                                              | What to do                                                                                                                                                                                                                              |
 | -------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Content  | Markdown only: no CSS, fonts, rendered pages or terminal colour   | Follow the markdown rules below. Add `design/README.md` with a line ``- **Version adopted:** `vX.Y.Z` ``. See this repository's own `design/README.md`.                                                                                  |
-| Vendored | Any CSS, HTML, docs site or coloured terminal output              | Add `design/README.md` with ``- **Version copied:** `vX.Y.Z` ``, then run `bin/sync-design.sh vX.Y.Z <repo>` from a `m3l-design` checkout. Keep local divergence in `design/local/`. Never hand-edit `source/`. |
+| Vendored | Any CSS, HTML or coloured terminal output                         | Add `design/README.md` with ``- **Version copied:** `vX.Y.Z` ``, then run `bin/sync-design.sh vX.Y.Z <repo>` from a `m3l-design` checkout. Keep local divergence in `design/local/`. Never hand-edit `source/`. |
 | Source   | `m3l-design` itself, and only it                                  | The repository root is the release payload. `design/README.md` records ``- **Version adopted:** `vX.Y.Z` `` and ``- **Tier:** source``. |
 
 `sync-design.sh` downloads the release, verifies its attestation and
@@ -240,8 +218,8 @@ Run it by hand for a missed tag or one repository:
 `gh workflow run design-resync.yml -R monte3l/.github -f tag=v1.3.2 -f repositories="m3l-plugins"`.
 A new repository that vendors `m3l-design` goes in `consumers`.
 
-The vendored payload includes the **docs kit**, which builds and gates a docs
-site. See [Docs site](#docs-site).
+The vendored payload still includes the **docs kit**, which built the retired
+docs sites. See [Retired docs sites](#retired-docs-sites).
 
 Markdown rules, for every tier: **bold** instead of italics or underlines, a
 GitHub alert matched to the severity of the point (never more than two in a
@@ -279,19 +257,20 @@ Because `lts/-K` counts from the newest LTS, a lane's number changes when
 `active` moves: Node 28 (October 2027) turns `lts/-1` from 24 into 26, so list
 the old Active line in `maintenance` and renumber the lanes in that same change.
 
-## Docs site
+## Retired docs sites
 
-A repository with a visual or documentation surface gets a docs site at
-`<project>.monte3l.com`, built by the docs kit in the vendored m3l-design
-payload and deployed to Cloudflare Workers Static Assets. The repository keeps
-a `docs.config.mjs`, its own parity checks and its deploy wiring, and nothing
-else. [`docs-site.md`](docs-site.md) is the standard, the one-time Cloudflare
-setup and the steps to wire a new site, and `projects.json` lists every site.
+The docs sites at `<project>.monte3l.com` are retired, and a project's page is
+its GitHub repository (tracker: M3L-298). Their workflow templates, starters,
+Cloudflare runbook, baseline items and the `--docs` option of `bin/new-repo.sh`
+are gone, so a new repository cannot start with a site nobody supports.
 
-The script reports a repository that has a `docs.config.mjs` and lacks the
-vendored tier marker, the kit gate in a workflow, the deploy and smoke jobs, a
-scheduled live check, or a `homepage` set to its `monte3l.com` URL. Those are
-the `docs site` items below.
+What is left on purpose:
+
+| Left | Why |
+| --- | --- |
+| The `docs-cloudflare` environments and their two secrets, and the Cloudflare side | An owner deletes them, never a script. Until then the `docs-cloudflare:` items below hold each environment to `main` and report a workflow that names its secrets, and `bin/env-secrets.sh` still covers them |
+| The docs kit in `design/source/docs-kit/` | It is part of the `m3l-design` release payload, which only a new release changes |
+| `site` in `projects.json`, and the links in the profile table | They describe the sites, not the templates, and change on their own |
 
 ## Docs keep list
 
@@ -335,16 +314,15 @@ the baseline no longer asks for decision records in the repository.
 
 ### Confluence freshness
 
-A page that leaves GitHub also leaves the docs kit's freshness check, which
-dates a page by its last commit. `.github/workflows/confluence-freshness.yml`
-covers the private space instead: every Monday it reads each current page below
+A page in the private space has no commit to date it by, so
+`.github/workflows/confluence-freshness.yml` covers it: every Monday it reads each current page below
 "Projects" in the "Monte3L Docs" space through the Confluence REST API
 (`bin/confluence-freshness.mjs`, rules in `bin/lib/confluence-freshness.mjs`)
 and keeps one issue, **Confluence pages need review** (tracker: M3L-292).
 
 | Question | Answer |
 | --- | --- |
-| When a page needs review | Neither its last edit nor its review date is within 180 days, the docs kit's limit. A review date that cannot be read, or lies in the future, is a finding too |
+| When a page needs review | Neither its last edit nor its review date is within 180 days. A review date that cannot be read, or lies in the future, is a finding too |
 | Where the review date comes from | A content property `reviewed` whose value is a `YYYY-MM-DD` string, else a **Reviewed** row in the page's Page Properties macro, which is how a person sets one in the editor |
 | What the issue shows | Counts, and a link to each page by its ID. Never a title: this repository is public and the pages are not. A link opens only for someone signed in |
 | What it needs | The `confluence-read` environment, created by an owner: the secrets `CONFLUENCE_EMAIL` and `CONFLUENCE_TOKEN` (a read-only API token with the scopes `read:space:confluence`, `read:page:confluence` and `read:hierarchical-content:confluence`), and the variable `CONFLUENCE_API` (`https://api.atlassian.com/ex/confluence/CLOUD-ID` for a token with scopes) |
@@ -365,7 +343,7 @@ and the social card never drift apart.
 | Text | Where it lives | Rule |
 | --- | --- | --- |
 | **Card line** | `projects.json` `card` only. `m3l-design`'s `bin/build-brand.mjs --social` prints it on the repository's social card | Up to 120 characters, so it fits two card lines without an ellipsis |
-| **Description** | `projects.json` `description`, the GitHub About text, and the manifest's `description` (`package.json` or `plugin.json`) | Up to 200 characters. The card line, expanded. The docs kit's `--metadata` check keeps the manifest and GitHub in step |
+| **Description** | `projects.json` `description`, the GitHub About text, and the manifest's `description` (`package.json` or `plugin.json`) | Up to 200 characters. The card line, expanded. The script reports a GitHub description that differs, and a plugin's `check-plugin-metadata.mjs` a manifest that does |
 | **Profile row** | `profile/README.md`'s table: the description, a full stop, then the link to the docs site when `projects.json` gives a `site` | Written from the description, never edited on its own |
 | **Topics** | `projects.json` `topics`, set on GitHub | One to eight, lowercase words joined by hyphens. `claude-code` for a Claude Code project, plus what it is |
 
@@ -563,9 +541,7 @@ clean result.
 Keep per-repository data out of a template. A package allow-list or a URL in the
 file turns every copy custom. A URL is a parameter (`PROJECT`), an optional step
 is a `sync:if` block, and data belongs in a config file the workflow reads.
-`workflow-templates/docs-live.yml` has one block (`manifest`): `--metadata` fails
-when `docs.config.mjs` has no `manifest`, so only a repository with one takes it.
-`workflow-templates/release.yml` has another (`assets`, the tarball job), but it
+`workflow-templates/release.yml` has the one block today (`assets`, the tarball job), but it
 is `unmanaged`, so nothing renders it per repository: it reaches a repository only
 when a person copies the file and removes the markers. A copy made through
 Actions, New workflow keeps the markers as comments, which is why that job also
@@ -573,9 +549,6 @@ tests a repository variable at run time (see [Releases](#releases)).
 
 `verify.yml` and `release.yml` are `unmanaged`: their lanes and inputs belong to
 each repository, and no `sync:if` flag can say which lanes a repository has.
-`docs.yml`, `docs-live.yml` and `docs-freshness.yml` are `unmanaged` too, because
-the docs sites are being retired: a refresh would open a pull request for a file
-the next pull request deletes (tracker: M3L-298).
 `claude.yml` is `managed`: its options (authentication, `--allowedTools`) are
 comments to uncomment, so a copy that someone changed reads as custom and is never
 touched, and one that is only an older version gets the current gate on who may
@@ -826,8 +799,8 @@ reject is not rewritten. Once the two sides match, the next run of
 ## Environment cleanup
 
 GitHub creates an environment the first time a job references it and never
-removes it. A repository with at least one deployment environment (a
-`docs-cloudflare` docs site, an `npm-publish` release gate) therefore also
+removes it. A repository with at least one deployment environment (such as an
+`npm-publish` release gate) therefore also
 carries the `env-janitor` environment and the weekly cleanup workflow.
 `m3l-groundwork` is the reference implementation, and its
 `docs/environment-janitor.md` explains the App permissions and the policy
@@ -836,7 +809,7 @@ format.
 | Piece | Where |
 | --- | --- |
 | Workflow | Copy `workflow-templates/environments.yml` to `.github/workflows/environments.yml`. It checks out `m3l-groundwork`'s `bin/` at a pinned commit and runs the cleanup script, so there is one copy of the code |
-| Policy | `.github/environments.json` lists every environment the repository's workflows reference, each with a `retain` window and the settings to check for drift. Keep `env-janitor` in it with `retain: 0`. An environment not listed is deleted, unless it has required reviewers or secrets, in which case it is reported and left alone |
+| Policy | `.github/environments.json`, started from `files/environments.json`, lists every environment the repository's workflows reference, each with a `retain` window and the settings to check for drift. Keep `env-janitor` in it with `retain: 0`. An environment not listed is deleted, unless it has required reviewers or secrets, in which case it is reported and left alone |
 | App | Install `monte3l-env-janitor` on the repository (organization settings, GitHub Apps, selected repositories). Never organization-wide |
 | Environment | `env-janitor`, restricted to `main`. It scopes the job to `main` and holds its two secrets |
 | Secrets | `JANITOR_APP_CLIENT_ID` and `JANITOR_APP_PRIVATE_KEY` are **secrets of the `env-janitor` environment** of each repository that runs the cleanup, set with `bin/env-secrets.sh set NAME`. They are not organization secrets |
@@ -1091,7 +1064,7 @@ convention a reviewer applies.
 | Order | Section | What it holds |
 | ----- | ------- | ------------- |
 | 1 | Title and badges | Only badges for checks the repository really runs |
-| 2 | Opening paragraph | What it is and what it does for the reader, with a docs-site link if there is one. At most one alert before Quickstart |
+| 2 | Opening paragraph | What it is and what it does for the reader. At most one alert before Quickstart |
 | 3 | Who is this for | Two or three bullets, each naming a reader and their problem |
 | 4 | Quickstart | Prerequisites in one sentence, the shortest path to a first result, and what to do next |
 | 5 | How it works | The concept, in prose |
@@ -1123,7 +1096,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Starter placeholders | `security policy: placeholders`, `README: placeholders` | The copy of `SECURITY.md` and of `README.md` has none of the `{...}` prompts of its starter left, and no `{repo}` token or starter comment. The prompts are read from the starter, so a new one is caught without editing the script, and a README's own braces (a JSON example, a template path) are never flagged. `bin/lib/leftover-placeholders.sh` does the comparison | `files/SECURITY.md`, `files/README.md` |
 | Gitleaks config | `Gitleaks config` | `.gitleaks.toml` extends the default rules; the workflow passes it as `GITLEAKS_CONFIG` | `files/gitleaks.toml` |
 | Dependency review config | `dependency review config` | `.github/dependency-review-config.yml`: the packages this repository exempts from the license check by package URL. `workflow-templates/dependency-review.yml` reads it (`config-file`) and fails without it, and the action also fails on an empty file, so it holds at least one key. The allowed licenses stay in the workflow, the same everywhere: an exemption in the workflow would make the copy differ from the template | `files/dependency-review-config.yml` |
-| Line endings and editor | `line endings`, `editor config` | `.gitattributes` with `* text=auto eol=lf` (the starter also marks `*.woff2` binary, for the fonts a docs site vendors), and `.editorconfig` (utf-8, lf, 2 spaces, final newline). A repository that hashes raw bytes keeps `* -text` instead: see the note below | `files/gitattributes`, `files/editorconfig` |
+| Line endings and editor | `line endings`, `editor config` | `.gitattributes` with `* text=auto eol=lf` (the starter also marks `*.woff2` binary, for the fonts a vendored design copy holds), and `.editorconfig` (utf-8, lf, 2 spaces, final newline). A repository that hashes raw bytes keeps `* -text` instead: see the note below | `files/gitattributes`, `files/editorconfig` |
 | REUSE | `REUSE`, `REUSE check` | `REUSE.toml` plus `LICENSES/`, checked by `reuse lint` in CI, from any workflow. Required because every repository that vendors m3l-design ships its OFL-1.1 fonts next to MIT files. The copyright holder is `Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l` in `LICENSE` and `REUSE.toml`, and the README badge is the REUSE API one, so register the repository at api.reuse.software | `files/REUSE.toml`, `workflow-templates/reuse.yml` |
 | ScanCode | `ScanCode check`, `ScanCode: last run` | A workflow running `aboutcode-org/scancode-action` with `check-compliance`, and a `policies.yml` listing every license the repository may contain. REUSE trusts what a file declares, so a copied third-party file with only a license notice passes `reuse lint` under the catch-all MIT entry. ScanCode reads the text and fails on any license the policy does not list. Not a required check in the `main` ruleset, because the action is still beta, so the last `push` run of its workflow is reported instead: a red run on `main` blocks nothing and is easy to miss. The action itself prints only counts (`MISSING: 1`), so the template adds a step that names each flagged file in the log and the job summary. A license that a file names only as data (a test string, a policy list) goes in `scancode-config.yml` by exact path, never by a wildcard. See [Why ScanCode and not the other scanners](#why-scancode-and-not-the-other-scanners) | `files/policies.yml`, `files/scancode-config.yml`, `workflow-templates/scancode.yml` |
 | Claude Code plugin | `plugin: validate`, `plugin: metadata check`, `plugin: root CLAUDE.md`, `plugin: marketplace.json` | Only for a repository with `.claude-plugin/plugin.json`: a workflow runs `claude plugin validate --strict` and `check-plugin-metadata.mjs`, there is no `CLAUDE.md` at the root (keep it in `.claude/`), and the repository ships no `marketplace.json`. The rules and their reasons are in [Claude Code plugins](#claude-code-plugins) | `.claude/CLAUDE.md` |
@@ -1136,7 +1109,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | PR labeler | `PR labeler` | A workflow runs `actions/labeler`, and `.github/labeler.yml` maps paths to labels. The four shared `area:*` labels come from `labels.json`; a label that is specific to the repository is created once by hand with `--color 554d50` | `workflow-templates/labeler.yml`, `files/labeler.yml` |
 | Failure notice | `failure notice` | A workflow runs on `workflow_run` and posts a failed or timed-out default-branch run to Slack from the `slack-alerts` environment's `SLACK_ALERTS_WEBHOOK_URL`. The GitHub app for Slack cannot filter by conclusion, so this is the only way a channel gets failures without successes. See [Failure notice](#failure-notice) | `workflow-templates/failure-notice.yml` |
 | Commit lint | `commit lint` | A pull request's title and every non-merge commit are Conventional Commits, because the release workflow reads them. The job `name:` is `Commit lint` and the workflow does not filter by path. It is a required check in the `main` ruleset: see [Releases](#releases) | `workflow-templates/commit-lint.yml` |
-| Roadmap | `roadmap`, `roadmap: sections` | `ROADMAP.md` in the root or in `docs/`, with the sections Now, Next 12 months, Known limits, Unverified and What this project will not do, in that order, and a `reviewed:` date in its frontmatter, no two entries in one section with the same title, and only real `checked:` and `revisit:` dates (see [Entries](tracking.md#entries)). A heading may carry a qualifier (`## Now: the 1.x series`). Where each kind of item goes is in [Tracking work](tracking.md). Age is not judged here: the docs kit's page-freshness report (m3l-design 1.5.0 and later, reaching a repository with its design re-sync) covers a page that has not been reviewed for 180 days | `files/ROADMAP.md` |
+| Roadmap | `roadmap`, `roadmap: sections` | `ROADMAP.md` in the root or in `docs/`, with the sections Now, Next 12 months, Known limits, Unverified and What this project will not do, in that order, and a `reviewed:` date in its frontmatter, no two entries in one section with the same title, and only real `checked:` and `revisit:` dates (see [Entries](tracking.md#entries)). A heading may carry a qualifier (`## Now: the 1.x series`). Where each kind of item goes is in [Tracking work](tracking.md). Age is not judged here: re-read the file at each release | `files/ROADMAP.md` |
 | Docs keep list | `docs: keep list` | Every Markdown file is on `docs-keep.json`: kept with a reason, not documentation, or listed by its exact path as leaving for the private space. A new file it does not name, such as a new decision record, is drift until someone decides where it lives. Skipped when node is missing or the file list is empty or too large to read. See [Docs keep list](#docs-keep-list) | `docs-keep.json` |
 | Issue forms | `issue forms: org defaults` | No `.github/ISSUE_TEMPLATE/` of its own. GitHub gives a repository the org forms only when it has none, so one local file hides all of them, and with them the issue type that the forms set. `.github` holds the defaults, so it is skipped | The forms in `.github/ISSUE_TEMPLATE/` of this repository |
 | Pull request template | `pull request template: org checklist` | Either no template of its own, so the org's applies, or one that keeps the org's three items: the sign-off (`git commit -s`), the Conventional Commit title and the regression test. A local template replaces the org's the way a local issue form does, so a repository may add its own checks but not drop these. Several templates in `.github/PULL_REQUEST_TEMPLATE/` replace it too. `.github` itself is skipped | `.github/pull_request_template.md` of this repository |
@@ -1156,22 +1129,16 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Node pin: active LTS | `Node pin: active LTS` | `.node-version` holds the major `node.json` calls `active`. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
 | Node LTS lanes | `Node LTS lanes` | Some workflow has `node-version: lts/-K` for each Maintenance line in `node.json` whose end of life has not passed, `lts/-1` for the newest. Comment lines do not count. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
 | Design system | `design system` | `design/README.md` records the version `design-system.json` pins | See [Design system](#design-system) |
-| Docs site: tier | `docs site: tier` | Only for a repository with a `docs.config.mjs`: the vendored tier, or the source tier for m3l-design | [`docs-site.md`](docs-site.md) |
-| Docs site: gate | `docs site: gate` | `docs-kit/build.mjs --check` runs from a workflow, on every pull request | `files/docs.config.mjs` |
-| Docs site: parity | `docs site: parity` | `docs.config.mjs` lists at least one `parity` module. The gate proves the docs are well formed, and a parity module proves they still say what the code does, so a repository without one has docs that can drift unseen. Comment lines do not count, and the array may span lines | `files/docs.config.mjs`, `design/source/docs-kit/lib/parity.mjs` |
-| Docs site: deploy | `docs site: deploy` | The workflow builds, runs `wrangler deploy`, then smoke-tests the live site | `workflow-templates/docs.yml` |
-| Docs site: daily check | `docs site: daily check` | One workflow has both a schedule and `docs-kit/check-live.mjs` | `workflow-templates/docs-live.yml` |
-| Docs site: homepage | `docs site: homepage` | The GitHub repository `homepage` is its `https://*.monte3l.com` URL | `gh repo edit --homepage` |
 | Repository description | `repository description` | Only for a repository in `projects.json`: the GitHub description is that file's `description`, word for word | `gh repo edit --description` |
 | Repository topics | `repository topics` | Only for a repository in `projects.json`: the GitHub topics are that file's `topics`, in any order | `gh repo edit --add-topic` |
 | Janitor: branch policy | `env-janitor: branch policy` | Only for a repository with `.github/environments.json`: the `env-janitor` environment deploys from `main` only. `--apply` adds `main` and never removes another policy | [Environment cleanup](#environment-cleanup) |
 | Janitor: environment secrets | `env-janitor: environment secrets` | The `env-janitor` environment holds `JANITOR_APP_CLIENT_ID` and `JANITOR_APP_PRIVATE_KEY` (`blueprint/env-secrets.json`). The script prints the `bin/env-secrets.sh set` command for each missing one and never sets one | [Environment cleanup](#environment-cleanup) |
 | Janitor: org secrets | `env-janitor: org secrets` | No organization secret of those names is shared with the repository or has a visibility other than `selected`, because an org secret reaches every workflow on every branch. `--apply` removes the repository from the list, and only once the environment holds both | [Environment cleanup](#environment-cleanup) |
 | Janitor: secret references | `env-janitor: secret references` | Only `environments.yml` names the two secrets | `workflow-templates/environments.yml` |
-| Docs deploy: branch policy | `docs-cloudflare: branch policy` | Only for a repository with a `docs-cloudflare` environment: it deploys from `main` only. `--apply` adds `main` and never removes another policy. The environment secrets are not reported as in order while it does not | [docs-site.md](docs-site.md) |
-| Docs deploy: environment secrets | `docs-cloudflare: environment secrets` | Only for a repository with a `docs-cloudflare` environment: it holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The script prints the `bin/env-secrets.sh set` command for each missing one and never sets one | [docs-site.md](docs-site.md) |
-| Docs deploy: org secrets | `docs-cloudflare: org secrets` | No organization secret of those names is shared with the repository or has a visibility other than `selected`. `--apply` removes the repository from the list, and only once the environment holds both | [docs-site.md](docs-site.md) |
-| Docs deploy: secret references | `docs-cloudflare: secret references` | Only `docs.yml` names the two Cloudflare secrets | `workflow-templates/docs.yml` |
+| Docs deploy: branch policy | `docs-cloudflare: branch policy` | Only for a repository with a `docs-cloudflare` environment: it is limited to `main`. `--apply` adds `main` and never removes another policy. The environment secrets are not reported as in order while it does not | [Retired docs sites](#retired-docs-sites) |
+| Docs deploy: environment secrets | `docs-cloudflare: environment secrets` | Only for a repository with a `docs-cloudflare` environment: it holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The script prints the `bin/env-secrets.sh set` command for each missing one and never sets one | [Retired docs sites](#retired-docs-sites) |
+| Docs deploy: org secrets | `docs-cloudflare: org secrets` | No organization secret of those names is shared with the repository or has a visibility other than `selected`. `--apply` removes the repository from the list, and only once the environment holds both | [Retired docs sites](#retired-docs-sites) |
+| Docs deploy: secret references | `docs-cloudflare: secret references` | No workflow names the two Cloudflare secrets, because the deploy that read them is retired | [Retired docs sites](#retired-docs-sites) |
 | Janitor: planner pin | `env-janitor: planner pin` | `environments.yml` pins an `m3l-groundwork` commit that is on `main` and contains the newest change to the planner's files. Trailing `main` is fine. `m3l-groundwork` itself is skipped | `workflow-templates/environments.yml` |
 | Janitor: last run | `env-janitor: last run` | The last `environments.yml` run succeeded. A red run can also be real policy drift: read its job summary | Dispatch with `dry_run` on |
 | Owner-only settings | `owner: secrets`, `owner: App installations`, `owner: code scanning default setup`, `owner: organization policy` | Settings a repository admin cannot judge, printed in every run as a `CHECK` line with how an owner checks them. Never drift and never applied, so the exit code does not change. The items above that read an App installation or a named secret do more where they apply; these cover the rest. See [Not covered](#not-covered) (tracker: M3L-119) | An organization owner, by hand |

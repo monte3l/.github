@@ -1,6 +1,5 @@
 {
   "flags": {
-    "manifest": "the repository's docs.config.mjs sets a manifest, so docs-live also runs check-live.mjs --metadata",
     "assets": "the repository's release builds a tarball and attaches it to the draft, so release.yml keeps its assets job"
   },
   "templates": {
@@ -9,9 +8,6 @@
     "dco": "managed",
     "dependabot-automerge": "managed",
     "dependency-review": "managed",
-    "docs": "unmanaged",
-    "docs-freshness": "unmanaged",
-    "docs-live": "unmanaged",
     "environments": "managed",
     "failure-notice": "managed",
     "gitleaks": "managed",
@@ -96,9 +92,7 @@
   },
   "repos": {
     "m3l-mentor": {
-      "flags": [
-        "manifest"
-      ],
+      "flags": [],
       "paths": {
         "verify": ".github/workflows/ci.yml"
       }
@@ -113,27 +107,19 @@
       "flags": []
     },
     "m3l-groundwork": {
-      "flags": [
-        "manifest"
-      ],
+      "flags": [],
       "paths": {
         "verify": ".github/workflows/ci.yml"
       }
     },
     "m3l-output-governor": {
-      "flags": [
-        "manifest"
-      ]
+      "flags": []
     },
     "m3l-plugins": {
-      "flags": [
-        "manifest"
-      ]
+      "flags": []
     },
     "m3l-prompt-optimizer": {
-      "flags": [
-        "manifest"
-      ]
+      "flags": []
     }
   }
 }

@@ -99,9 +99,9 @@ the control is review: `.github/CODEOWNERS` assigns every path to both owners,
 and the `main` ruleset requires a code-owner approval, so a workflow change
 cannot merge unreviewed. A secret that can do more than release is kept out of
 the organization's secrets. The janitor and release App keys are environment
-secrets limited to `main`, held per repository, and so are the Cloudflare keys
-of a repository that still deploys a docs site. This repository no longer
-deploys one, so it holds no Cloudflare keys. `blueprint/env-secrets.json`
+secrets limited to `main`, held per repository, and so are any Cloudflare keys
+left from the retired docs sites, until an owner deletes them. This repository
+holds none. `blueprint/env-secrets.json`
 records the names and scopes of those secrets across the organization, and
 `.github/environments.json` the environments of this repository. The owners'
 private secrets register tracks the next rotation of each. Both owners review

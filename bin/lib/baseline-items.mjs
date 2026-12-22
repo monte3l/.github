@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Reads the item labels out of `apply-repo-baseline.sh`, so the docs site's
- * check catalog and the docs-versus-script parity check share one parser.
+ * Reads the item labels out of `apply-repo-baseline.sh` for the docs-versus-script
+ * parity check.
  * The script is the source of truth: a label is whatever its first argument
  * says, and the parser never executes it.
  */
@@ -16,10 +16,6 @@
  */
 export const INLINE_ITEMS = [
   "design system",
-  "docs site: tier",
-  "docs site: parity",
-  "docs site: daily check",
-  "docs site: homepage",
   "repository description",
   "repository topics",
   "release: workflow pin",

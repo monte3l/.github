@@ -14,15 +14,15 @@ const read = (rel) => readFileSync(path.join(root, rel), "utf8");
 
 const SCRIPT = `
 report_file "CODEOWNERS" "hint" .github/CODEOWNERS
-report_workflow "docs site: gate" "hint" 'docs-kit/build'
+report_workflow "commit lint" "hint" 'commitlint'
 report_placeholders() {
   local label="$1"
 }
 report_placeholders "README: placeholders" README.md "hint" README.md
 report_placeholders "security policy: placeholders" SECURITY.md "hint" SECURITY.md
 report_placeholders "$name: placeholders" X.md "hint" X.md
-skip "docs site" "no docs.config.mjs"
-printf 'OK     docs site: parity\\n'
+skip "release" "exempt"
+printf 'OK     roadmap: sections\\n'
 owner_check() {
   printf 'CHECK  %s\\n' "$1"
 }
@@ -36,31 +36,31 @@ test("the parser reads report_placeholders calls, and not the function definitio
   const parsed = parseBaselineScript(SCRIPT);
   assert.deepEqual(parsed.reportPlaceholders, ["README: placeholders", "security policy: placeholders"]);
   assert.deepEqual(parsed.reportFile, ["CODEOWNERS"]);
-  assert.deepEqual(parsed.reportWorkflow, ["docs site: gate"]);
+  assert.deepEqual(parsed.reportWorkflow, ["commit lint"]);
   assert.deepEqual(parsed.ownerCheck, ["owner: secrets"]);
 });
 
 test("an owner check that the README table does not list is a problem", () => {
-  const items = ["CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", "owner: secrets", ...INLINE_ITEMS];
+  const items = ["CODEOWNERS", "commit lint", "README: placeholders", "security policy: placeholders", "owner: secrets", ...INLINE_ITEMS];
   assert.deepEqual(baselineProblems(table(...items), SCRIPT).filter((p) => !p.includes("never prints")), []);
   const missing = baselineProblems(table(...items.filter((label) => label !== "owner: secrets")), SCRIPT);
   assert.ok(missing.some((p) => p.includes("owner: secrets")), missing.join("\n"));
 });
 
 test("a placeholder item that the README table does not list is a problem", () => {
-  const items = ["CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", "owner: secrets", ...INLINE_ITEMS];
+  const items = ["CODEOWNERS", "commit lint", "README: placeholders", "security policy: placeholders", "owner: secrets", ...INLINE_ITEMS];
   assert.deepEqual(baselineProblems(table(...items), SCRIPT).filter((p) => !p.includes("never prints")), []);
   const missing = baselineProblems(table(...items.filter((label) => label !== "README: placeholders")), SCRIPT);
   assert.ok(missing.some((p) => p.includes("README: placeholders")), missing.join("\n"));
 });
 
 test("a README row for an item the script no longer reports is a problem", () => {
-  const stale = baselineProblems(table("CODEOWNERS", "docs site: gate", "README: placeholders", "security policy: placeholders", "owner: secrets", "gone: item", ...INLINE_ITEMS), SCRIPT);
+  const stale = baselineProblems(table("CODEOWNERS", "commit lint", "README: placeholders", "security policy: placeholders", "owner: secrets", "gone: item", ...INLINE_ITEMS), SCRIPT);
   assert.ok(stale.some((p) => p.includes("gone: item")), stale.join("\n"));
 });
 
 test("an inline item the script never prints is a problem", () => {
-  assert.equal(printsInline(SCRIPT, "docs site: parity"), true);
+  assert.equal(printsInline(SCRIPT, "roadmap: sections"), true);
   assert.equal(printsInline(SCRIPT, "release: workflow pin age"), false);
 });
 
@@ -74,10 +74,10 @@ test("a label that only extends another one does not stand in for it", () => {
 
 test("every way the real script ends an inline label is recognised", () => {
   for (const [text, label] of [
-    ["'OK     docs site: tier\\n'", "docs site: tier"],
-    ["'DRIFT  docs site: tier: %s needs'", "docs site: tier"],
-    ["'OK     docs site: daily check (%s)\\n'", "docs site: daily check"],
-    ["'OK     docs site: homepage %s\\n'", "docs site: homepage"],
+    ["'OK     design system\\n'", "design system"],
+    ["'DRIFT  design system: %s needs'", "design system"],
+    ["'OK     ScanCode: last run (%s)\\n'", "ScanCode: last run"],
+    ["'OK     release: workflow pin %s\\n'", "release: workflow pin"],
     ["'OK     Node pin'", "Node pin"],
   ]) assert.equal(printsInline(text, label), true, text);
 });

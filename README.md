@@ -47,7 +47,7 @@ on your machine. You write the documents the starters leave open, and `--apply`
 refuses until they are written. It then makes the folder a repository, creates
 it on GitHub, applies the settings GitHub never inherits, shares the
 organization secrets and adds the repository to the organization's Apps.
-`--kind` adds the release configuration, `--docs` a docs site and `--private`
+`--kind` adds the release configuration and `--private`
 makes it private. It needs `gh` as an organization owner. What is left for a
 person is printed at the end. This is the scaffolding phase: the groundwork
 bootstrap comes after it. See
@@ -93,7 +93,7 @@ repository holds:
 | `GOVERNANCE.md` | Not in that list either. This repository's copy is the organization-wide document, and no repository inherits it | Keeps its own `GOVERNANCE.md`, which links to this one and says what is particular to the repository |
 | `dependabot.yml` | Not in that list | Keeps its own. This organization's convention is a `cooldown` on every entry |
 | Workflows already copied from `workflow-templates/` | A template is copied once, so an edit here never reaches the copy by itself | Merges the pull request the template sync opens for a stale managed copy, and keeps any copy it changed on purpose |
-| Secrets (`GITLEAKS_LICENSE` in the organization, the release, janitor and Cloudflare keys in a repository's environments, `ANTHROPIC_API_KEY` in the repository) | Organization secrets have their own visibility list; environment and repository secrets belong to one repository | An owner shares `GITLEAKS_LICENSE`, sets the environment keys with `bin/env-secrets.sh` and adds `ANTHROPIC_API_KEY` by hand. `bin/new-repo.sh` shares `GITLEAKS_LICENSE` with a repository it creates and creates its environments |
+| Secrets (`GITLEAKS_LICENSE` in the organization, the release and janitor keys in a repository's environments, `ANTHROPIC_API_KEY` in the repository) | Organization secrets have their own visibility list; environment and repository secrets belong to one repository | An owner shares `GITLEAKS_LICENSE`, sets the environment keys with `bin/env-secrets.sh` and adds `ANTHROPIC_API_KEY` by hand. `bin/new-repo.sh` shares `GITLEAKS_LICENSE` with a repository it creates and creates its environments |
 | GitHub App installations | Settings, not files. They are installed on selected repositories, so a new repository is not covered until it is added | An owner adds it. `bin/new-repo.sh` does |
 | Code scanning default setup | A per-repository setting | An owner enables it |
 | Organization policy (default repository permission, allowed actions, secret visibility) | Settings, not files | An owner sets it |
@@ -141,8 +141,8 @@ Two further limits on files that are inherited:
 
 - **Enforced:** nothing. A template is a starting point, and each needs its
   `.properties.json` card to appear.
-- **Offered:** `claude`, `commit-lint`, `dco`, `dependency-review`, `docs`,
-  `docs-live`, `environments`, `gitleaks`, `labeler`, `release`,
+- **Offered:** `claude`, `commit-lint`, `dco`, `dependency-review`,
+  `environments`, `gitleaks`, `labeler`, `release`,
   `release-queue`, `reuse`, `scancode`, `scorecard`, `verify`, `workflow-lint`.
 - **A repository adds:** the copy. The `main` ruleset requires checks named
   `verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off` and `Commit lint`, and gates
@@ -245,8 +245,7 @@ blueprint. What goes in is `blueprint/bootstrap.json`.
 - **A repository adds:** its entry in `blueprint/projects.json` and the profile
   table before it is created. Afterwards it fills in the placeholders in its
   starters, adds itself to `blueprint/sync.json`, and registers at reuse.software
-  and bestpractices.dev. A docs site also needs a `consumers` entry in
-  `blueprint/design-system.json`.
+  and bestpractices.dev.
 
 ### Keeping workflow copies current
 
@@ -297,9 +296,7 @@ See [OpenSSF Best Practices sync](blueprint/README.md#openssf-best-practices-syn
   Staleness is reported weekly and is never a build failure.
 - **Offered:** `knowledge/`, with source cards in `knowledge/raw/`, pages in
   `knowledge/wiki/`, an index and an append-only log, read on GitHub.
-- **A repository adds:** nothing. A docs site built with the kit publishes
-  `llms.txt`, `llms-full.txt`, `sitemap.xml` and a Markdown copy of every page
-  when its `docs.config.mjs` sets `llms` and `sitemap`.
+- **A repository adds:** nothing.
 
 Nothing private goes in `knowledge/`: this repository is public.
 
@@ -415,12 +412,6 @@ One row per file or group of files. **Delivery** is one of:
 | Labeler card | `workflow-templates/labeler.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Environments workflow | `workflow-templates/environments.yml` | **Template** | Copy it, add `.github/environments.json`, install the `monte3l-env-janitor` App | Script: the `env-janitor:` items, only for a repository with `.github/environments.json` |
 | Environments card | `workflow-templates/environments.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Docs deploy workflow | `workflow-templates/docs.yml` | **Template** | Copy it for a repository with a `docs.config.mjs`, then follow `blueprint/docs-site.md` | Script: `docs site: deploy` |
-| Docs deploy card | `workflow-templates/docs.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Docs live check workflow | `workflow-templates/docs-live.yml` | **Template** | Copy it beside `docs.yml` | Script: `docs site: daily check` |
-| Docs live check card | `workflow-templates/docs-live.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Docs freshness workflow | `workflow-templates/docs-freshness.yml` | **Template** | Copy it beside `docs.yml`. Weekly, it opens one issue for pages not touched or reviewed for 180 days | Not checked: a missing copy is only a missing report |
-| Docs freshness card | `workflow-templates/docs-freshness.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Repository settings | `blueprint/repo-settings.json` | **Applied** | Nothing after `--apply` | Script: `repository settings` |
 | Actions token and PR approval | `blueprint/actions.json` (`workflow`) | **Applied** | Nothing after `--apply` | Script: `Actions: workflow token and PR approval` |
 | Fork PR approval | `blueprint/actions.json` (`fork_pr_approval`) | **Applied**. **Skipped** for private repositories | Nothing | Script: `Actions: fork PR approval` |
@@ -435,7 +426,7 @@ One row per file or group of files. **Delivery** is one of:
 | Descriptions and topics | `blueprint/projects.json` | **Checked** | Set them with `gh repo edit`; the script prints the command | Script: `repository description`, `repository topics` |
 | Organization details | `blueprint/org.json` | **Not delivered**. An Owner sets them in the organization settings | Nothing | Not checked by a script. `gh api orgs/monte3l` shows the live values |
 | Repository standard files | `blueprint/files/` (`gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository | Commit its own copy of each | Script: `Gitleaks config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
-| Docs site starters | `blueprint/files/docs.config.mjs`, `deploy-tools/` (with its lockfile), `environments.json`, `dependency-review-config-docs.yml` | **Not delivered**. Starting points. `bin/new-repo.sh --docs` copies them | Copy them for a docs site, see `blueprint/docs-site.md` | Script: the `docs site:` and `env-janitor:` items |
+| Environment cleanup policy | `blueprint/files/environments.json` | **Not delivered**. A starting point | Copy it to `.github/environments.json` with the environments workflow, see [Environment cleanup](blueprint/README.md#environment-cleanup) | Script: the `env-janitor:` items |
 | `CODEOWNERS` | `.github/CODEOWNERS` | **Checked** | Keep its own (never inherited) | Script: `CODEOWNERS` |
 | README skeleton | `blueprint/files/README.md` | **Not delivered**. A starting point, copied by `bin/new-repo.sh` or by hand | Copy it and fill it in | Not checked by a script |
 | Environment example | `blueprint/environments.example.json` | **Not delivered**. Needs real reviewer ids | Create its own environments | Not checked by a script |
@@ -497,8 +488,7 @@ checks the second. No repository has copied `claude.yml`, and
   the `repo`, `workflow` and `admin:org` scopes.
 - **`jq`.** Needed to run the baseline script and to validate the JSON files.
 - **Node.js 26.** Pinned in `.node-version`. Runs `bin/check.mjs` (the
-  parity checks), the template sync and the tests. `bin/new-repo.sh --docs` also
-  needs `npm`, and `git` is needed throughout.
+  parity checks), the template sync and the tests. `git` is needed throughout.
 - **`shellcheck` and Docker.** Optional locally: CI runs shellcheck and
   actionlint, whose image tag is pinned by hand in `verify.yml` and recorded in
   `blueprint/pins.json`.
@@ -547,8 +537,6 @@ The rules for edits are under [Changing a default](#changing-a-default). See
   the remaining community files that other repositories inherit.
 - [`blueprint/README.md`](blueprint/README.md) -- the settings blueprint, the
   repository standard and the README structure.
-- [`blueprint/docs-site.md`](blueprint/docs-site.md) -- the docs-site runbook,
-  including the Cloudflare setup.
 - [`design/README.md`](design/README.md) -- this repository's m3l-design marker.
 - [`profile/README.md`](profile/README.md) -- the organization profile page.
 - [`CLAUDE.md`](CLAUDE.md) -- the conventions, written for Claude Code agents.

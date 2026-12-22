@@ -5,8 +5,8 @@
 /**
  * Renders what a new repository starts with, for `bin/new-repo.sh`. Talks to no server.
  *
- *   node bin/bootstrap-render.mjs NAME --out DIR  [--kind K] [--claude] [--private] [--docs]
- *   node bin/bootstrap-render.mjs NAME --scan DIR [--kind K] [--claude] [--private] [--docs]
+ *   node bin/bootstrap-render.mjs NAME --out DIR  [--kind K] [--claude] [--private]
+ *   node bin/bootstrap-render.mjs NAME --scan DIR [--kind K] [--claude] [--private]
  *
  * --out writes the files into DIR (and touches nothing else) and prints one JSON object:
  * `{ written, left, unfilled, gated, blocking, problems, todo, orgSecrets, project, syncEntry }`.
@@ -27,7 +27,7 @@ import process from "node:process";
 import { leftovers, renderBootstrap } from "./lib/bootstrap.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const USAGE = "usage: node bin/bootstrap-render.mjs NAME (--out DIR | --scan DIR) [--kind K] [--claude] [--private] [--docs]";
+const USAGE = "usage: node bin/bootstrap-render.mjs NAME (--out DIR | --scan DIR) [--kind K] [--claude] [--private]";
 const fail = (code, message) => {
   console.error(`bootstrap-render: ${message}`);
   process.exit(code);
@@ -40,7 +40,6 @@ let scan = null;
 let kind;
 let claude = false;
 let isPrivate = false;
-let docs = false;
 const value = (i) => {
   const next = args[i + 1];
   if (next === undefined || next.startsWith("-")) fail(2, `${args[i]} needs a value\n${USAGE}`);
@@ -52,7 +51,6 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === "--kind") kind = value(i++);
   else if (args[i] === "--claude") claude = true;
   else if (args[i] === "--private") isPrivate = true;
-  else if (args[i] === "--docs") docs = true;
   else if (args[i].startsWith("-")) fail(2, `cannot use "${args[i]}"\n${USAGE}`);
   else if (name === null) name = args[i];
   else fail(2, `one repository name only\n${USAGE}`);
@@ -67,7 +65,6 @@ try {
     kind,
     claude,
     private: isPrivate,
-    docs,
     bootstrap: readJson("blueprint/bootstrap.json"),
     projects: readJson("blueprint/projects.json"),
     designSystem: readJson("blueprint/design-system.json"),

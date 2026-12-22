@@ -165,3 +165,7 @@ The claim check ran for the first time with the page on Claude models: 74 suppor
 ## [2026-12-17] ingest | Dependabot moves a SHA pin only to a tagged release
 
 One source card, read from the Dependabot source: a SHA pin moves only when the source repository has a version tag. The template sync page no longer says Dependabot owns every pin, and the freshness page says the shared release workflow pins are moved by hand (M3L-363). No `reviewed` date was changed.
+
+## [2026-12-22] decision | The docs-site templates and `--docs` are removed
+
+No repository builds a docs site any more, so the templates, the starters and the `--docs` option of `bin/new-repo.sh` are gone (M3L-298). The template sync page describes what is left, and its measurements stay as history. No `reviewed` date was changed.

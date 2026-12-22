@@ -24,8 +24,8 @@ const has = (out, text) => assert.ok(out.some((m) => m.includes(text)), `expecte
 assert.deepEqual(await run(() => {}), [], "real data is clean");
 has(await run(({ data }) => data.starters.push({ from: "blueprint/files/nope", to: "x" })), "not a file that exists");
 has(await run(({ data }) => { data.starters = data.starters.filter((entry) => entry.from !== "blueprint/files/CODEOWNERS"); }), "blueprint/files/CODEOWNERS is neither a starter, a template nor excluded");
-has(await run(({ data }) => data.templates.pop()), "workflow-templates/environments.yml is neither");
-has(await run(({ data }) => { data.templates = data.templates.filter((entry) => entry.name !== "claude"); }), "workflow-templates/claude.yml is neither");
+has(await run(({ data }) => data.templates.pop()), "workflow-templates/claude.yml is neither");
+has(await run(({ data }) => { data.excluded = data.excluded.filter((entry) => entry.from !== "workflow-templates/environments.yml"); }), "workflow-templates/environments.yml is neither");
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "README.md" })), "both write README.md");
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "../outside" })), "not a relative path");
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "/abs" })), "not a relative path");
@@ -62,7 +62,7 @@ has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: ".GitHub/w
 has(await run(({ data }) => data.starters.push({ from: "../../etc/hosts", to: "h" })), "not a relative path inside the repository");
 has(await run(({ data }) => data.starters.push({ from: "/etc/hosts", to: "h" })), "not a relative path inside the repository");
 has(await run(({ data }) => data.excluded.push({ from: "../x", reason: "r" })), "not a relative path inside the repository");
-has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "L2", requries: "docs" })), "\"requries\" , which is not a key".replace(" ,", ","));
+has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "L2", requries: "claude" })), "\"requries\" , which is not a key".replace(" ,", ","));
 has(await run(({ data }) => { data.extra = 1; }), "\"extra\" is not a key");
 has(await run(({ data }) => data.templates.push({ name: "constructor" })), "not in workflow-templates");
 has(await run(({ data }) => data.templates.push({ name: "sub/x" })), "needs a \"name\"");
@@ -90,12 +90,12 @@ has(await run(({ data }) => { data.templates[0].todo = ""; }), "\"todo\" must be
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "L2", todo: 5 })), "\"todo\" must be a non-empty line");
 assert.deepEqual(await run(({ data }) => { data.templates[0].requires = "public"; }), [], "public is a declared condition");
 // negation, opposites, tokens, todos, secrets with conditions
-assert.deepEqual(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", requires: "docs" }, { from: "LICENSE", to: "L2", requires: "!docs" }); }), [], "X and !X may write one path");
-has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", requires: "docs" }, { from: "LICENSE", to: "L2", requires: "docs" }); }), "both write L2");
-has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", requires: "docs" }, { from: "LICENSE", to: "L2" }); }), "both write L2");
+assert.deepEqual(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", requires: "claude" }, { from: "LICENSE", to: "L2", requires: "!claude" }); }), [], "X and !X may write one path");
+has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", requires: "claude" }, { from: "LICENSE", to: "L2", requires: "claude" }); }), "both write L2");
+has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", requires: "claude" }, { from: "LICENSE", to: "L2" }); }), "both write L2");
 has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", requires: "!cloud" }); }), "neither \"kind\", \"public\" nor a declared option");
 has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", replace: { "MIT": "{nope}" } }); }), "uses {nope} in a replace value");
-assert.deepEqual(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", replace: { "MIT": "{repo}-{site}-{host}-{subdomain}" } }); }), [], "known tokens are fine");
+assert.deepEqual(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L2", replace: { "MIT": "{repo}-{date}" } }); }), [], "known tokens are fine");
 has(await run(({ data }) => { data.todos.push({ text: "see {nope}" }); }), "uses {nope}");
 has(await run(({ data }) => { data.todos.push({ text: "" }); }), "needs \"text\"");
 has(await run(({ data }) => { data.todos.push({ text: "x", requires: "cloud" }); }), "neither \"kind\", \"public\" nor a declared option");
@@ -104,8 +104,8 @@ has(await run(({ data }) => { data.todos = "x"; }), "\"todos\" must be an array"
 has(await run(({ data }) => data.orgSecrets.push({ name: "OTHER", requires: "cloud" })), "neither \"kind\", \"public\" nor a declared option");
 has(await run(({ data }) => data.orgSecrets.push({ name: "bad" })), "is not a secret name or {name, requires}");
 has(await run(({ data }) => data.orgSecrets.push({ name: "OTHER", extra: 1 })), "is not a secret name or {name, requires}");
-has(await run(({ data }) => data.orgSecrets.push({ name: "GITLEAKS_LICENSE", requires: "docs" })), "lists a secret twice");
-assert.deepEqual(await run(({ data }) => data.orgSecrets.push({ name: "OTHER", requires: "docs" })), [], "a conditional secret is fine");
-has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L3", requires: "docs" }, { from: "LICENSE", to: "L3", requires: "!docs" }, { from: "LICENSE", to: "L3", requires: "docs" }); }), "both write L3");
-has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L3", requires: "docs" }, { from: "LICENSE", to: "L3", requires: "!docs" }, { from: "LICENSE", to: "L3", requires: "!docs" }); }), "both write L3");
+has(await run(({ data }) => data.orgSecrets.push({ name: "GITLEAKS_LICENSE", requires: "claude" })), "lists a secret twice");
+assert.deepEqual(await run(({ data }) => data.orgSecrets.push({ name: "OTHER", requires: "claude" })), [], "a conditional secret is fine");
+has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L3", requires: "claude" }, { from: "LICENSE", to: "L3", requires: "!claude" }, { from: "LICENSE", to: "L3", requires: "claude" }); }), "both write L3");
+has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L3", requires: "claude" }, { from: "LICENSE", to: "L3", requires: "!claude" }, { from: "LICENSE", to: "L3", requires: "!claude" }); }), "both write L3");
 console.log("BOOTSTRAP PARITY BEHAVES");

@@ -67,11 +67,8 @@ sections, in this order. A heading may carry a qualifier after the name, such as
 
 The file starts with `reviewed: YYYY-MM-DD` in its frontmatter. Set it when you
 re-read the file and found it true, and re-read it at each release. **Never
-change it to clear a report.** The docs kit's page-freshness report (m3l-design
-1.5.0 and later) flags a page that has gone 180 days without a commit or a newer
-`reviewed:` date, and a ROADMAP is a docs page like any other. A repository
-gets that report with its design re-sync, so until it has synced, the release
-re-read is the only check. Keep the heading `Next 12 months`: the OpenSSF Best
+change it to clear a report.** Nothing checks its age, so the release re-read is
+the only check. Keep the heading `Next 12 months`: the OpenSSF Best
 Practices answer for a roadmap links to it.
 
 A limit says what it is, who it affects and what would change it. An unverified

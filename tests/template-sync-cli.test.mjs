@@ -430,13 +430,6 @@ test("a custom copy of the current version does not lag", () => {
   assert.match(r.out, /custom copies that lag their template: none/);
 });
 
-test("--public counts a flag that disagrees with docs.config.mjs without naming the repository", () => {
-  const env = setup({ repo: { flags: ["manifest"] }, consumer: { ".github/workflows/t.yml": WORKFLOW, ".x.toml": V2, ".y": "y\n", "docs.config.mjs": "export default {};\n" } });
-  const r = runSync(env, "--public");
-  assert.equal(r.findings, "1 repository has a flag that disagrees with its docs.config.mjs.\n");
-  assert.doesNotMatch(r.findings + r.out, /m3l-x|manifest/);
-});
-
 test("--public refuses --json and --write, which carry names", () => {
   const env = setup({ consumer: { ".github/workflows/t.yml": WORKFLOW, ".x.toml": V1, ".y": "y\n" } });
   for (const flag of ["--json", "--write"]) {

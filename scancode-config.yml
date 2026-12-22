@@ -10,15 +10,8 @@ ignored_patterns:
   # The REUSE.toml starter that other repositories copy: the same data, kept
   # under blueprint/files/, and it names LicenseRef-MONTE3L-Brand.
   - "blueprint/files/REUSE.toml"
-  # The docs-site dependency-review starter: a comment explains why sharp's
-  # LGPL-3.0-or-later libvips binaries are exempted by package URL. It names the
-  # license and is not licensed under it.
-  - "blueprint/files/dependency-review-config-docs.yml"
-  # Test fixtures that name licenses and license files (LICENSES/OFL-1.1.txt) as the data
-  # the bootstrap renders. ScanCode reads a list of paths such as
-  # `".../environments.json", "LICENSES/OFL-1.1.txt"` as a license reference and
-  # extracts a `json` license from it. They are not licensed under any of them.
-  - "tests/bootstrap-render.test.mjs"
+  # A test that copies LICENSE and LICENSES/ into a throwaway repository, so it
+  # names license files as data.
   - "tests/new-repo.test.sh"
   # Fixtures of the ScanCode results the "List the flagged files" step reads:
   # their `detected_license_expression_spdx` values (GPL-3.0-only) are data. The
