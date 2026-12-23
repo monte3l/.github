@@ -19,7 +19,7 @@ const code = (text) => text.split("\n").filter((line) => !line.trim().startsWith
 
 const REPO = "monte3l/m3l-x";
 const RUNS = `repos/${REPO}/actions/runs`;
-const LIST = `repos/${REPO}/actions/workflows/release.yml/runs?status=waiting&per_page=100`;
+const list = (status) => `repos/${REPO}/actions/workflows/release.yml/runs?status=${status}&per_page=100`;
 const OWN_SHA = "b".repeat(40);
 const PREPARE = /^ +PREPARE_JOB: (.+)$/m.exec(shared)[1];
 
@@ -47,14 +47,18 @@ const job = (name, status) => ({ name, status });
 const atPrepare = [job(`Prepare / ${PREPARE}`, "waiting")];
 
 /**
- * Runs the step. `runs` is a list of { run, jobs, then, cancelFails }: `then` is what the second read of the
- * run and its jobs answers, as after an approval in between. Returns the ids cancelled. `broken` is a path
- * whose read fails.
+ * Runs the step. `runs` is a list of { run, jobs, listed, then, cancelFails }: `listed` is the statuses the
+ * run is listed under, its own by default, and `then` is what the second read of the run and its jobs answers,
+ * as after an approval in between. Returns the ids cancelled. `broken` is a path whose read fails.
  */
 function cancel(runs, { broken } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "cancel-waiting-"));
   try {
-    const world = { [`${RUNS}/999`]: [{ created_at: "2026-12-17T17:15:21Z" }], [LIST]: [{ workflow_runs: runs.map((r) => ({ id: r.run.id })) }] };
+    const world = { [`${RUNS}/999`]: [{ created_at: "2026-12-17T17:15:21Z" }] };
+    for (const status of ["queued", "waiting"]) {
+      const listed = runs.filter((r) => (r.listed ?? [r.run.status]).includes(status));
+      world[list(status)] = [{ workflow_runs: listed.map((r) => ({ id: r.run.id })) }];
+    }
     const jobsOf = (jobs) => ({ total_count: jobs.length, jobs });
     const fails = [];
     for (const r of runs) {
@@ -126,6 +130,28 @@ test("an older run waiting at Prepare is cancelled", () => {
   assert.deepEqual(result.ids, [1]);
 });
 
+// GitHub can report a run as `queued` while its one job waits for the approval (m3l-dev run 51343855161).
+test("an older run GitHub calls queued is cancelled when its Prepare job waits", () => {
+  const result = cancel([{ run: run(1, { status: "queued" }) }]);
+  assert.equal(result.status, 0, result.text);
+  assert.deepEqual(result.ids, [1]);
+});
+
+test("a queued run whose Prepare does not wait is kept: it is about to start, or past it", () => {
+  const queued = run(1, { status: "queued" });
+  kept({ run: queued, jobs: [] });
+  for (const status of ["queued", "pending", "in_progress", "completed"]) kept({ run: queued, jobs: [job(`Prepare / ${PREPARE}`, status)] });
+  const done = job(`Prepare / ${PREPARE}`, "completed");
+  for (const status of ["queued", "waiting"]) kept({ run: queued, jobs: [done, job("Finalize / Publish", status)] });
+  kept({ run: queued, jobs: [job("Finalize / Publish", "waiting")] });
+});
+
+test("a run listed under both statuses is handled once", () => {
+  const result = cancel([{ run: run(1), listed: ["queued", "waiting"] }]);
+  assert.equal(result.status, 0, result.text);
+  assert.deepEqual(result.ids, [1]);
+});
+
 test("nothing waits: nothing is cancelled and the job passes", () => {
   const result = cancel([]);
   assert.equal(result.status, 0, result.text);
@@ -154,13 +180,15 @@ test("a run whose Prepare has started is kept, whatever the run's own status say
 });
 
 test("a run that stopped waiting after it was listed is kept", () => {
-  for (const status of ["queued", "in_progress", "completed", "pending"]) kept({ run: run(1, { status }) });
+  for (const status of ["in_progress", "completed", "pending"]) kept({ run: run(1, { status }), listed: ["queued", "waiting"] });
 });
 
 test("the run of the same commit, a newer run and one of the same second are kept", () => {
-  kept({ run: run(1, { head_sha: OWN_SHA }) });
-  kept({ run: run(1, { created_at: "2026-12-17T17:15:22Z" }) });
-  kept({ run: run(1, { created_at: "2026-12-17T17:15:21Z" }) });
+  for (const status of ["waiting", "queued"]) {
+    kept({ run: run(1, { status, head_sha: OWN_SHA }) });
+    kept({ run: run(1, { status, created_at: "2026-12-17T17:15:22Z" }) });
+    kept({ run: run(1, { status, created_at: "2026-12-17T17:15:21Z" }) });
+  }
 });
 
 test("a re-run is kept: an earlier attempt may have made a draft", () => {
@@ -188,7 +216,7 @@ test("a refused cancel of a run that stopped waiting is fine, one that still wai
 });
 
 test("a failed read stops the job and cancels nothing", () => {
-  for (const broken of [LIST, `${RUNS}/999`, `${RUNS}/1`, `${RUNS}/1/jobs?per_page=100`]) {
+  for (const broken of [list("queued"), list("waiting"), `${RUNS}/999`, `${RUNS}/1`, `${RUNS}/1/jobs?per_page=100`]) {
     const result = cancel([{ run: run(1) }], { broken });
     assert.notEqual(result.status, 0, `${broken}: ${result.text}`);
     assert.deepEqual(result.ids, [], broken);

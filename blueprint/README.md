@@ -937,6 +937,7 @@ approval like any other.
 | Choice | Why |
 | ------ | --- |
 | Only a run whose one job is the prepare job, still waiting | It has not started a step, so there is no tag and no draft to lose. release-please reads the whole history, so the newer run picks up a merged release pull request |
+| A run GitHub reports as `queued` counts too, when its prepare job is waiting | GitHub can show either status for a run that waits for an approval, and its documentation does not say when. The job's status is what tells it from a run about to start |
 | A caller file of its own, not a job in `release.yml` | A job in `release.yml` waits in the same queue |
 | `actions: write`, with no App key and no environment | Cancelling needs nothing more, and a job in the `release` environment would wait for an approval itself |
 | Not `cancel-in-progress: true` | It would cancel a run whatever it is doing, also halfway through a publish |
