@@ -26,6 +26,11 @@ name: Cancel waiting releases
 #   - a re-run (attempt 2 or later). An earlier attempt may have made a draft.
 #   - the `Release` run of this same commit, or one created after this run.
 #
+# Why it also looks at `queued` runs: GitHub can report a run as `queued` while
+# its `Prepare` job waits for the approval (tracker: M3L-310). Its docs do not
+# say when. The job's own status decides: a queued run whose job does not wait
+# is about to start, and is kept.
+#
 # Every run is read again just before its cancel, because an approval can land
 # in between. A moment is left between that read and the cancel: an approval
 # that lands exactly there can interrupt `Prepare`. See "A run waiting for an
@@ -66,9 +71,9 @@ jobs:
           started="$(gh api "$runs/$GITHUB_RUN_ID" --jq .created_at)"
 
           # Prints true or false from two fresh reads: is the run older than ours,
-          # on its first attempt and waiting, and is the prepare job the only job
-          # it has, and still waiting? A failed call stops the step: it never
-          # reads as a yes.
+          # on its first attempt and waiting or queued, and is the prepare job the
+          # only job it has, and still waiting? A failed call stops the step: it
+          # never reads as a yes.
           cancellable() {
             local run jobs
             run="$(gh api "$runs/$1")" || return 3
@@ -76,7 +81,7 @@ jobs:
             jq -n --argjson run "$run" --argjson jobs "$jobs" \
               --arg branch "$DEFAULT_BRANCH" --arg sha "$GITHUB_SHA" \
               --arg started "$started" --arg job "$PREPARE_JOB" \
-              '($run | .status == "waiting" and .run_attempt == 1
+              '($run | (.status == "waiting" or .status == "queued") and .run_attempt == 1
                 and .head_branch == $branch and .head_sha != $sha
                 and .created_at < $started)
               and ($jobs | .total_count == 1 and (.jobs | length) == 1
@@ -84,10 +89,15 @@ jobs:
                 and .jobs[0].status == "waiting")'
           }
 
-          # Read into a variable first, so a failed call is not an empty list.
-          waiting="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting&per_page=100" \
-            --jq '.workflow_runs[].id')"
-          if [[ -z "$waiting" ]]; then
+          # Read into variables first, so a failed call is not an empty list. The
+          # API takes one status at a time. `queued` comes first, so a run that
+          # turns from queued to waiting between the two reads is in the second.
+          list="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs"
+          queued="$(gh api "$list?status=queued&per_page=100" --jq '.workflow_runs[].id')"
+          waiting="$(gh api "$list?status=waiting&per_page=100" --jq '.workflow_runs[].id')"
+          # One id a line, oldest first, and a run in both lists only once.
+          ids="$(printf '%s\n%s\n' "$queued" "$waiting" | sed '/^$/d' | sort -un)"
+          if [[ -z "$ids" ]]; then
             echo "No release run is waiting"
             exit 0
           fi
@@ -113,5 +123,5 @@ jobs:
             else
               echo "Kept run $id: it stopped waiting before the cancel"
             fi
-          done <<<"$waiting"
+          done <<<"$ids"
           exit "$failed"
