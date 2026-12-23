@@ -2,7 +2,7 @@
 # Creates a new monte3l repository that starts out following the blueprint.
 #
 #   new-repo.sh NAME [--kind library|plugin|simple] [--claude] [--private]
-#                    [--docs] [--dry-run | --prepare | --apply [--yes]]
+#                    [--dry-run | --prepare | --apply [--yes]]
 #
 # Scaffolding runs in three steps, and the groundwork bootstrap comes after all of them:
 #   1. --prepare  creates the project folder on this machine ($M3L_ROOT/NAME, else next to
@@ -28,16 +28,12 @@
 #               two other items cannot exist there: the baseline prints SKIP.
 #               Scorecard and Dependency Review are not written: they need a
 #               public repository
-#   --docs      adds a docs site (monte3l.com standard): the docs kit config, the
-#               deploy tools and workflows, the environment cleanup, and the
-#               design vendored from the pinned m3l-design release (at --prepare).
-#               The docs gate runs on the folder before anything is created
 #   --apply     does it, after one confirmation (--yes skips the question). The
 #               folder must exist, hold no .git and no placeholder in a gated
 #               document, and match the flags it was prepared with
 #
 # The repository must be in blueprint/projects.json already (and its row in
-# profile/README.md), because the description, topics and site come from there.
+# profile/README.md), because the description and topics come from there.
 # It must not exist: this script never changes an existing repository, which is
 # what apply-repo-baseline.sh is for. What goes in is blueprint/bootstrap.json.
 #
@@ -64,11 +60,8 @@
 #
 # Environment: M3L_ROOT (the folder that holds every project; default: next to the main checkout
 # of this repository). For tests only: NEW_REPO_ROOT (the same, and wins),
-# NEW_REPO_POLL_SECONDS (seconds between polls; default 5),
-# NEW_REPO_BASELINE (the baseline script to run),
-# NEW_REPO_REMOTE_BASE (where `origin` points; default https://github.com) and
-# NEW_REPO_DESIGN_SYNC (a command run as `CMD TAG DIR` instead of cloning
-# m3l-design and running its bin/sync-design.sh).
+# NEW_REPO_BASELINE (the baseline script to run) and
+# NEW_REPO_REMOTE_BASE (where `origin` points; default https://github.com).
 set -eEuo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -81,7 +74,6 @@ name=""
 kind=""
 claude=0
 private=0
-docs=0
 mode="plan"
 yes=0
 
@@ -150,7 +142,6 @@ while (($#)); do
       ;;
     --claude) claude=1 ;;
     --private) private=1 ;;
-    --docs) docs=1 ;;
     --dry-run) mode="plan" ;;
     --prepare)
       [[ "$mode" != apply ]] || die "--prepare and --apply are separate steps: prepare, write the documents, then apply"
@@ -184,13 +175,6 @@ jq -e --arg name "$name" 'any(.[]; .repo == $name)' "$here/../blueprint/projects
 if [[ -n "$kind" ]]; then
   jq -e --arg kind "$kind" '.kinds | index($kind) != null' "$here/../blueprint/bootstrap.json" >/dev/null ||
     die "\"$kind\" is not a kind (use $(jq -r '.kinds | join(", ")' "$here/../blueprint/bootstrap.json"))"
-fi
-if [[ "$mode" != plan ]] && ((docs)); then
-  # --docs runs bin/sync-design.sh (at --prepare), which verifies the release with `gh release verify` (gh 2.81
-  # or later), and the deploy lockfile is checked with npm ci (at --apply). Both are asked at either step, so a
-  # missing tool is found before the folder is made, not after the confirmation.
-  command -v npm >/dev/null 2>&1 || die "npm is required for --docs (it checks the deploy lockfile)"
-  gh release verify --help >/dev/null 2>&1 || die "gh is too old for --docs: bin/sync-design.sh needs gh release verify (gh 2.81 or later)"
 fi
 if [[ "$mode" == apply ]]; then
   # A token that cannot push a workflow file would fail after the repository exists. Only a classic or
@@ -229,7 +213,6 @@ render_args=("$name")
 [[ -z "$kind" ]] || render_args+=(--kind "$kind")
 ((claude)) && render_args+=(--claude)
 ((private)) && render_args+=(--private)
-((docs)) && render_args+=(--docs)
 
 # render OUT: writes the files into OUT and the report into $work/result.json
 render() {
@@ -244,27 +227,6 @@ scan() {
   ((rc == 0)) || exit "$rc"
 }
 
-# The design is copied from the pinned release, with its attestation checked by sync-design.sh itself.
-# It is a local step: it only writes into the folder.
-vendor_design() {
-  local design_tag
-  design_tag="$(jq -r .version "$here/../blueprint/design-system.json")"
-  [[ "$design_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "blueprint/design-system.json has \"$design_tag\" as the version, which is not a release tag like v1.4.0"
-  printf '# vendoring m3l-design %s\n' "$design_tag"
-  if [[ -n "${NEW_REPO_DESIGN_SYNC:-}" ]]; then
-    printf 'warning: NEW_REPO_DESIGN_SYNC is set, so %s runs instead of the verified sync-design.sh\n' "$NEW_REPO_DESIGN_SYNC" >&2
-    "$NEW_REPO_DESIGN_SYNC" "$design_tag" "$repo_dir"
-  else
-    # Fetch the tag by its full ref. `git clone --branch TAG` takes a branch of the same name first, and
-    # this script then runs the cloned sync-design.sh with your credentials.
-    mkdir "$work/m3l-design"
-    git -C "$work/m3l-design" init -q
-    git -C "$work/m3l-design" fetch -q --depth 1 "$remote_base/$owner/m3l-design.git" "refs/tags/$design_tag"
-    git -C "$work/m3l-design" checkout -q --detach FETCH_HEAD
-    bash "$work/m3l-design/bin/sync-design.sh" "$design_tag" "$repo_dir"
-  fi
-}
-
 # 1. what would be written, shown before anything runs
 mkdir -p "$work/preview"
 render "$work/preview"
@@ -272,17 +234,16 @@ project="$(jq -c .project "$work/result.json")"
 # The organization secrets this repository must be shared: from the data (by the options given). The release
 # App's keys are not among them: they are secrets of the repository's own release environment.
 org_secrets=()
-# The environments this run creates, and the secrets each holds (blueprint/env-secrets.json): a docs repository
-# gets the Cloudflare and janitor ones, a repository with a kind the environment the release workflows read the
-# App keys from.
+# The environments this run creates, and the secrets each holds (blueprint/env-secrets.json): a repository with a
+# kind gets the environment the release workflows read the App keys from.
 new_envs=()
-((docs)) && new_envs+=(docs-cloudflare env-janitor)
 [[ -z "$kind" ]] || new_envs+=("$(jq -r .environment "$here/../blueprint/release.json")")
 # The same names as JSON: blueprint/env-secrets.json also lists environments a new repository does not get.
 new_env_json="$(printf '%s\n' ${new_envs[@]+"${new_envs[@]}"} | jq -Rsc 'split("\n") | map(select(. != ""))')"
 while IFS= read -r secret; do org_secrets+=("$secret"); done < <(jq -r '.orgSecrets[]?' "$work/result.json")
 description="$(jq -er .description <<<"$project")"
-site="$(jq -er .site <<<"$project")"
+# A project has a `site` in projects.json only if it has one. Without it the homepage is left empty.
+site="$(jq -r '.site // ""' <<<"$project")"
 visibility="public"
 ((private)) && visibility="private"
 # The command line to show a person, with the options this run has, so what it tells them to run matches.
@@ -290,7 +251,6 @@ shown_args="$name"
 [[ -z "$kind" ]] || shown_args+=" --kind $kind"
 ((claude)) && shown_args+=" --claude"
 ((private)) && shown_args+=" --private"
-((docs)) && shown_args+=" --docs"
 
 # The folder as it is now, if there is one: --apply and the plan judge what a person has written, not what the
 # starters say. The preview render only knows what the starters hold when they are rendered.
@@ -303,7 +263,7 @@ if [[ -d "$repo_dir" && "$mode" != prepare ]]; then
   issues="$work/scan.json"
 fi
 
-printf 'new-repo: %s/%s (%s, kind: %s, claude: %s, docs: %s)\n' "$owner" "$name" "$visibility" "${kind:-none}" "$((claude))" "$((docs))"
+printf 'new-repo: %s/%s (%s, kind: %s, claude: %s)\n' "$owner" "$name" "$visibility" "${kind:-none}" "$((claude))"
 printf 'folder: %s (%s)\n\n' "$repo_dir" "$folder_state"
 printf 'Files (%s):\n' "$(jq '.written | length' "$work/result.json")"
 jq -r '.written[] | "  + " + .' "$work/result.json"
@@ -327,12 +287,6 @@ if [[ "$(jq '.todo | length' "$work/result.json")" != 0 ]]; then
   printf '\nAfterwards, for a person:\n'
   jq -r '.todo[] | "  - " + .' "$work/result.json"
 fi
-if ((docs)) && command -v dig >/dev/null 2>&1; then
-  # A Custom Domain fails to attach over an existing record, and the first deploy runs on the first push.
-  if [[ -n "$(dig +short "$(jq -r '.site | sub("^https://"; "")' <<<"$project")" 2>/dev/null)" ]]; then
-    printf '\nWarning: dig reports a record for %s. A Cloudflare Custom Domain fails to attach over an existing CNAME, so the first deploy would fail. Remove the record first.\n' "$(jq -r '.site | sub("^https://"; "")' <<<"$project")"
-  fi
-fi
 if [[ -z "$kind" ]]; then
   printf '\nNo --kind: the release items will report drift until release-please is set up (or blueprint/release.json exempts the repository).\n'
 fi
@@ -350,9 +304,6 @@ if [[ "$mode" == prepare ]]; then
   mkdir -p "$repo_dir"
   folder_made=1
   render "$repo_dir"
-  # The design is vendored here, not at --apply: it is a local copy, and the folder must hold it
-  # before the docs gate can run on it.
-  if ((docs)); then vendor_design; fi
   prepared=1
   printf '\nprepared: %s (no git yet: edit it in place)\n' "$repo_dir"
   if [[ "$(jq '.blocking | length' "$work/result.json")" != 0 ]]; then
@@ -367,9 +318,6 @@ if [[ "$mode" == plan ]]; then
   printf '\nWith --apply this would, in order:\n'
   printf '  - check the folder %s: it exists, is not a git repository yet, matches these options and has no placeholder in a gated document\n' "$repo_dir"
   printf '  - git init the folder (undone if anything fails before the repository exists)\n'
-  if ((docs)); then
-    printf '  - check the deploy lockfile starter with npm ci --dry-run, and run the docs gate (build.mjs --check) on the folder: nothing is created if either fails\n'
-  fi
   printf '  - make one signed-off commit and create %s/%s (%s: "%s")\n' "$owner" "$name" "$visibility" "$description"
   ((${#new_envs[@]})) && printf '  - create the %s environments, each limited to main\n' "${new_envs[*]}"
   printf '  - add the repository to the Apps: %s\n' "${apps[*]}"
@@ -379,7 +327,6 @@ if [[ "$mode" == plan ]]; then
   printf '  - push main, which starts Gitleaks and Release: the Apps and secrets come first for that reason\n'
   printf '  - set the topics: %s\n' "$(jq -r '.topics | join(", ")' <<<"$project")"
   printf '  - run apply-repo-baseline.sh --apply (settings, ruleset, labels)\n'
-  ((docs)) && printf '  - dispatch environments.yml once, a dry run, and wait: the baseline wants one green run of the cleanup\n'
   printf '  - run the baseline check and print what is left\n'
   if [[ "$folder_state" == absent ]]; then
     printf '\nNothing was created. Run with --prepare to create the folder, write the documents, then run with --apply.\n'
@@ -401,15 +348,12 @@ fi
 [[ ! -e "$repo_dir/.git" ]] || die "$repo_dir is already a git repository: --apply starts from the folder --prepare made, with no history"
 if [[ "$(jq '.missing | length' "$work/scan.json")" != 0 ]]; then
   printf 'error: %s lacks files these options render: %s\n' "$repo_dir" "$(jq -r '.missing | join(", ")' "$work/scan.json")" >&2
-  die "was it prepared with other options (--kind, --claude, --private, --docs), or was a starter file deleted? Run --apply with the options --prepare had, and restore any file you removed (a starter you do not want is deleted after the first push, in a pull request)"
+  die "was it prepared with other options (--kind, --claude, --private), or was a starter file deleted? Run --apply with the options --prepare had, and restore any file you removed (a starter you do not want is deleted after the first push, in a pull request)"
 fi
 if [[ "$(jq '.blocking | length' "$work/scan.json")" != 0 ]]; then
   printf 'error: these documents still hold a placeholder, and they ride the first push, the only one that skips the main ruleset:\n' >&2
   jq -r '.blocking[] | "  " + .to + ": " + (.found | join(", "))' "$work/scan.json" >&2
   die "write them, then run --apply again: nothing was created"
-fi
-if ((docs)); then
-  [[ -f "$repo_dir/design/SHA256SUMS" ]] || die "the design is not vendored in $repo_dir: run --prepare with --docs, which does it"
 fi
 
 # 3. one confirmation, before anything is created
@@ -423,24 +367,7 @@ fi
 # 4. the folder becomes the repository
 git -C "$repo_dir" init -q -b main
 inited=1
-if ((docs)); then
-  # The deploy workflow installs with npm ci, so the lockfile is committed. It is a starter
-  # (blueprint/files/deploy-tools/), reviewed here and kept current by Dependabot, with an integrity hash for
-  # every package: nothing is resolved from the network at bootstrap. npm ci --dry-run only proves it still
-  # matches package.json, and it fails the whole run before anything is created if it does not.
-  if ! (cd "$repo_dir/tools/deploy" && npm ci --dry-run --ignore-scripts >/dev/null 2>&1); then
-    printf 'error: npm ci refuses the deploy lockfile (it does not match tools/deploy/package.json), so nothing was created\n' >&2
-    exit 3
-  fi
-fi
 git -C "$repo_dir" add -A
-if ((docs)); then
-  # The same gate the first push will run. A docs site that fails it would fail its first deploy.
-  if ! (cd "$repo_dir" && node design/source/docs-kit/build.mjs --check); then
-    printf 'error: the docs gate fails on the rendered repository, so nothing was created\n' >&2
-    exit 3
-  fi
-fi
 git -C "$repo_dir" commit -q -s -m "chore: start from the org blueprint" \
   -m "Files from monte3l/.github blueprint/bootstrap.json, rendered by bin/new-repo.sh and finished by the owner."
 printf 'committed: %s\n' "$(git -C "$repo_dir" log -1 --format='%h %G?')"
@@ -448,14 +375,16 @@ printf 'committed: %s\n' "$(git -C "$repo_dir" log -1 --format='%h %G?')"
 # 5. the repository, its Apps and secrets, then the push
 visibility_flag=--public
 ((private)) && visibility_flag=--private
-gh repo create "$owner/$name" "$visibility_flag" --description="$description" --homepage="$site" >/dev/null
+create_args=("$visibility_flag" --description="$description")
+[[ -z "$site" ]] || create_args+=(--homepage="$site")
+gh repo create "$owner/$name" "${create_args[@]}" >/dev/null
 stage=1
 printf 'created: %s/%s\n' "$owner" "$name"
 manual=()
 repo_id="$(gh api "repos/$owner/$name" --jq .id)"
 if ((${#new_envs[@]})); then
-  # The deploy job, the weekly cleanup and the release jobs each run in an environment limited to main. The
-  # secrets they use are set in those environments, not shared from the organization (see "Environment secrets").
+  # The release jobs run in an environment limited to main. The secrets they use are set in that environment, not
+  # shared from the organization (see "Environment secrets").
   printf '\n== environments ==\n'
   for env_name in "${new_envs[@]}"; do
     # The branch policy flags are JSON booleans, which gh api -f would send as strings.
@@ -464,7 +393,7 @@ if ((${#new_envs[@]})); then
       env_error="$(gh api -X POST "repos/$owner/$name/environments/$env_name/deployment-branch-policies" -f name=main -f type=branch 2>&1 >/dev/null)"; then
       printf 'OK     %s, limited to main\n' "$env_name"
     else
-      manual+=("create the $env_name environment limited to main: see blueprint/docs-site.md, One-time setup, step 3 (${env_error%%$'\n'*})")
+      manual+=("create the $env_name environment limited to main: Settings, Environments, New environment, then Deployment branches and tags, Selected branches and tags, main (${env_error%%$'\n'*})")
       printf 'MANUAL %s: refused (%s)\n' "$env_name" "${env_error%%$'\n'*}"
     fi
   done
@@ -501,7 +430,7 @@ for secret in "${org_secrets[@]}"; do
     printf 'MANUAL %s: the call was refused\n' "$secret"
   fi
 done
-# Environment secrets: the Cloudflare, janitor and release credentials are read only by a job in their environment.
+# Environment secrets: the release credentials are read only by a job in their environment.
 # The values are typed here or later by a person, never passed to this script or read from the organization.
 if ((${#new_envs[@]})); then
   printf '\n== Environment secrets ==\n'
@@ -543,37 +472,6 @@ stage=3
 printf '\n== apply-repo-baseline.sh --apply ==\n'
 "$baseline" "$owner/$name" --apply
 stage=4
-
-# The cleanup workflow has never run in a new repository, and the baseline wants one green run of it: it
-# shows the App installation, the secrets and the policy all resolve together. A dry run changes nothing.
-if ((docs)); then
-  printf '\n== environment cleanup: one dry run ==\n'
-  poll="${NEW_REPO_POLL_SECONDS:-5}"
-  janitor_state=""
-  if gh workflow run environments.yml -R "$owner/$name" >/dev/null 2>&1; then
-    run_id=""
-    tries=0
-    while [[ -z "$run_id" && $tries -lt 12 ]]; do
-      run_id="$(gh run list -R "$owner/$name" --workflow environments.yml --limit 1 --event workflow_dispatch --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
-      [[ -n "$run_id" ]] || sleep "$poll"
-      tries=$((tries + 1))
-    done
-    if [[ -n "$run_id" ]]; then
-      tries=0
-      while [[ "$janitor_state" != completed* && $tries -lt 60 ]]; do
-        janitor_state="$(gh run view "$run_id" -R "$owner/$name" --json status,conclusion --jq '.status + " " + (.conclusion // "")' 2>/dev/null || true)"
-        [[ "$janitor_state" == completed* ]] || sleep "$poll"
-        tries=$((tries + 1))
-      done
-    fi
-  fi
-  if [[ "$janitor_state" == "completed success" ]]; then
-    printf 'OK     environments.yml: success\n'
-  else
-    manual+=("dispatch environments.yml in $owner/$name with dry_run on and read the job summary: it did not finish green (${janitor_state:-it could not be started or found})")
-    printf 'MANUAL environments.yml: %s\n' "${janitor_state:-not started}"
-  fi
-fi
 
 # 7. the check
 printf '\n== apply-repo-baseline.sh --check ==\n'

@@ -11,7 +11,7 @@ In Claude Code, `/creating-projects NAME` walks the same steps and asks before
 each one that changes something. Everything below can be done without it.
 
 > [!NOTE]
-> The order matters. The script reads the project's description, topics and site
+> The order matters. The script reads the project's description and topics
 > from `blueprint/projects.json` in the checkout it runs from, so the registration
 > must be merged to `main` **before** the folder is prepared.
 
@@ -50,8 +50,7 @@ Decide these before you start. They are the script's inputs.
 | `--kind` | `library`, `plugin` or `simple` | Adds the release configuration. Without one the release items report drift |
 | `--claude` | on or off | Adds `claude.yml`. The `ANTHROPIC_API_KEY` secret is not an organization secret, so you add it to the repository yourself |
 | `--private` | on or off | On the Free plan the ruleset and two other items cannot exist, and the baseline prints `SKIP` for them. That is not drift |
-| `--docs` | on or off | Adds a docs site and vendors the design |
-| Site, card line, description, topics | Text | The wording rules are in [Descriptions](README.md#descriptions) |
+| Card line, description, topics | Text | The wording rules are in [Descriptions](README.md#descriptions) |
 
 Use the same options at steps 3 and 5. `--apply` refuses a folder that lacks a
 file the options render, which is what a different set of options looks like.
@@ -72,8 +71,7 @@ gh api repos/monte3l/NAME            # must answer 404: the repository must not 
 ls ~/workspaces/monte3l/NAME         # must not exist, or be empty
 ```
 
-`--docs` also needs `npm` and gh 2.81 or later (`gh release verify --help` must
-work). You must be an organization owner, because `--apply` changes
+You must be an organization owner, because `--apply` changes
 organization settings.
 
 > [!WARNING]
@@ -101,12 +99,12 @@ In Claude Code, use `EnterWorktree` instead.
 Add an entry to `blueprint/projects.json`, following the ones already there:
 
 ```json
-{"repo": "m3l-NAME", "site": "https://NAME.monte3l.com", "card": "…", "description": "…", "topics": ["…"]}
+{"repo": "m3l-NAME", "card": "…", "description": "…", "topics": ["…"]}
 ```
 
-Add a row to the table in `profile/README.md`: the description, a full stop,
-then the link to the site. A repository with no docs site leaves `site` out of
-its entry, and its row ends at the full stop. The card line, description and topics have
+Add a row to the table in `profile/README.md`: the description and a full stop.
+The older entries also have a `site`, the address of a retired docs site: leave
+it out. The card line, description and topics have
 [wording rules](README.md#descriptions) that `bin/doc-parity.mjs` enforces.
 
 Validate, then commit with a sign-off and open the pull request. **Run from:** the worktree
@@ -146,12 +144,11 @@ First run the script with no mode. It checks every input, renders every file int
 temporary directory and prints what it would do. It creates nothing.
 
 ```sh
-bin/new-repo.sh m3l-NAME --kind plugin                       # add --claude, --private or --docs as decided
+bin/new-repo.sh m3l-NAME --kind plugin                       # add --claude or --private as decided
 ```
 
 Read the whole output: the files, the documents you will write, the list of what is left for
-a person, and any warning (signing, an existing DNS record for `--docs`, no
-kind, private). Then create the folder:
+a person, and any warning (signing, no kind, private). Then create the folder:
 
 ```sh
 bin/new-repo.sh m3l-NAME --kind plugin --prepare             # the same options
@@ -160,7 +157,7 @@ bin/new-repo.sh m3l-NAME --kind plugin --prepare             # the same options
 This makes `~/workspaces/monte3l/m3l-NAME` (or `$M3L_ROOT/m3l-NAME`) and writes
 every starter into it. It is **not** a git repository yet, so you can edit it in
 place, and nothing is created on GitHub. It refuses a folder that exists and is not
-empty. For `--docs` it also vendors the design from the pinned m3l-design release.
+empty.
 
 ## 4. Write the documents
 
@@ -214,8 +211,7 @@ With `--apply`, in this order, the script:
 1. Refuses, before anything is created, a folder that does not exist, is already a git repository, lacks a file
    these options render, or still has a placeholder in one of the five documents.
 2. Asks once.
-3. Makes the folder a git repository, runs the lockfile check and the docs gate (`--docs`), makes one signed-off commit
-   and creates the repository.
+3. Makes the folder a git repository, makes one signed-off commit and creates the repository.
 4. Adds the repository to the `monte3l-release`, `monte3l-env-janitor`,
    `monte3l-audit` and `monte3l-sync` Apps.
 5. Shares the organization secret with it, creates the `release` environment
@@ -269,10 +265,6 @@ git commit -s -m "chore(sync): add m3l-NAME"
 git push -u origin chore/sync-NAME
 gh pr create --fill
 ```
-
-For a repository with a docs site, also add its name to `consumers` in
-`blueprint/design-system.json`, so a new `m3l-design` release opens its re-sync
-pull request there.
 
 ## 7. Set up your machine
 

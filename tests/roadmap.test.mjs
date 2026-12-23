@@ -67,7 +67,7 @@ test("a date that has not happened is reported only when today is known", () => 
   assert.deepEqual(roadmapProblems(good("2027-01-01"), {}), []);
 });
 
-test("age is not judged here: the docs kit owns it", () => {
+test("age is not judged here: the release re-read is the only check", () => {
   assert.deepEqual(roadmapProblems(good("2020-01-01"), { today: "2026-11-20" }), []);
 });
 

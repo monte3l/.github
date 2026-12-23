@@ -1,13 +1,12 @@
 {
-  "$comment": "What a new repository starts with. Read by bin/new-repo.sh, checked against blueprint/files/, workflow-templates/ and sync.json by bin/bootstrap-parity.mjs, so a starter or a template cannot be added and forgotten. `from` is a path in this repository, `to` the path in the new one. `substitute` lists the placeholder words replaced by the repository name; any other {placeholder} is left for a person. Templates are rendered as the template sync renders them (site, flags, default branch). `requires` makes an entry conditional: `kind` (--kind, which is needed unless blueprint/release.json exempts the repository, or the release items report drift) or a declared option. A starter with `perKind` has KIND in its `from`, replaced by the kind. A starter or template that is not bootstrapped is in `excluded` with the reason. `replace` maps a literal text to its value (a new repository has no release history to skip, and starts at version 0.0.0). `requires: public` is on unless --private: Scorecard cannot check out a private repository, and Dependency Review needs a public one or Code Security. `gate: true` on a starter marks a document a person must have written before the repository is created: bin/new-repo.sh --apply refuses while one still holds a placeholder (bin/bootstrap-render.mjs --scan), because it rides the first push, the only one that skips the main ruleset, and a later pull request would fail the placeholder verify. `todo` is a line the script prints at the end for a person. `orgSecrets` are organization secrets the new repository must be shared (a private repository gets none by default). The release App's keys are not among them: a kind makes bin/new-repo.sh create the release environment they live in (blueprint/release.json names it) and leave the two keys for a person. A kind also turns on immutable releases, which the release workflow needs. `requires` may be negated with `!` (`!docs`): two entries may write the same path only when their conditions are opposites. In a `replace` value, `{repo}`, `{site}`, `{host}`, `{subdomain}` and `{date}` stand for the repository, its site URL, the site's host, the first label of that host (all from projects.json) and today's date as YYYY-MM-DD. `orgSecrets` entries are a name or {name, requires}. `todos` are lines printed at the end for a person, with the same tokens. With the docs option the script also vendors the design (bin/sync-design.sh of the pinned m3l-design release), copies the reviewed deploy lockfile and proves it with npm ci --dry-run, runs the docs gate on the result before anything is created, and creates the docs-cloudflare and env-janitor environments, whose four secrets (blueprint/env-secrets.json) are set in them and never shared from the organization.",
+  "$comment": "What a new repository starts with. Read by bin/new-repo.sh, checked against blueprint/files/, workflow-templates/ and sync.json by bin/bootstrap-parity.mjs, so a starter or a template cannot be added and forgotten. `from` is a path in this repository, `to` the path in the new one. `substitute` lists the placeholder words replaced by the repository name; any other {placeholder} is left for a person. Templates are rendered as the template sync renders them (flags, default branch). `requires` makes an entry conditional: `kind` (--kind, which is needed unless blueprint/release.json exempts the repository, or the release items report drift) or a declared option. A starter with `perKind` has KIND in its `from`, replaced by the kind. A starter or template that is not bootstrapped is in `excluded` with the reason. `replace` maps a literal text to its value (a new repository has no release history to skip, and starts at version 0.0.0). `requires: public` is on unless --private: Scorecard cannot check out a private repository, and Dependency Review needs a public one or Code Security. `gate: true` on a starter marks a document a person must have written before the repository is created: bin/new-repo.sh --apply refuses while one still holds a placeholder (bin/bootstrap-render.mjs --scan), because it rides the first push, the only one that skips the main ruleset, and a later pull request would fail the placeholder verify. `todo` is a line the script prints at the end for a person. `orgSecrets` are organization secrets the new repository must be shared (a private repository gets none by default). The release App's keys are not among them: a kind makes bin/new-repo.sh create the release environment they live in (blueprint/release.json names it) and leave the two keys for a person. A kind also turns on immutable releases, which the release workflow needs. `requires` may be negated with `!` (`!claude`): two entries may write the same path only when their conditions are opposites. In a `replace` value, `{repo}` and `{date}` stand for the repository and today's date as YYYY-MM-DD. `orgSecrets` entries are a name or {name, requires}. `todos` are lines printed at the end for a person, with the same tokens.",
   "kinds": [
     "library",
     "plugin",
     "simple"
   ],
   "options": [
-    "claude",
-    "docs"
+    "claude"
   ],
   "starters": [
     {
@@ -16,20 +15,7 @@
       "substitute": [
         "{repo}"
       ],
-      "gate": true,
-      "requires": "!docs"
-    },
-    {
-      "from": "blueprint/files/README.md",
-      "to": "README.md",
-      "substitute": [
-        "{repo}"
-      ],
-      "replace": {
-        "(CONTRIBUTING.md)": "(https://github.com/monte3l/.github/blob/main/CONTRIBUTING.md)"
-      },
-      "gate": true,
-      "requires": "docs"
+      "gate": true
     },
     {
       "from": "blueprint/files/SECURITY.md",
@@ -119,13 +105,11 @@
     },
     {
       "from": "blueprint/files/dependabot.yml",
-      "to": ".github/dependabot.yml",
-      "requires": "!docs"
+      "to": ".github/dependabot.yml"
     },
     {
       "from": "blueprint/files/dependency-review-config.yml",
-      "to": ".github/dependency-review-config.yml",
-      "requires": "!docs"
+      "to": ".github/dependency-review-config.yml"
     },
     {
       "from": "blueprint/files/labeler.yml",
@@ -155,78 +139,6 @@
       "replace": {
         "REPLACE-WITH-THE-CURRENT-VERSION": "0.0.0"
       }
-    },
-    {
-      "from": "blueprint/files/dependabot.yml",
-      "to": ".github/dependabot.yml",
-      "replace": {
-        "  # Example for a pinned CI tool folder (see \"Tool pins\" in blueprint/README.md).\n  # - package-ecosystem: npm\n  #   directory: /tools/ci\n  #   schedule:\n  #     interval: weekly\n  #   commit-message:\n  #     prefix: ci\n  #   cooldown:\n  #     default-days: 1\n  #   labels:\n  #     - dependencies\n": "  # The pinned wrangler of the docs deploy (tools/deploy): Dependabot reads a\n  # lockfile here, never under the root .github/.\n  - package-ecosystem: npm\n    directory: /tools/deploy\n    schedule:\n      interval: weekly\n    commit-message:\n      prefix: ci\n    cooldown:\n      default-days: 1\n    labels:\n      - dependencies\n"
-      },
-      "requires": "docs"
-    },
-    {
-      "from": "blueprint/files/dependency-review-config-docs.yml",
-      "to": ".github/dependency-review-config.yml",
-      "requires": "docs"
-    },
-    {
-      "from": "blueprint/files/docs.config.mjs",
-      "to": "docs.config.mjs",
-      "substitute": [
-        "PROJECT"
-      ],
-      "replace": {
-        "https://PROJECT.monte3l.com": "{site}",
-        "    { src: \"CONTRIBUTING.md\", out: \"CONTRIBUTING.html\", group: \"Project\", label: \"Contributing\" },\n": "",
-        "navGroups: [\"Start\", \"Project\", \"Security\"]": "navGroups: [\"Start\", \"Security\"]",
-        "    { glob: \"CHANGELOG.md\", reason: \"release notes live on the GitHub releases page\" },\n": "    { glob: \"design/README.md\", reason: \"the marker of the m3l-design copy, not reader-facing\" },\n"
-      },
-      "requires": "docs"
-    },
-    {
-      "from": "blueprint/files/deploy-tools/package.json",
-      "to": "tools/deploy/package.json",
-      "replace": {
-        "PROJECT-deploy-tools": "{subdomain}-deploy-tools"
-      },
-      "requires": "docs"
-    },
-    {
-      "from": "blueprint/files/deploy-tools/package-lock.json",
-      "to": "tools/deploy/package-lock.json",
-      "replace": {
-        "PROJECT-deploy-tools": "{subdomain}-deploy-tools"
-      },
-      "requires": "docs"
-    },
-    {
-      "from": "blueprint/files/deploy-tools/wrangler.jsonc",
-      "to": "tools/deploy/wrangler.jsonc",
-      "replace": {
-        "PROJECT-docs": "{subdomain}-docs",
-        "PROJECT.monte3l.com": "{host}"
-      },
-      "requires": "docs"
-    },
-    {
-      "from": ".node-version",
-      "to": ".node-version",
-      "requires": "docs"
-    },
-    {
-      "from": "blueprint/files/environments.json",
-      "to": ".github/environments.json",
-      "requires": "docs"
-    },
-    {
-      "from": "LICENSES/OFL-1.1.txt",
-      "to": "LICENSES/OFL-1.1.txt",
-      "requires": "docs"
-    },
-    {
-      "from": "LICENSES/LicenseRef-MONTE3L-Brand.txt",
-      "to": "LICENSES/LicenseRef-MONTE3L-Brand.txt",
-      "requires": "docs"
     }
   ],
   "templates": [
@@ -281,51 +193,30 @@
     {
       "name": "claude",
       "requires": "claude"
-    },
-    {
-      "name": "docs",
-      "requires": "docs"
-    },
-    {
-      "name": "docs-live",
-      "requires": "docs"
-    },
-    {
-      "name": "docs-freshness",
-      "requires": "docs"
-    },
-    {
-      "name": "environments",
-      "requires": "docs"
     }
   ],
   "generated": [
     {
       "to": "design/README.md",
-      "what": "the design marker from blueprint/design-system.json: the content tier, or the vendored tier with the docs option"
+      "what": "the design marker from blueprint/design-system.json: the content tier"
     }
   ],
   "excluded": [
     {
       "from": "blueprint/files/check-plugin-metadata.mjs",
       "reason": "only a Claude Code plugin repository runs it, and a starter can require a kind being set but not the plugin kind in particular: a plugin copies it to tools/ci/ by hand (blueprint/README.md, Claude Code plugins), and the template sync keeps that copy current (sync.json starters)"
+    },
+    {
+      "from": "blueprint/files/environments.json",
+      "reason": "the policy of the weekly environment cleanup, which needs the monte3l-env-janitor App's keys and a first run: a person adds it with the environments workflow (blueprint/README.md, Environment cleanup)"
+    },
+    {
+      "from": "workflow-templates/environments.yml",
+      "reason": "it fails without .github/environments.json and the env-janitor environment's keys, so a person copies the two together (blueprint/README.md, Environment cleanup), and the template sync keeps the copy current"
     }
   ],
   "orgSecrets": [
     "GITLEAKS_LICENSE"
   ],
-  "todos": [
-    {
-      "requires": "docs",
-      "text": "docs site: `dig {host}` should return nothing before the first deploy, which the first push starts (a Custom Domain fails to attach over an existing CNAME). The script warns when it does. See blueprint/docs-site.md in monte3l/.github for the zone settings"
-    },
-    {
-      "requires": "docs",
-      "text": "docs site: add `node design/source/docs-kit/build.mjs --check` to verify.yml, with actions/setup-node reading .node-version, so a pull request is gated as well as a push to main"
-    },
-    {
-      "requires": "docs",
-      "text": "docs site: add \"{repo}\" to \"consumers\" in blueprint/design-system.json of monte3l/.github, so a new m3l-design release opens its re-sync pull request"
-    }
-  ]
+  "todos": []
 }

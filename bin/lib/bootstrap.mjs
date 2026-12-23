@@ -49,7 +49,6 @@ const replaceAll = (text, word, value) => text.split(word).join(value);
  *   kind?: string,
  *   claude?: boolean,
  *   private?: boolean,
- *   docs?: boolean,
  *   today?: string,
  *   bootstrap: any, projects: any[], designSystem: { version: string }, sync: { templates: Record<string,string> },
  *   read: (path: string) => string,
@@ -63,22 +62,21 @@ const replaceAll = (text, word, value) => text.split(word).join(value);
  *   problems: Array<{ to: string, found: string[] }>,
  *   todo: string[],
  *   orgSecrets: string[],
- *   project: { site: string, description: string, topics: string[] },
+ *   project: { site?: string, description: string, topics: string[] },
  *   syncEntry: string,
  * }}
  * @throws {Error} on a bad name, an unknown kind, or a project that is not in projects.json
  */
-export function renderBootstrap({ name, kind, claude = false, private: isPrivate = false, docs = false, today = new Date().toISOString().slice(0, 10), bootstrap, projects, designSystem, sync, read }) {
+export function renderBootstrap({ name, kind, claude = false, private: isPrivate = false, today = new Date().toISOString().slice(0, 10), bootstrap, projects, designSystem, sync, read }) {
   if (!NAME_RE.test(name)) throw new Error(`"${name}" is not a repository name`);
   const project = projects.find((entry) => entry.repo === name);
   if (!project) throw new Error(`${name} is not in blueprint/projects.json: add it, and its row in profile/README.md, first`);
   if (kind !== undefined && !bootstrap.kinds.includes(kind)) throw new Error(`"${kind}" is not a kind (use ${bootstrap.kinds.join(", ")})`);
 
-  const active = new Set([...(kind === undefined ? [] : ["kind"]), ...(isPrivate ? [] : ["public"]), ...(claude ? ["claude"] : []), ...(docs ? ["docs"] : [])]);
+  const active = new Set([...(kind === undefined ? [] : ["kind"]), ...(isPrivate ? [] : ["public"]), ...(claude ? ["claude"] : [])]);
   // `requires` is a condition, or `!condition` for the opposite.
   const wanted = (entry) => entry.requires === undefined || (entry.requires.startsWith("!") ? !active.has(entry.requires.slice(1)) : active.has(entry.requires));
-  const host = new URL(project.site).host;
-  const tokens = { repo: name, site: project.site, host, subdomain: host.split(".")[0], date: today };
+  const tokens = { repo: name, date: today };
   const expand = (text) => text.replace(/\{([a-z][a-z-]*)\}/g, (whole, token) => (Object.hasOwn(tokens, token) ? tokens[token] : whole));
   const files = [];
   const left = [];
@@ -101,42 +99,18 @@ export function renderBootstrap({ name, kind, claude = false, private: isPrivate
 
   for (const entry of bootstrap.generated) {
     if (entry.to !== "design/README.md") throw new Error(`blueprint/bootstrap.json generates ${entry.to}, which bin/lib/bootstrap.mjs does not know how to write`);
-    // A docs site carries a copy of the design, so its marker is the vendored tier. bin/sync-design.sh
-    // rewrites only the version and date lines of it, so the rest is written here.
-    const marker = (docs
-      ? [
-          "# design/ -- m3l-design, vendored",
-          "",
-          "This repository follows **m3l-design**, the shared design system for",
-          "everything published under the `monte3l` GitHub org.",
-          "",
-          "- **Source:** [github.com/monte3l/m3l-design](https://github.com/monte3l/m3l-design)",
-          `- **Version copied:** \`${designSystem.version}\``,
-          `- **Last re-synced:** ${today}`,
-          "- **Tier:** vendored",
-          "",
-          '## What "vendored tier" means here',
-          "",
-          "This repository publishes a docs site, so it carries a copy of the system:",
-          "`source/`, `tokens.css` and `SHA256SUMS`, replaced wholesale by",
-          "`bin/sync-design.sh` from an m3l-design checkout. The docs kit in",
-          "`source/docs-kit/` builds the site, and its `--check` verifies the copy",
-          "against `SHA256SUMS`. Never edit them by hand: local divergence belongs in",
-          "`design/local/`, which a re-sync never touches.",
-          "",
-        ]
-      : [
-          "# design/ -- m3l-design, adopted",
-          "",
-          "This repository follows **m3l-design**, the shared design system for",
-          "everything published under the `monte3l` GitHub org.",
-          "",
-          "- **Source:** [github.com/monte3l/m3l-design](https://github.com/monte3l/m3l-design)",
-          `- **Version adopted:** \`${designSystem.version}\``,
-          "- **Tier:** content",
-          "",
-        ]
-    ).join("\n");
+    // The content tier: a repository that later needs a copy of the design runs bin/sync-design.sh itself.
+    const marker = [
+      "# design/ -- m3l-design, adopted",
+      "",
+      "This repository follows **m3l-design**, the shared design system for",
+      "everything published under the `monte3l` GitHub org.",
+      "",
+      "- **Source:** [github.com/monte3l/m3l-design](https://github.com/monte3l/m3l-design)",
+      `- **Version adopted:** \`${designSystem.version}\``,
+      "- **Tier:** content",
+      "",
+    ].join("\n");
     files.push({ to: entry.to, from: null, text: marker });
   }
 

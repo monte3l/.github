@@ -8,9 +8,8 @@
  * `roadmap: sections` baseline item, so the script and the tests cannot
  * disagree about what a ROADMAP is.
  *
- * It does not judge how old the date is. The docs kit owns page age (a page is
- * stale after 180 days), and a second age rule here would be a second
- * convention for the same date.
+ * It does not judge how old the date is: a release re-reads the file, and that is
+ * the only check of its age (blueprint/tracking.md).
  *
  * As a command it reads the file on stdin and exits 0 when it is as the policy
  * says, 1 when it is not (each problem on stdout), 2 on a usage error. Run by

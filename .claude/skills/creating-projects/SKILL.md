@@ -65,8 +65,7 @@ not already clear:
 | kind | `library`, `plugin`, `simple` (from `.kinds` in `blueprint/bootstrap.json`) | Without one, the release items report drift |
 | `--claude` | yes/no | Adds `claude.yml`, which needs a secret |
 | `--private` | yes/no | On the Free plan the ruleset and two other items cannot exist, and the baseline prints SKIP for them. That is not drift |
-| `--docs` | yes/no | A docs site: vendors the design and needs npm and gh 2.81 or later |
-| site, card, description, topics | text | Go in `blueprint/projects.json`; wording rules are in `blueprint/README.md`, "Descriptions" |
+| card, description, topics | text | Go in `blueprint/projects.json`; wording rules are in `blueprint/README.md`, "Descriptions" |
 
 Use the same options at `--prepare` and `--apply`. Then check, and stop at the first
 failure with the fix command:
@@ -74,8 +73,7 @@ failure with the fix command:
 1. `gh auth status` lists `repo`, `workflow` and `admin:org` scopes
    (`gh auth refresh -s <scope>`).
 2. `git config commit.gpgsign` is `true`, a signing key is set and `user.email` is set.
-3. `node --version` matches `.node-version`; `jq` exists. For `--docs` also `npm` and
-   `gh release verify --help` working.
+3. `node --version` matches `.node-version`; `jq` exists.
 4. `gh api repos/monte3l/NAME` answers 404. If the repository exists, stop:
    `new-repo.sh` only creates. Offer `bin/apply-repo-baseline.sh monte3l/NAME`
    (read-only) and `/org-drift`.
@@ -89,9 +87,9 @@ from the checkout, so the registration lands on `main` before the folder is prep
 
 1. Skip this phase if NAME is already in `projects.json` and in the profile table. Say so.
 2. In a worktree off a freshly fetched `origin/main` (leave unrelated changes where
-   they are), add the `projects.json` entry (`repo`, `site`, `card`, `description`,
-   `topics`) and the row in `profile/README.md`: the description, a full stop, then the
-   site link. Follow the entries already there.
+   they are), add the `projects.json` entry (`repo`, `card`, `description`, `topics`)
+   and the row in `profile/README.md`: the description and a full stop. Older entries also
+   have a `site` and a link to a retired docs site: leave both out.
 3. Validate: `jq empty blueprint/projects.json`,
    `node bin/check.mjs` (runs the parity check) and
    `node --test "tests/*.test.mjs"`.
@@ -104,11 +102,10 @@ from the checkout, so the registration lands on `main` before the folder is prep
 
 From a worktree on fresh `origin/main`, run `bin/new-repo.sh NAME [flags]` with **no
 mode**. Show the user the whole output: the files, the five documents to write, any
-warning (signing, an existing DNS record for `--docs`, no kind, private). Then ask, and on
+warning (signing, no kind, private). Then ask, and on
 a yes run `bin/new-repo.sh NAME [flags] --prepare`.
 
-It makes the project folder, writes every starter into it and, for `--docs`, vendors the
-design. It creates **no** git repository and nothing on GitHub, so it needs no
+It makes the project folder and writes every starter into it. It creates **no** git repository and nothing on GitHub, so it needs no
 organization-level confirmation, but it is still its own yes. A `--prepare` that fails
 half way removes the folder it made; read the message and run it again.
 
@@ -166,8 +163,7 @@ is nothing to clone and no hook to wire: `.claude/settings.json` shipped wired.
 
 ## Phase 5: Sync entry (second, small pull request)
 
-Add the `syncEntry` to `repos` in `blueprint/sync.json`; for `--docs`, also add NAME to
-`consumers` in `blueprint/design-system.json`. Validate with
+Add the `syncEntry` to `repos` in `blueprint/sync.json`. Validate with
 `node bin/check.mjs`, then commit and open the pull request as
 in Phase 1. The registration could not carry it, because the repository did not exist.
 

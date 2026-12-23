@@ -5,7 +5,7 @@
 [![REUSE status](https://api.reuse.software/badge/github.com/monte3l/{repo})](https://api.reuse.software/info/github.com/monte3l/{repo})
 
 {One short paragraph: what {repo} is and what it does for the reader, in plain
-words. Link the docs site here if there is one.}
+words.}
 
 > [!NOTE]
 > {Optional. At most one alert before Quickstart, only for something the reader

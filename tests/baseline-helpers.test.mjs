@@ -1,44 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l
 // SPDX-License-Identifier: MIT
 
-// The two helpers behind the baseline's `docs site: parity` and `release: workflow pin age` items.
-// The first is pure; the second talks to GitHub, so it runs against a stub `gh`.
+// The helper behind the baseline's `release: workflow pin age` item. It talks to GitHub, so it runs
+// against a stub `gh`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
 const root = path.join(import.meta.dirname, "..");
 const lib = (name) => path.join(root, "bin", "lib", name);
-
-/** @param {string} config the text of a docs.config.mjs */
-const hasParity = (config) => spawnSync("bash", [lib("docs-config-parity.sh")], { input: config, encoding: "utf8" }).status;
-
-test("docs-config-parity: a non-empty parity array counts, however it is written", () => {
-  assert.equal(hasParity('export default {\n  parity: ["scripts/doc-parity.mjs"],\n};\n'), 0);
-  assert.equal(hasParity("export default {\n  parity: ['scripts/doc-parity.mjs'],\n};\n"), 0);
-  assert.equal(hasParity('  parity: ["scripts/doc-parity.mjs"], // docs-versus-code checks\n'), 0);
-  assert.equal(hasParity('  parity: [\n    "bin/a.mjs",\n    "bin/b.mjs",\n  ],\n'), 0);
-  assert.equal(hasParity('  parity:["a.mjs"]\n'), 0);
-});
-
-test("docs-config-parity: missing, empty and commented-out do not count", () => {
-  assert.equal(hasParity("export default { siteUrl: 'https://x.monte3l.com' };\n"), 1);
-  assert.equal(hasParity("  parity: [],\n"), 1);
-  assert.equal(hasParity('  parity: [], // e.g. ["scripts/doc-parity.mjs"]\n'), 1);
-  assert.equal(hasParity('  // parity: ["scripts/doc-parity.mjs"],\n'), 1);
-  assert.equal(hasParity(""), 1);
-});
-
-test("docs-config-parity: the starter ships the line commented out, so a copy that never enabled it is reported", () => {
-  assert.equal(hasParity(readFileSync(path.join(root, "blueprint", "files", "docs.config.mjs"), "utf8")), 1);
-});
-
-test("docs-config-parity: a config that lists a parity module has one", () => {
-  assert.equal(hasParity('  parity: ["bin/doc-parity.mjs"],\n'), 0);
-});
 
 const FILE_A = ".github/workflows/release-prepare.yml";
 const FILE_B = ".github/workflows/release-finalize.yml";

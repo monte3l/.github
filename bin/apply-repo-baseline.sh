@@ -15,7 +15,7 @@
 # Every item is compared with the live state first, so a second --apply run
 # changes nothing. Items a private repository on a free plan cannot have
 # (fork-PR approval, private vulnerability reporting, rulesets) print SKIP,
-# which is not drift. The design-system, docs-site and repository-file items only report:
+# which is not drift. The design-system and repository-file items only report:
 # adopting m3l-design or adding a file is a commit in the repository, which no
 # API call can make. Open Scorecard alerts are report-only for the same reason:
 # the fix is a commit, or a dismissal that cites SECURITY.md. For a repository
@@ -405,8 +405,7 @@ report_file "roadmap" "start from blueprint/files/ROADMAP.md; blueprint/tracking
 
 # The sections and the `reviewed:` date are read by bin/lib/roadmap.mjs, the one
 # parser the tests cover. With no ROADMAP the `roadmap` item above already says
-# so, and this one is skipped rather than counted twice. Age is not judged here:
-# the docs kit reports a page that has not been reviewed for 180 days.
+# so, and this one is skipped rather than counted twice. Age is not judged here.
 roadmap_text="$(file_content ROADMAP.md || true)"
 [[ -n "$roadmap_text" ]] || roadmap_text="$(file_content docs/ROADMAP.md || true)"
 if [[ -z "$roadmap_text" ]]; then
@@ -976,74 +975,10 @@ check_dependabot_lockfiles() {
 }
 check_dependabot_lockfiles
 
-# --- docs site (report only; applies only to a repository that has one) ---
-# docs.config.mjs is the docs kit's config, so its presence is what makes a
-# repository a docs-site repository. Everything here is a commit, never an API
-# call, except the homepage, which `gh repo edit --homepage` can set.
-docs_config="$(file_content docs.config.mjs || true)"
-if [[ -z "$docs_config" ]]; then
-  skip "docs site" "no docs.config.mjs"
-else
-  docs_marker="$(file_content "$marker_path" || true)"
-  # shellcheck disable=SC2016 # the backticks are literal markdown in the grep regex
-  if grep -Eq '^- \*\*Version copied:\*\* `v[0-9]' <<<"$docs_marker" ||
-    { grep -Eq '^- \*\*Version adopted:\*\* `v[0-9]' <<<"$docs_marker" && grep -Eq '^- \*\*Tier:\*\* source' <<<"$docs_marker"; }; then
-    printf 'OK     docs site: tier\n'
-    ok=$((ok + 1))
-  else
-    drift=$((drift + 1))
-    printf 'DRIFT  docs site: tier: %s needs "Version copied" (vendored), or "Version adopted" plus "Tier: source" for m3l-design\n' "$marker_path"
-    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: see blueprint/docs-site.md\n' "$repo"
-  fi
-  report_workflow "docs site: gate" "run node design/source/docs-kit/build.mjs --check from verify.yml, see blueprint/docs-site.md" \
-    'docs-kit/build\.mjs --check'
-  # The gate only proves the docs are well formed. A parity module is what proves
-  # they still say what the code does, so a repository without one is reported.
-  if "$here/../bin/lib/docs-config-parity.sh" <<<"$docs_config"; then
-    printf 'OK     docs site: parity\n'
-    ok=$((ok + 1))
-  else
-    drift=$((drift + 1))
-    printf 'DRIFT  docs site: parity: docs.config.mjs lists no parity module, so nothing checks the docs against the code\n'
-    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: add scripts/doc-parity.mjs and list it under parity: (design/source/docs-kit/lib/parity.mjs has the helpers)\n' "$repo"
-  fi
-  report_workflow "docs site: deploy" "copy workflow-templates/docs.yml" \
-    'docs-kit/build\.mjs --out' 'wrangler deploy' 'docs-kit/check-live\.mjs --site'
-  # The daily check must sit in the same workflow as its schedule, not merely
-  # somewhere among the repository's workflows.
-  daily=""
-  while IFS= read -r wf; do
-    [[ -n "$wf" ]] || continue
-    text="$(file_content ".github/workflows/$wf")"
-    if grep -Eq '^[[:space:]]*schedule:' <<<"$text" && grep -Eq 'docs-kit/check-live\.mjs' <<<"$text"; then
-      daily="$wf"
-      break
-    fi
-  done <<<"$workflow_names"
-  if [[ -n "$daily" ]]; then
-    printf 'OK     docs site: daily check (%s)\n' "$daily"
-    ok=$((ok + 1))
-  else
-    drift=$((drift + 1))
-    printf 'DRIFT  docs site: daily check: no workflow has both a schedule and docs-kit/check-live.mjs\n'
-    [[ "$mode" == "check" ]] || printf '         needs a commit in %s: copy workflow-templates/docs-live.yml\n' "$repo"
-  fi
-  homepage="$(jq -r '.homepage // ""' <<<"$live_repo")"
-  if [[ "$homepage" =~ ^https://([a-z0-9-]+\.)?monte3l\.com/?$ ]]; then
-    printf 'OK     docs site: homepage %s\n' "$homepage"
-    ok=$((ok + 1))
-  else
-    drift=$((drift + 1))
-    printf 'DRIFT  docs site: homepage is "%s", not an https://*.monte3l.com URL\n' "$homepage"
-    [[ "$mode" == "check" ]] || printf '         gh repo edit %s --homepage https://<project>.monte3l.com\n' "$repo"
-  fi
-fi
-
 # --- description and topics (report only; applies to a repository in projects.json) ---
 # The GitHub description and topics are the repository's public one-liner, so
-# they come from blueprint/projects.json, the same file the org site and the
-# social cards read. Setting them is a `gh repo edit`, which the script prints
-# and never runs, like the homepage above.
+# they come from blueprint/projects.json, the same file the social cards read.
+# Setting them is a `gh repo edit`, which the script prints and never runs.
 project="$(jq -c --arg name "${repo#*/}" '.[] | select(.repo == $name)' "$here/projects.json")"
 if [[ -z "$project" ]]; then
   skip "description and topics" "not listed in blueprint/projects.json"
@@ -1467,8 +1402,9 @@ else
 fi
 
 # --- docs-cloudflare (reported; --apply drops the org share once the environment holds the secrets) ---
-# Only a repository whose deploy runs in the docs-cloudflare environment. The
-# environment itself is not created here: new-repo.sh and the docs runbook do.
+# The docs sites are retired and nothing deploys to this environment any more, but
+# a repository keeps it, with its two secrets, until an owner deletes it. While it
+# exists these items hold it to main and its secrets out of the organization's.
 IFS=' ' read -r -a cloudflare_secrets <<<"$(jq -r '.environments["docs-cloudflare"] | join(" ")' "$here/env-secrets.json")"
 cloudflare_env="docs-cloudflare"
 if ! gh api "repos/$repo/environments/$cloudflare_env" >/dev/null 2>&1; then
@@ -1543,22 +1479,22 @@ else
     fi
   fi
 
-  # Only docs.yml may name them: an environment secret is read by a job in the
-  # environment, and no other workflow should declare that it needs one.
+  # No workflow may name them: the deploy that read them is retired, so a
+  # reference is a leftover or a job that should not hold them.
   stray=""
   while IFS= read -r wf; do
-    [[ -n "$wf" && "$wf" != "docs.yml" ]] || continue
+    [[ -n "$wf" ]] || continue
     if grep -q 'CLOUDFLARE_API_TOKEN\|CLOUDFLARE_ACCOUNT_ID' <<<"$(file_content ".github/workflows/$wf")"; then
       stray+="$wf "
     fi
   done <<<"$workflow_names"
   if [[ -z "$stray" ]]; then
-    printf 'OK     docs-cloudflare: secret references: only docs.yml\n'
+    printf 'OK     docs-cloudflare: secret references: none\n'
     ok=$((ok + 1))
   else
     drift=$((drift + 1))
     printf 'DRIFT  docs-cloudflare: secret references: %sname the Cloudflare secrets\n' "$stray"
-    [[ "$mode" == "check" ]] || printf '         move the use into docs.yml\n'
+    [[ "$mode" == "check" ]] || printf '         remove the use: the docs deploy that read them is retired\n'
   fi
 fi
 

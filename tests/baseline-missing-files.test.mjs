@@ -67,10 +67,10 @@ const hint = '"hint"';
 const callSecurity = `report_placeholders "security policy: placeholders" SECURITY.md ${hint} SECURITY.md .github/SECURITY.md docs/SECURITY.md`;
 const callReadme = `report_placeholders "README: placeholders" README.md ${hint} README.md`;
 
-test("docs.config.mjs missing: the assignment survives and leaves nothing in docs_config", () => {
-  const { status, out, err } = run({}, `${assignment("docs_config=")}\necho "docs_config=[$docs_config]"`);
+test("ROADMAP.md missing: the assignment survives and leaves nothing in roadmap_text", () => {
+  const { status, out, err } = run({}, `${assignment("roadmap_text=")}\necho "roadmap_text=[$roadmap_text]"`);
   assert.equal(status, 0, err);
-  assert.match(out, /docs_config=\[\]/);
+  assert.match(out, /roadmap_text=\[\]/);
 });
 
 test("no security policy and no README anywhere: both items skip, nothing is drift, the run survives", () => {
@@ -97,6 +97,6 @@ test("a copy that still has its starter prompts is drift, and still not a failed
 });
 
 test("an unguarded assignment from file_content does fail under the script's options (why the guard is needed)", () => {
-  const { status } = run({}, 'unguarded="$(file_content docs.config.mjs)"\necho survived');
+  const { status } = run({}, 'unguarded="$(file_content ROADMAP.md)"\necho survived');
   assert.equal(status, 3, "exit 3 is what org-audit reads as could not be checked");
 });

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l
 # SPDX-License-Identifier: MIT
 #
-# Tests for bin/new-repo.sh with gh, npm, dig and the baseline stubbed, and a local bare repository as
+# Tests for bin/new-repo.sh with gh and the baseline stubbed, and a local bare repository as
 # the remote. Nothing touches GitHub, the network or your git identity.
 #
 #   bash tests/new-repo.test.sh                       # with the bash on PATH
@@ -28,7 +28,7 @@ check() { if eval "$2"; then ok; else bad "$1  [$2]"; fi; }
 # a copy of the repo's moving parts, with one extra project that does not exist on GitHub
 mkdir -p "$T/repo"
 cp -R "$SRC/bin" "$SRC/blueprint" "$SRC/workflow-templates" "$SRC/LICENSE" "$SRC/LICENSES" "$SRC/.node-version" "$T/repo/"
-jq '. + [{"repo":"zz-test-repo","site":"https://zz-test-repo.monte3l.com","card":"c","description":"A test repository","topics":["testing","bootstrap"]}]' \
+jq '. + [{"repo":"zz-test-repo","card":"c","description":"A test repository","topics":["testing","bootstrap"]}]' \
   "$T/repo/blueprint/projects.json" > "$T/p.json" && mv "$T/p.json" "$T/repo/blueprint/projects.json"
 SCRIPT="$T/repo/bin/new-repo.sh"
 # The folder every project lives in, and this project's own: where --prepare puts it and --apply pushes from.
@@ -60,14 +60,6 @@ case "$*" in
   "api -X PUT repos/monte3l/zz-test-repo/immutable-releases") [[ -z "${STUB_IMMUTABLE_FAIL:-}" ]] || exit 1 ;;
   "repo create"*) [[ -z "${STUB_CREATE_FAIL:-}" ]] || { echo "gh: boom" >&2; exit 1; } ;;
   "repo edit"*) ;;
-  "workflow run environments.yml -R monte3l/zz-test-repo") [[ -z "${STUB_DISPATCH_FAIL:-}" ]] || exit 1 ;;
-  "run list -R monte3l/zz-test-repo --workflow environments.yml --limit 1 --event workflow_dispatch"*) [[ -n "${STUB_NO_RUN:-}" ]] || echo 777 ;;
-  "run view 777 -R monte3l/zz-test-repo --json status,conclusion"*) if [[ -n "${STUB_JANITOR_FAIL:-}" ]]; then echo "completed failure"; elif [[ -n "${STUB_JANITOR_PENDING:-}" ]]; then echo "in_progress "; else echo "completed success"; fi ;;
-  "release verify --help") [[ -z "${STUB_GH_OLD:-}" ]] || exit 1 ;;
-  "api -X PUT repos/monte3l/zz-test-repo/environments/docs-cloudflare"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
-  "api -X POST repos/monte3l/zz-test-repo/environments/docs-cloudflare/deployment-branch-policies"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
-  "api -X PUT repos/monte3l/zz-test-repo/environments/env-janitor"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
-  "api -X POST repos/monte3l/zz-test-repo/environments/env-janitor/deployment-branch-policies"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
   "api -X PUT repos/monte3l/zz-test-repo/environments/release"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
   "api -X POST repos/monte3l/zz-test-repo/environments/release/deployment-branch-policies"*) [[ -z "${STUB_ENV_FAIL:-}" ]] || exit 1 ;;
   *) echo "unexpected gh call: $*" >&2; exit 9 ;;
@@ -87,35 +79,11 @@ case "$2" in
   --check) printf 'OK     a thing\n'; [[ -z "${STUB_DRIFT:-}" ]] || printf 'DRIFT  release: config\n'; exit "${STUB_CHECK_RC:-$([[ -n "${STUB_DRIFT:-}" ]] && echo 1 || echo 0)}" ;;
 esac
 STUB
-cat > "$T/stubs/npm" <<'STUB'
-#!/usr/bin/env bash
-echo "npm $* (in $PWD)" >> "$LOG"
-case "$1" in
-  ci) [[ -z "${STUB_NPM_CI_FAIL:-}" ]] || exit 1 ;;
-esac
-STUB
-cat > "$T/stubs/design-sync" <<'STUB'
-#!/usr/bin/env bash
-echo "design-sync $*" >> "$LOG"
-mkdir -p "$2/design/source/docs-kit"
-echo "/* tokens */" > "$2/design/tokens.css"
-echo "0000  design/tokens.css" > "$2/design/SHA256SUMS"
-cat > "$2/design/source/docs-kit/build.mjs" <<'JS'
-import { appendFileSync } from "node:fs";
-appendFileSync(process.env.LOG, "gate ran\n");
-process.exit(process.env.STUB_GATE_FAIL ? 1 : 0);
-JS
-STUB
-cat > "$T/stubs/dig" <<'STUB'
-#!/usr/bin/env bash
-echo "dig $*" >> "$LOG"
-[[ -z "${STUB_DIG:-}" ]] || echo "cname.example.net."
-STUB
 chmod +x "$T/stubs/"*
 
 run() { # run ARGS... ; env passes through; sets OUT, RC, LOG
   LOG="$T/log.$RANDOM"; : > "$LOG"; export LOG
-  OUT="$(PATH="$T/stubs:$PATH" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_SYSTEM=/dev/null NEW_REPO_ROOT="$PROJECTS" NEW_REPO_POLL_SECONDS=0 NEW_REPO_BASELINE="$T/stubs/baseline" NEW_REPO_DESIGN_SYNC="${DESIGN_SYNC_OVERRIDE-$T/stubs/design-sync}" NEW_REPO_REMOTE_BASE="${REMOTE_BASE_OVERRIDE:-file://$T/remotes}" "${BASH_BIN:-bash}" "$SCRIPT" "$@" 2>&1 </dev/null)"; RC=$?
+  OUT="$(PATH="$T/stubs:$PATH" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_SYSTEM=/dev/null NEW_REPO_ROOT="$PROJECTS" NEW_REPO_BASELINE="$T/stubs/baseline" NEW_REPO_REMOTE_BASE="${REMOTE_BASE_OVERRIDE:-file://$T/remotes}" "${BASH_BIN:-bash}" "$SCRIPT" "$@" 2>&1 </dev/null)"; RC=$?
 }
 # rc_ok: the run is clean (0), or its only MANUAL lines are the release App keys, which a run without a terminal
 # leaves for a person to set in the release environment (exit 1).
@@ -187,6 +155,8 @@ run zz-test-repo --bogus
 check "unknown flag is refused (2)" '[[ $RC == 2 ]]'
 run zz-test-repo --scaffold
 check "--scaffold is gone: refused (2)" '[[ $RC == 2 ]] && grep -q "cannot use" <<<"$OUT"'
+run zz-test-repo --kind simple --docs
+check "--docs is gone: refused (2), before GitHub is asked" '[[ $RC == 2 ]] && grep -q "cannot use" <<<"$OUT" && [[ ! -s "$LOG" ]]'
 run zz-test-repo --prepare --apply
 check "--prepare and --apply together are refused (2)" '[[ $RC == 2 ]] && grep -q "separate steps" <<<"$OUT" && [[ ! -e "$FOLDER" ]]'
 run zz-test-repo --apply --prepare
@@ -216,14 +186,6 @@ run zz-test-repo --kind simple --prepare
 check "a file where the folder should be is refused (2)" '[[ $RC == 2 && -f "$FOLDER" ]]'
 rm -f "$FOLDER"
 rm -rf "$FOLDER"
-DESIGN_SYNC_OVERRIDE=/usr/bin/false run zz-test-repo --kind simple --docs --prepare
-check "a --prepare that fails half way removes the folder it made (3)" '[[ $RC == 3 && ! -e "$FOLDER" ]]'
-run zz-test-repo --kind simple --docs --prepare
-check "...so the next --prepare is not refused for a half-made folder" '[[ $RC == 0 && -f "$FOLDER/design/SHA256SUMS" ]]'
-check "--docs vendors the design at prepare, into the folder, at the pinned tag" 'grep -q "^design-sync v[0-9][0-9.]* $FOLDER" "$LOG"'
-rm -rf "$FOLDER"
-STUB_GH_OLD=1 run zz-test-repo --kind simple --docs --prepare
-check "an old gh is refused at --prepare, before anything is made (2)" '[[ $RC == 2 ]] && grep -q "gh is too old for --docs" <<<"$OUT" && [[ ! -e "$FOLDER" ]]'
 
 # ---- plan mode reads the folder as it is
 prep --kind simple
@@ -296,7 +258,7 @@ prep --kind simple
 run zz-test-repo --kind simple --apply --yes
 check "apply: exit 0 when the check is clean (only the release keys are left for a person), with the documents written" 'rc_ok'
 check "apply: a document the owner wrote is not reported as unfilled" '! grep -q "fill in README.md" <<<"$OUT" && ! grep -q "fill in ROADMAP.md" <<<"$OUT" && ! grep -q "fill in docs/design.md" <<<"$OUT"'
-check "apply: public repo created with description and site" 'grep -q "^gh repo create monte3l/zz-test-repo --public --description=A test repository --homepage=https://zz-test-repo.monte3l.com" "$LOG"'
+check "apply: public repo created with its description, and no homepage when projects.json has no site" 'grep -q "^gh repo create monte3l/zz-test-repo --public --description=A test repository$" "$LOG"'
 check "apply: both topics set" 'grep -q "add-topic testing" "$LOG" && grep -q "add-topic bootstrap" "$LOG"'
 check "apply: baseline --apply then --check" 'awk "/^baseline/{print \$3}" "$LOG" | paste -sd, - | grep -q "^--apply,--check$"'
 check "apply: order is create, Apps, secrets, topics, baseline apply, check" 'awk "/^gh repo create/{a=NR} /^gh repo edit/{b=NR} /^baseline .* --apply/{c=NR} /^gh api -X PUT user/{d=NR} /^gh api -X PUT orgs/{f=NR} /^baseline .* --check/{e=NR} END{exit !(a<d && d<f && f<b && b<c && c<e)}" "$LOG"'
@@ -416,130 +378,22 @@ rm -rf "$FOLDER"
 run zz-test-repo --kind simple
 check "plan order: apps and secrets before the push" 'awk "/add the repository to the Apps/{a=NR} /share the organization secrets/{b=NR} /push main/{c=NR} END{exit !(a<b && b<c)}" <<<"$OUT"'
 
-# ---- the docs option
-run zz-test-repo --kind simple --docs
-check "docs plan lists the docs files" 'miss=0; for f in docs.config.mjs tools/deploy/wrangler.jsonc tools/deploy/package.json .github/workflows/docs.yml .github/workflows/docs-live.yml .github/workflows/environments.yml .node-version .github/environments.json LICENSES/OFL-1.1.txt design/README.md; do grep -q "+ $f" <<<"$OUT" || miss=1; done; [[ $miss == 0 ]]'
-check "docs plan says the lockfile and the docs gate are checked before anything is created" 'grep -q "check the deploy lockfile starter with npm ci --dry-run, and run the docs gate" <<<"$OUT" && grep -q "nothing is created if either fails" <<<"$OUT"'
-check "docs plan lists the environments (with a kind, the release one too) and the environment secrets" 'grep -q "create the docs-cloudflare env-janitor release environments" <<<"$OUT" && grep -q "set the environment secrets" <<<"$OUT" && for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID JANITOR_APP_CLIENT_ID JANITOR_APP_PRIVATE_KEY; do grep -q "$n" <<<"$OUT" || exit 1; done'
-check "docs plan lists the three todos for a person" 'grep -q "dig zz-test-repo.monte3l.com" <<<"$OUT" && grep -q "add .node-version\|.node-version, so a pull request" <<<"$OUT" && grep -q "\"consumers\" in blueprint/design-system.json" <<<"$OUT"'
-check "docs plan runs nothing: no npm, no design sync" '! grep -q "^npm\|^design-sync" "$LOG"'
+# ---- the docs sites are retired (tracker: M3L-298)
 run zz-test-repo --kind simple
-check "no docs: no docs files, no Cloudflare secrets" '! grep -q "docs.config.mjs" <<<"$OUT" && ! grep -q "CLOUDFLARE" <<<"$OUT"'
-
-prep --kind simple --docs
-check "docs prepare: design vendored at the pinned tag into the project folder" 'grep -q "^design-sync v[0-9]" "$PREP_LOG"'
-check "docs prepare: the vendored copy is in the folder, before any git" '[[ -f "$FOLDER/design/tokens.css" && -f "$FOLDER/design/SHA256SUMS" && ! -e "$FOLDER/.git" ]]'
-check "docs prepare: nothing is resolved from the network: no npm at all" '! grep -q "^npm" "$PREP_LOG"'
-check "docs prepare: the docs gate and the lockfile check wait for --apply" '! grep -q "^gate ran" "$PREP_LOG"'
-run zz-test-repo --kind simple --docs --apply --yes
-check "docs apply: no npm install runs (nothing is resolved at bootstrap), the lockfile is the reviewed starter" '! grep -q "^npm install" "$LOG"'
-check "docs apply: npm ci --dry-run runs inside the deploy directory" 'grep -q "^npm ci --dry-run --ignore-scripts (in .*/tools/deploy)$" "$LOG"'
-check "docs apply: the gate ran BEFORE the repository was created" 'awk "/^gate ran/{g=NR} /^gh repo create/{c=NR} END{exit !(g && c && g<c)}" "$LOG"'
-check "docs apply: the environment is created after the repo and before the Apps" 'awk "/^gh repo create/{a=NR} /environments\/docs-cloudflare\/deployment/{b=NR} /^gh api -X PUT user/{c=NR} END{exit !(a<b && b<c)}" "$LOG"'
-check "docs apply: the environment branch policy is main" 'grep -q "deployment-branch-policies -f name=main" "$LOG"'
-check "docs apply: the design is not vendored a second time" '! grep -q "^design-sync" "$LOG"'
-check "docs apply: the Cloudflare secrets are NOT shared from the organization" '! grep -q "secrets/CLOUDFLARE_API_TOKEN/repositories" "$LOG" && ! grep -q "secrets/CLOUDFLARE_ACCOUNT_ID/repositories" "$LOG"'
-check "docs apply: without a terminal the four values are left for a person, with the command (exit 1)" 'for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID JANITOR_APP_CLIENT_ID JANITOR_APP_PRIVATE_KEY; do grep -q "bin/env-secrets.sh set $n --repo zz-test-repo --owner monte3l" <<<"$OUT" || exit 1; done; ! grep -q "^gh secret set" "$LOG" && [[ $RC == 1 ]]'
-# The lock is large: capture it first, because `git show | grep -q` makes git take SIGPIPE when grep exits early,
-# and pipefail then calls a successful match a failure.
-check "docs apply: the starter lockfile has the repository's name, not PROJECT" 'lock="$(git -C "$T/remotes/monte3l/zz-test-repo.git" show main:tools/deploy/package-lock.json)"; grep -q "\"name\": \"zz-test-repo-deploy-tools\"" <<<"$lock" && ! grep -q PROJECT <<<"$lock"'
-check "docs apply: vendored files and the lockfile are in the first commit" 'files="$(remote_files)"; grep -q "^design/tokens.css$" <<<"$files" && grep -q "^tools/deploy/package-lock.json$" <<<"$files" && grep -q "^docs.config.mjs$" <<<"$files"'
-check "docs apply: the documents are in the first commit too" 'files="$(remote_files)"; grep -q "^docs/design.md$" <<<"$files" && grep -q "^.claude/CLAUDE.md$" <<<"$files"'
-check "docs apply: the vendored marker is in the commit" 'git -C "$T/remotes/monte3l/zz-test-repo.git" show main:design/README.md | grep -q "^- \*\*Tier:\*\* vendored$"'
-check "docs apply: the site URL and host are filled in" 'git -C "$T/remotes/monte3l/zz-test-repo.git" show main:tools/deploy/wrangler.jsonc | grep -q "zz-test-repo.monte3l.com" && git -C "$T/remotes/monte3l/zz-test-repo.git" show main:docs.config.mjs | grep -q "siteUrl: \"https://zz-test-repo.monte3l.com\""'
-check "docs apply: the todos are printed" 'grep -q "dig zz-test-repo.monte3l.com" <<<"$OUT"'
-
-prep --kind simple --docs
-STUB_GATE_FAIL=1 run zz-test-repo --kind simple --docs --apply --yes
-check "a failing docs gate is 3 and nothing is created" '[[ $RC == 3 ]] && grep -q "docs gate fails" <<<"$OUT" && ! grep -q "^gh repo create" "$LOG" && ! grep -q "was created before that" <<<"$OUT"'
-check "...and the .git is gone again, the folder as it was" '[[ ! -e "$FOLDER/.git" && -f "$FOLDER/design/SHA256SUMS" ]]'
-prep --kind simple --docs
-STUB_ENV_FAIL=1 run zz-test-repo --kind simple --docs --apply --yes
-check "a refused environment call is MANUAL and exit 1" 'grep -q "MANUAL docs-cloudflare" <<<"$OUT" && [[ $RC == 1 ]]'
-check "a refused environment call shows the reason in the manual step" 'grep -q "MANUAL docs-cloudflare: refused" <<<"$OUT" && grep -q "MANUAL env-janitor: refused" <<<"$OUT"'
+check "the plan has no docs-site file, no Cloudflare secret and no environment cleanup" '[[ $RC == 0 ]] && ! grep -qiE "docs\.config|tools/deploy|workflows/docs|cloudflare|janitor_app|environments\.yml" <<<"$OUT"'
+check "the plan lists the release environment and its secrets" 'grep -q "create the release environments, each limited to main" <<<"$OUT" && grep -q "RELEASE_APP_PRIVATE_KEY" <<<"$OUT"'
+prep --kind simple
+STUB_ENV_FAIL=1 run zz-test-repo --kind simple --apply --yes
+check "a refused environment call is MANUAL with the reason and how to do it by hand, exit 1" 'grep -q "MANUAL release: refused" <<<"$OUT" && grep -q "create the release environment limited to main: Settings, Environments" <<<"$OUT" && [[ $RC == 1 ]]'
 prep --kind simple
 run zz-test-repo --kind simple --apply --yes
-check "no docs: no npm, no design sync, no environment" '! grep -q "^npm\|^design-sync\|docs-cloudflare\|env-janitor" "$LOG" && ! grep -q "^npm" "$PREP_LOG"'
-prep --kind simple --docs
-rm "$FOLDER/design/SHA256SUMS"
-run zz-test-repo --kind simple --docs --apply --yes
-check "a docs folder without the vendored design is refused (2)" '[[ $RC == 2 ]] && grep -q "the design is not vendored" <<<"$OUT" && ! grep -q "^gh repo create" "$LOG"'
-
-# ---- the --docs review
-run zz-test-repo --kind simple --docs
-check "plan header shows docs" 'grep -q "docs: 1" <<<"$OUT"'
-check "plan: no DNS warning when dig finds nothing" '! grep -q "Warning: dig reports" <<<"$OUT"'
-STUB_DIG=1 run zz-test-repo --kind simple --docs
-check "plan: a DNS record for the host is a warning" 'grep -q "Warning: dig reports a record for zz-test-repo.monte3l.com" <<<"$OUT" && [[ $RC == 0 ]]'
-run zz-test-repo --kind simple
-check "no docs: dig is not run" '! grep -q "^dig" "$LOG"'
-prep --kind simple --docs
-STUB_GH_OLD=1 run zz-test-repo --kind simple --docs --apply --yes
-check "an old gh is refused before anything is created (2)" '[[ $RC == 2 ]] && grep -q "gh is too old for --docs" <<<"$OUT" && ! grep -q "^gh repo create" "$LOG"'
-STUB_GH_OLD=1 run zz-test-repo --kind simple --docs
-check "plan does not need the newer gh" '[[ $RC == 0 ]]'
-prep --kind simple
-STUB_GH_OLD=1 run zz-test-repo --kind simple --apply --yes
-check "without --docs the gh version is not asked" '! grep -q "release verify" "$LOG"'
-
-prep --kind simple --docs
-run zz-test-repo --kind simple --docs --apply --yes
-check "the design sync hook prints a warning when it is used (at prepare)" 'grep -q "warning: NEW_REPO_DESIGN_SYNC is set" <<<"$PREP_OUT"'
-check "the environment is made from a JSON body (real booleans), not -f strings" 'grep -q "^gh api -X PUT repos/monte3l/zz-test-repo/environments/docs-cloudflare --input -" "$LOG" && ! grep -q "deployment_branch_policy\[" "$LOG"'
-check "docs: the env-janitor environment is created, limited to main, and its secrets are not shared from the organization" 'grep -q "^gh api -X PUT repos/monte3l/zz-test-repo/environments/env-janitor --input -" "$LOG" && grep -q "environments/env-janitor/deployment-branch-policies -f name=main" "$LOG" && ! grep -q "secrets/JANITOR_APP_CLIENT_ID/repositories" "$LOG" && ! grep -q "secrets/JANITOR_APP_PRIVATE_KEY/repositories" "$LOG"'
-check "docs: the dig todo says it is for before the first deploy" 'grep -q "should return nothing before the first deploy" <<<"$OUT"'
-
-# the real clone path: the TAG is fetched by its full ref, never a branch of the same name. It runs at --prepare.
-mkdir -p "$T/mk" && rm -rf "$T/mk/d" "$T/remotes/monte3l/m3l-design.git" && git init -q "$T/mk/d" && (
-  cd "$T/mk/d" && mkdir -p bin && cat > bin/sync-design.sh <<'SYNC'
-#!/usr/bin/env bash
-echo "TAGGED-SYNC $*" >> "$LOG"
-mkdir -p "$2/design/source/docs-kit"
-echo "/* tokens */" > "$2/design/tokens.css"
-printf 'process.exit(0);\n' > "$2/design/source/docs-kit/build.mjs"
-SYNC
-  git add bin && git commit -q -s -m "the release" && git tag "$(jq -r .version "$T/repo/blueprint/design-system.json")"
-  sed -i.bak 's/TAGGED-SYNC/BRANCH-SYNC-ATTACK/' bin/sync-design.sh && rm -f bin/sync-design.sh.bak && git commit -q -s -a -m "attacker branch" && git branch "$(jq -r .version "$T/repo/blueprint/design-system.json")" ) \
-  && git clone -q --bare "$T/mk/d" "$T/remotes/monte3l/m3l-design.git"
-rm -rf "$FOLDER"; reset_remote
-DESIGN_SYNC_OVERRIDE='' run zz-test-repo --kind simple --docs --prepare
-check "real path: the tagged sync-design.sh ran, at --prepare" 'grep -q "^TAGGED-SYNC v[0-9]" "$LOG"'
-check "real path: a branch named like the tag was NOT run" '! grep -q "BRANCH-SYNC-ATTACK" "$LOG"'
-check "real path: no hook warning" '! grep -q "NEW_REPO_DESIGN_SYNC is set" <<<"$OUT"'
-
-# ---- the third real run: the lockfile
-prep --kind simple --docs
-run zz-test-repo --kind simple --docs --apply --yes
-check "docs apply: npm ci --dry-run validated the lockfile before anything was created" 'awk "/^npm ci --dry-run/{n=NR} /^gh repo create/{c=NR} END{exit !(n && c && n<c)}" "$LOG"'
-prep --kind simple --docs
-STUB_NPM_CI_FAIL=1 run zz-test-repo --kind simple --docs --apply --yes
-check "a lockfile npm ci refuses is refused (3), nothing created" '[[ $RC == 3 ]] && grep -q "npm ci refuses the deploy lockfile" <<<"$OUT" && ! grep -q "^gh repo create" "$LOG"'
-check "...and the .git is gone again" '[[ ! -e "$FOLDER/.git" ]]'
-
-# ---- the cleanup dry run (found by the third real run)
-run zz-test-repo --kind simple --docs
-check "docs plan lists the cleanup dry run" 'grep -q "dispatch environments.yml once, a dry run" <<<"$OUT"'
-run zz-test-repo --kind simple
-check "no docs: no cleanup dispatch in the plan" '! grep -q "dispatch environments.yml" <<<"$OUT"'
-prep --kind simple --docs
-run zz-test-repo --kind simple --docs --apply --yes
-check "docs apply: environments.yml is dispatched and its success is shown" 'grep -q "^gh workflow run environments.yml -R monte3l/zz-test-repo" "$LOG" && grep -q "OK     environments.yml: success" <<<"$OUT"'
-check "docs apply: the dispatch comes after the baseline apply and before the check" 'awk "/^baseline .* --apply/{a=NR} /^gh workflow run environments.yml/{d=NR} /^baseline .* --check/{c=NR} END{exit !(a<d && d<c)}" "$LOG"'
+check "the environment is made from a JSON body (real booleans), not -f strings" 'grep -q "^gh api -X PUT repos/monte3l/zz-test-repo/environments/release --input -" "$LOG" && ! grep -q "deployment_branch_policy\[" "$LOG"'
+check "nothing is dispatched" '! grep -q "workflow run" "$LOG"'
+# a project that still has a `site` keeps it as the homepage
+jq 'map(if .repo == "zz-test-repo" then .site = "https://zz.example.com" else . end)' "$T/repo/blueprint/projects.json" > "$T/p.json" && mv "$T/p.json" "$T/repo/blueprint/projects.json"
 prep --kind simple
 run zz-test-repo --kind simple --apply --yes
-check "no docs: nothing is dispatched" '! grep -q "workflow run" "$LOG"'
-prep --kind simple --docs
-STUB_JANITOR_FAIL=1 run zz-test-repo --kind simple --docs --apply --yes
-check "a red cleanup run is a manual step with the state, exit 1" 'grep -q "MANUAL environments.yml: completed failure" <<<"$OUT" && [[ $RC == 1 ]]'
-prep --kind simple --docs
-STUB_DISPATCH_FAIL=1 run zz-test-repo --kind simple --docs --apply --yes
-check "a refused dispatch is a manual step, exit 1" 'grep -q "MANUAL environments.yml: not started" <<<"$OUT" && [[ $RC == 1 ]]'
-prep --kind simple --docs
-STUB_NO_RUN=1 run zz-test-repo --kind simple --docs --apply --yes
-check "a run that never appears is a manual step, exit 1" 'grep -q "MANUAL environments.yml: not started" <<<"$OUT" && [[ $RC == 1 ]]'
-prep --kind simple --docs
-STUB_JANITOR_PENDING=1 run zz-test-repo --kind simple --docs --apply --yes
-check "a run that never completes is bounded and is a manual step" 'grep -q "MANUAL environments.yml" <<<"$OUT" && [[ $RC == 1 ]]'
+check "a project with a site gets it as the homepage" 'grep -q "^gh repo create monte3l/zz-test-repo --public --description=A test repository --homepage=https://zz.example.com$" "$LOG"'
 
 printf '\n%s passed, %s failed\n' "$pass" "$failn"
 [[ $failn == 0 ]]

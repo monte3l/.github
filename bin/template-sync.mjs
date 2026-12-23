@@ -36,16 +36,15 @@
  * that lag, and the findings. A lagging copy is never a finding: it is counted, and a person
  * ports the change (`lags` in `bin/lib/template-sync.mjs`).
  *
- * Findings are what a person should look at: a managed copy that is stale, and a
- * repository whose flag in `sync.json` disagrees with its own `docs.config.mjs`.
+ * Findings are what a person should look at: the managed copies that are stale.
  * With --findings, they are also written to FILE, which is empty when there are
  * none. With --check the exit code is 1 when there are any. With --json the
- * output is `{ results, mismatches }`.
+ * output is `{ results }`.
  *
  * With --public the output is safe to publish from the public repository: no table,
  * no finding line and nothing else that names a repository. It prints and writes
  * counts only (how many copies are behind, in how many repositories, how many are held
- * back, how many flags disagree, how many custom copies lag). `freshness.yml` uses it, because its issue, its job
+ * back, how many custom copies lag). `freshness.yml` uses it, because its issue, its job
  * summary and its logs are readable by anyone. It cannot be combined with --json or
  * --write, which carry names.
  *
@@ -210,20 +209,11 @@ const repos = Object.keys(config.repos).filter((name) => only === null || only.i
 if (repos.length === 0) fail(2, "no repository to look at");
 
 const results = [];
-const mismatches = [];
 try {
   for (const repo of repos) {
     assertReadable(repo);
     const flags = config.repos[repo].flags ?? [];
     const params = { site: sites[repo], flags };
-    // A flag has to say what the repository really has, or its copies are rendered wrongly.
-    if (flags.includes("manifest") || config.flags?.manifest) {
-      const docsConfig = fetchFile(repo, "docs.config.mjs");
-      const hasManifest = docsConfig !== null && /^\s*manifest\s*:/m.test(docsConfig);
-      if (flags.includes("manifest") !== hasManifest) {
-        mismatches.push(`${repo}: ${flags.includes("manifest") ? 'sets the flag "manifest" but its docs.config.mjs has none' : 'has a manifest in docs.config.mjs but no "manifest" flag'}`);
-      }
-    }
     const rows = [];
     const copies = new Map();
     for (const unit of unitsFor(config, repo)) {
@@ -299,7 +289,6 @@ const held = results.filter((r) => r.managed && r.state === "HELD");
 const findings = [
   ...stale.map(describeStale),
   ...held.map(describeHeld),
-  ...mismatches,
 ];
 
 // Counts only, for a public place: how many, never which repository or file.
@@ -312,7 +301,6 @@ const publicSummary = () => {
     lines.push(`${plural(behind, "copy is", "copies are")} behind ${behind === 1 ? "its" : "their"} template or starter, in ${plural(inRepos, "repository", "repositories")}.`);
   }
   if (held.length > 0) lines.push(`${plural(held.length, "of them is", "of them are")} held back until a helper ${held.length === 1 ? "it needs is" : "they need are"} refreshed.`);
-  if (mismatches.length > 0) lines.push(`${plural(mismatches.length, "repository has", "repositories have")} a flag that disagrees with its docs.config.mjs.`);
   return lines;
 };
 if (findingsFile) {
@@ -335,7 +323,7 @@ if (publicOutput) {
   // A leg exists only for a repository with a stale copy, so even a "behind" count would add nothing to say.
   console.log(`refreshed ${plural(written, "copy", "copies")}`);
 } else if (asJson) {
-  console.log(JSON.stringify({ results, mismatches }, null, 2));
+  console.log(JSON.stringify({ results }, null, 2));
 } else {
   // A repository may have units the others do not (its twins of a starter), so the rows are the union.
   const cell = (r) => (r === undefined || r.state === "MISSING" ? "-" : r.state === "SKIPPED" ? "skip" : r.state === "STALE" ? `S${r.back}` : r.state === "HELD" ? `H${r.back}` : r.state[0]) + (r?.lags ? "<" : "") + (r !== undefined && !r.managed ? "*" : "");

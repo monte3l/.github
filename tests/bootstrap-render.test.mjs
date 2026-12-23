@@ -86,42 +86,24 @@ assert.ok(settings.hooks.PreToolUse.flatMap((entry) => entry.hooks).every((hook)
 for (const script of [...wired("Bash"), ...wired("Write|Edit|NotebookEdit")]) {
   assert.ok(out.files.some((f) => f.to === `.claude/hooks/${script}`), `${script} is written, so the entry has something to run`);
 }
-// docs option
-const docs = go({ kind: "simple", docs: true, today: "2026-12-24" });
 const text = (rendered, to) => rendered.files.find((f) => f.to === to)?.text;
-for (const to of ["docs.config.mjs", "tools/deploy/package.json", "tools/deploy/wrangler.jsonc", ".node-version", ".github/environments.json", "LICENSES/OFL-1.1.txt", "LICENSES/LicenseRef-MONTE3L-Brand.txt", ".github/workflows/docs.yml", ".github/workflows/docs-live.yml", ".github/workflows/environments.yml"]) {
-  assert.ok(text(docs, to) !== undefined, `docs writes ${to}`);
-  assert.ok(text(go({ kind: "simple" }), to) === undefined, `no docs: ${to} is not written`);
-}
-// tokens: the subdomain is the first label of the site host, the repo is the name
-assert.ok(text(docs, "tools/deploy/wrangler.jsonc").includes('"name": "plugins-docs"'));
-assert.ok(text(docs, "tools/deploy/wrangler.jsonc").includes('"pattern": "plugins.monte3l.com"'));
-assert.ok(text(docs, "tools/deploy/package.json").includes('"name": "plugins-deploy-tools"'));
-assert.ok(text(docs, "docs.config.mjs").includes('siteUrl: "https://plugins.monte3l.com"'));
-assert.ok(text(docs, "docs.config.mjs").includes('repo: "https://github.com/monte3l/m3l-plugins"'));
-assert.ok(text(docs, "docs.config.mjs").includes('title: "m3l-plugins"'));
-assert.ok(!docs.files.filter((f) => !f.to.startsWith(".github/workflows/")).some((f) => /\bPROJECT\b/.test(f.text)), "no PROJECT is left in any starter (a workflow template keeps its own Adopting comment)");
-assert.deepEqual(docs.unfilled.filter((u) => u.found.some((x) => /PROJECT|REPOSITORY/.test(x))), []);
 // tracking starters: a new repository starts with the roadmap, with the name and today's date filled in
 const dated = go({ kind: "simple", today: "2026-12-24" });
 const roadmap = text(dated, "ROADMAP.md");
-assert.ok(roadmap !== undefined, "ROADMAP.md is written, with or without --docs");
-assert.ok(text(docs, "ROADMAP.md") !== undefined && text(go({}), "ROADMAP.md") !== undefined);
+assert.ok(roadmap !== undefined, "ROADMAP.md is written, with or without --kind");
+assert.ok(text(go({}), "ROADMAP.md") !== undefined);
 assert.match(roadmap, /^reviewed: 2026-12-24$/m, "{date} is today's date");
 assert.match(roadmap, /What m3l-plugins intends to do/, "{repo} is the name");
 assert.ok(!/\{(repo|date)\}/.test(roadmap), "no token is left");
 assert.deepEqual(roadmapProblems(roadmap, { today: "2026-12-24" }), [], "the starter passes the check the baseline runs, so a new repository starts without drift");
 assert.ok(dated.unfilled.some((u) => u.to === "ROADMAP.md"), "the five sections are placeholders until the owner writes them");
 // decision records and the knowledge skeleton live in the owners' private space, so nothing scaffolds them (tracker: M3L-307)
-for (const render of [dated, docs]) {
-  assert.deepEqual(render.files.filter((f) => f.to.startsWith("docs/decisions/") || f.to.startsWith("knowledge/")).map((f) => f.to), [], "no decision records or knowledge skeleton are written");
-}
+assert.deepEqual(dated.files.filter((f) => f.to.startsWith("docs/decisions/") || f.to.startsWith("knowledge/")).map((f) => f.to), [], "no decision records or knowledge skeleton are written");
 // the gated documents: written by the owner before the repository exists, because they ride the first push
 assert.deepEqual(dated.gated.sort(), [".claude/CLAUDE.md", "README.md", "ROADMAP.md", "SECURITY.md", "docs/design.md"], "five documents are gated: SECURITY.md joined after the first real run reported its prompts as drift");
 assert.deepEqual(dated.blocking.map((entry) => entry.to).sort(), dated.gated.sort(), "all five hold a placeholder when rendered");
 for (const to of ["docs/design.md", ".claude/CLAUDE.md", ".claude/settings.json"]) {
   assert.ok(text(dated, to) !== undefined, `${to} is written`);
-  assert.ok(text(docs, to) !== undefined, `${to} is written with --docs too`);
 }
 assert.ok(!dated.unfilled.some((u) => u.to === ".claude/settings.json"), "the settings are finished as they are");
 assert.ok(text(dated, ".claude/CLAUDE.md").includes("@docs/design.md"), "the CLAUDE.md starter imports the design document");
@@ -133,58 +115,15 @@ assert.deepEqual(leftovers("A {Two\nlines} here", "x.md"), ["{Two lines}"], "a p
 assert.deepEqual(leftovers("```json\n{ \"a\": 1 }\n```\nand `{x y}` inline", "x.md"), [], "code is the owner's text");
 assert.deepEqual(leftovers("{ \"a\": 1 }", "x.json"), [], "only Markdown is read for braces");
 assert.deepEqual(leftovers("nothing to do", "x.md"), []);
-// The deploy lockfile is a reviewed starter, copied and never generated at bootstrap. It must still be the pair
-// npm ci accepts: the same wrangler, a lock whose root names the repository, and an integrity hash everywhere.
-const pkg = JSON.parse(text(docs, "tools/deploy/package.json"));
-const lock = JSON.parse(text(docs, "tools/deploy/package-lock.json"));
-assert.equal(lock.name, "plugins-deploy-tools", "the lock names the repository's subdomain, like package.json");
-assert.equal(lock.packages[""].name, pkg.name);
-assert.ok(!text(docs, "tools/deploy/package-lock.json").includes("PROJECT"), "no PROJECT is left in the lock");
-assert.equal(lock.packages[""].dependencies.wrangler, pkg.dependencies.wrangler, "the lock asks for the same wrangler as package.json");
-assert.equal(lock.packages["node_modules/wrangler"].version, pkg.dependencies.wrangler, "and locks exactly that version");
-assert.deepEqual(Object.entries(lock.packages).filter(([, entry]) => entry.resolved && !entry.integrity).map(([key]) => key), [], "every resolved package carries an integrity hash");
-assert.deepEqual(Object.keys(lock.packages).filter((key) => key.startsWith("../")), [], "no path of the machine that made it");
-assert.ok(text(go({ kind: "simple" }), "tools/deploy/package-lock.json") === undefined, "no docs, no lock");
-// the config the docs gate needs: no page for a file the repo does not have, no stale excludes, the marker excluded
-const cfg = text(docs, "docs.config.mjs");
-assert.ok(!cfg.includes("CONTRIBUTING.md") && !cfg.includes("CHANGELOG.md"));
-assert.ok(cfg.includes('glob: "design/README.md"') && cfg.includes('navGroups: ["Start", "Security"]'));
-// The docs gate (build.mjs --check) fails on tracked Markdown that is neither a page nor excluded, and on an
-// exclude that matches nothing. The real gate needs the vendored design, so this replays its two rules on the
-// rendered files: it is what caught ROADMAP.md, which a docs repository never covered.
-const docsConfig = (await import(`data:text/javascript,${encodeURIComponent(cfg)}`)).default;
-const globRe = (glob) => new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("**", "\u0000").replaceAll("*", "[^/]*").replaceAll("\u0000", ".*")}$`);
-const markdown = docs.files.filter((f) => f.to.endsWith(".md")).map((f) => f.to);
-const covered = (file) => docsConfig.pages.some((page) => page.src === file) || docsConfig.exclude.some((rule) => globRe(rule.glob).test(file));
-assert.deepEqual(markdown.filter((file) => !covered(file)), [], "every Markdown file a docs repository starts with is a page or excluded");
-assert.deepEqual(docsConfig.exclude.filter((rule) => !markdown.some((file) => globRe(rule.glob).test(file))).map((rule) => rule.glob), [], "and no exclude is stale (the gate rejects one that matches nothing)");
-assert.deepEqual(docsConfig.pages.filter((page) => !markdown.includes(page.src)).map((page) => page.src), [], "and every page is a file that is written");
-assert.ok(docsConfig.exclude.some((rule) => rule.glob === ".claude/**"), "the agent instructions are excluded");
-// negation: exactly one of each pair
-assert.match(text(docs, "README.md"), /https:\/\/github\.com\/monte3l\/\.github\/blob\/main\/CONTRIBUTING\.md/, "docs README links the org CONTRIBUTING");
-assert.doesNotMatch(text(docs, "README.md"), /\]\(CONTRIBUTING\.md\)/, "and no longer links a local one");
-assert.ok(text(go({ kind: "simple" }), "README.md").includes("](CONTRIBUTING.md)"), "plain README keeps its local link");
-assert.ok(text(docs, ".github/dependabot.yml").includes("directory: /tools/deploy"), "docs dependabot has the deploy entry");
-assert.ok(!text(go({ kind: "simple" }), ".github/dependabot.yml").includes("directory: /tools/deploy"), "plain dependabot does not");
-assert.ok(text(docs, ".github/dependency-review-config.yml").includes("pkg:npm/%40img/sharp-libvips-linux-x64"), "docs dependency-review config exempts the sharp binaries");
-assert.ok(text(go({ kind: "simple" }), ".github/dependency-review-config.yml").includes("allow-dependencies-licenses: []"), "plain config is the empty list");
-// marker: vendored tier with the date and the version
-const dm = text(docs, "design/README.md");
-assert.match(dm, /^- \*\*Version copied:\*\* `v\d+\.\d+\.\d+`$/m);
-assert.match(dm, /^- \*\*Last re-synced:\*\* 2026-12-24$/m);
-assert.match(dm, /^- \*\*Tier:\*\* vendored$/m);
-// secrets and todos by condition
-// the Cloudflare and janitor secrets are environment secrets (blueprint/env-secrets.json), never shared from the organization
-assert.deepEqual(docs.orgSecrets, ["GITLEAKS_LICENSE"]);
-assert.deepEqual(go({ kind: "simple" }).orgSecrets, ["GITLEAKS_LICENSE"]);
-assert.ok(docs.todo.some((t) => t.includes("`dig plugins.monte3l.com`")), "the todo has the host filled in");
-assert.ok(docs.todo.some((t) => t.includes('add "m3l-plugins" to "consumers"')));
-assert.ok(!go({ kind: "simple" }).todo.some((t) => t.includes("docs site")), "no docs todos without docs");
-// every rendered workflow of a docs repo is still identical to its template
-for (const file of docs.files.filter((f) => f.to.startsWith(".github/workflows/"))) {
-  const name = path.basename(file.to, ".yml");
-  assert.equal(classify(file.text, render(base.read(`workflow-templates/${name}.yml`), { site: project.site, flags: [], defaultBranch: "main" }), []).state, "IDENTICAL", `${name} (docs)`);
-}
+// the docs sites are retired (tracker: M3L-298): no option brings one back, and a project needs no `site`
+assert.ok(!base.bootstrap.options.includes("docs"), "docs is not an option");
+const noSite = go({ kind: "plugin", claude: true, projects: base.projects.map(({ site, ...entry }) => entry) });
+assert.deepEqual(noSite.files, out.files, "a project without a site renders the same files");
+assert.equal(noSite.project.site, undefined);
+assert.ok(!out.files.some((f) => /docs\.config\.mjs|tools\/deploy|workflows\/docs|environments/.test(f.to)), "no docs-site file and no environment cleanup is written");
+assert.ok(text(dated, "README.md").includes("](CONTRIBUTING.md)"), "the README links the repository's own CONTRIBUTING");
+assert.ok(text(dated, ".github/dependency-review-config.yml").includes("allow-dependencies-licenses: []"), "the dependency-review config is the empty list");
+assert.deepEqual(dated.orgSecrets, ["GITLEAKS_LICENSE"]);
 // the sync entry matches the shape sync.json uses
 assert.equal(out.syncEntry, '"m3l-plugins": { "flags": [] }');
 console.log("BOOTSTRAP RENDER BEHAVES");
