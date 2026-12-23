@@ -77,6 +77,41 @@ test("a hook left out, or wired for fewer tools, is named", () => {
   assert.deepEqual(missingHooks(starter, narrow), ["PreToolUse NotebookEdit: .claude/hooks/guard-shared-checkout.mjs"]);
 });
 
+/** The starter with every hook in exec form: `command` is the program and the script path sits in `args`. */
+function execForm() {
+  const settings = clone();
+  for (const group of settings.hooks.PreToolUse) {
+    group.hooks = group.hooks.map((h) => {
+      const name = /\.claude\/hooks\/([\w.-]+)/.exec(h.command)[1];
+      return { ...h, command: name.endsWith(".sh") ? "bash" : "node", args: [`\${CLAUDE_PROJECT_DIR}/.claude/hooks/${name}`] };
+    });
+  }
+  return settings;
+}
+
+test("a hook in exec form passes: the script is read from args as well as command", () => {
+  assert.deepEqual(missingHooks(starter, execForm()), []);
+  const flagged = execForm();
+  for (const group of flagged.hooks.PreToolUse) for (const h of group.hooks) h.args = ["--no-warnings", ...h.args, "--quiet"];
+  assert.deepEqual(missingHooks(starter, flagged), [], "other arguments around the script");
+  assert.deepEqual(wants(execForm()), wants(starter), "a starter in exec form asks for the same hooks");
+});
+
+test("a hook missing from an exec-form file is still named", () => {
+  const less = execForm();
+  const bash = less.hooks.PreToolUse.find((g) => g.matcher === "Bash");
+  bash.hooks = bash.hooks.filter((h) => !h.args[0].endsWith("/require-signoff.sh"));
+  assert.deepEqual(missingHooks(starter, less), ["PreToolUse Bash: .claude/hooks/require-signoff.sh"]);
+  const swapped = execForm();
+  swapped.hooks.PreToolUse.find((g) => g.matcher === "Bash").hooks.find((h) => h.command === "bash").args = ["${CLAUDE_PROJECT_DIR}/.claude/hooks/other.sh"];
+  assert.deepEqual(missingHooks(starter, swapped), ["PreToolUse Bash: .claude/hooks/require-signoff.sh"]);
+  for (const args of [undefined, [], [null, 1], "not a list"]) {
+    const none = execForm();
+    for (const group of none.hooks.PreToolUse) for (const h of group.hooks) h.args = args;
+    assert.equal(missingHooks(starter, none).length, wants(starter).length, JSON.stringify(args));
+  }
+});
+
 test("another if, another event, or switched-off hooks do not count", () => {
   const other = clone();
   for (const h of other.hooks.PreToolUse[0].hooks) if (h.command.includes("require-signoff.sh")) h.if = "Bash(git push --dry-run *)";

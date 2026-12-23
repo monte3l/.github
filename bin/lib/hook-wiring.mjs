@@ -11,8 +11,8 @@
  *
  * The starter is read as a list of (event, tool, hook script, `if`) wants. A
  * repository meets one when a handler in the same event names the same script
- * (`.claude/hooks/NAME` anywhere in its command), under a matcher that covers
- * the tool, and with no `if` or the starter's own `if`. Another `if` could run
+ * (`.claude/hooks/NAME` anywhere in its `command` or `args`), under a matcher
+ * that covers the tool, and with no `if` or the starter's own `if`. Another `if` could run
  * the hook on fewer calls, so it does not count. A repository may wire a hook
  * more widely (a broader matcher, no `if`) and still pass.
  *
@@ -63,14 +63,20 @@ export function covers(matcher, tool) {
 }
 
 /**
- * The hook script a handler runs, as `.claude/hooks/NAME`, or null.
+ * The hook script a handler runs, as `.claude/hooks/NAME`, or null. It is in
+ * `command` (shell form), or in `args` when `command` is only the program (exec form).
  *
  * @param {unknown} handler
  * @returns {string | null}
  */
 function scriptOf(handler) {
   if (handler === null || typeof handler !== "object" || typeof handler.command !== "string") return null;
-  return SCRIPT_RE.exec(handler.command)?.[0] ?? null;
+  const args = Array.isArray(handler.args) ? handler.args.filter((arg) => typeof arg === "string") : [];
+  for (const part of [handler.command, ...args]) {
+    const script = SCRIPT_RE.exec(part)?.[0];
+    if (script) return script;
+  }
+  return null;
 }
 
 /**
