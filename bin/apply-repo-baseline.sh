@@ -184,7 +184,10 @@ scancode_wf=""
 # GitHub Actions contexts; CodeQL is merge protection, not a check). The merge queue runs them again on
 # its merge commit, so a workflow that defines one must listen to merge_group,
 # or the queue waits for a check that never reports.
-required_jobs_alt="$(jq -r '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.integration_id == 15368) | .context' "$here/rulesets/main-branch.json" | paste -sd'|' -)"
+# blueprint/extra-required-checks.json holds the checks only one repository
+# requires. Every other repository gets the ruleset file as it is.
+extra_checks="$(jq -c --arg repo "${repo#*/}" '.[$repo] // {} | keys_unsorted | map({context: ., integration_id: 15368})' "$here/extra-required-checks.json")"
+required_jobs_alt="$(jq -r --argjson extra "$extra_checks" '.rules[] | select(.type == "required_status_checks") | (.parameters.required_status_checks + $extra)[] | select(.integration_id == 15368) | .context' "$here/rulesets/main-branch.json" | paste -sd'|' -)"
 merge_group_missing=""
 # note_merge_group WF TEXT: records WF when it defines a required job and has no
 # merge_group trigger.
@@ -235,7 +238,8 @@ if ! existing="$(gh api "repos/$repo/rulesets" 2>&1)"; then
 fi
 for file in "$here"/rulesets/*.json; do
   [[ -n "$existing" ]] || break
-  desired="$(normalize_ruleset <"$file")"
+  desired="$(normalize_ruleset <"$file" | jq -S --argjson extra "$extra_checks" \
+    '.rules |= map(if .type == "required_status_checks" then .parameters.required_status_checks += $extra else . end)')"
   name="$(jq -r .name <<<"$desired")"
   # A merge queue in a repository whose required checks do not listen to
   # merge_group stops every merge, so --apply leaves the ruleset alone until

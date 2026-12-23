@@ -1,0 +1,5 @@
+{
+  "m3l-groundwork": {
+    "Replay": "the packed CLI is replayed against real repositories on the release pull request and in the merge queue, so nothing that fails the replay reaches main or a release"
+  }
+}

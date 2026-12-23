@@ -418,7 +418,7 @@ One row per file or group of files. **Delivery** is one of:
 | SHA pinning required | `blueprint/actions.json` (`sha_pinning`) | **Applied** | Pin every `uses:` to a full commit SHA | Script: `Actions: SHA pinning required` |
 | Dependabot alerts and security updates | Hard-coded in the script, no file | **Applied** | Nothing | Script: `security: Dependabot alerts`, `security: Dependabot security updates` |
 | Private vulnerability reporting | Hard-coded in the script, no file | **Applied**. **Skipped** for private repositories | Nothing | Script: `security: private vulnerability reporting` |
-| `main` ruleset | `blueprint/rulesets/main-branch.json` | **Applied**. **Skipped** on a free-plan private repository | Produce the four required checks | Script: `ruleset: main` |
+| `main` ruleset | `blueprint/rulesets/main-branch.json`, and `blueprint/extra-required-checks.json` for a check only one repository requires | **Applied**. **Skipped** on a free-plan private repository | Produce the required checks | Script: `ruleset: main` |
 | `tags` ruleset | `blueprint/rulesets/tags.json` | **Applied**. **Skipped** (same) | Nothing | Script: `ruleset: tags` |
 | Labels | `blueprint/labels.json` | **Applied**, create-only | Nothing. An existing label is never rewritten | Script: label lines (they report OK or DRIFT inline) |
 | Design version pin | `blueprint/design-system.json` | **Checked** | Merge the re-sync pull request that `design-resync.yml` opens, or record the tag in `design/README.md` and run `sync-design.sh` by hand | Script: `design system` |

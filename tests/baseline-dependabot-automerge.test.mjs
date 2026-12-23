@@ -34,10 +34,10 @@ function assignment(name) {
   return line;
 }
 
-function bash(body) {
+function bash(body, repo = "m3l-x") {
   const program = `set -eEuo pipefail
 trap 'exit 3' ERR
-repo=monte3l/m3l-x mode=check ok=0 drift=0 skipped=0
+repo=monte3l/${repo} mode=check ok=0 drift=0 skipped=0
 here=${JSON.stringify(path.join(root, "blueprint"))}
 ${definition("skip")}
 ${body}
@@ -57,19 +57,20 @@ check_dependabot_groups`);
 }
 
 /** @param {Record<string, string>} workflows file name to text */
-function triggers(workflows) {
+function triggers(workflows, repo) {
   const dir = mkdtempSync(path.join(tmpdir(), "merge-group-"));
   const calls = Object.entries(workflows).map(([name, text]) => {
     const file = path.join(dir, name);
     writeFileSync(file, text);
     return `note_merge_group ${JSON.stringify(name)} "$(cat ${JSON.stringify(file)})"`;
   });
-  return bash(`${assignment("required_jobs_alt")}
+  return bash(`${assignment("extra_checks")}
+${assignment("required_jobs_alt")}
 merge_group_missing=""
 ${definition("note_merge_group")}
 ${definition("check_merge_queue_triggers")}
 ${calls.join("\n")}
-check_merge_queue_triggers`);
+check_merge_queue_triggers`, repo);
 }
 
 const entry = (eco, grouped) =>
@@ -141,6 +142,7 @@ describe("merge queue: required checks", () => {
 function rulesets({ mode, missing = "", isPrivate = false }) {
   const section = script.slice(script.indexOf("# --- rulesets"), script.indexOf("# --- labels"));
   return bash(`mode=${mode} private=${isPrivate} merge_group_missing=${JSON.stringify(missing)}
+${assignment("extra_checks")}
 gh() { echo '[]'; }
 settle() { printf 'SETTLE %s %s\\n' "$1" "$(jq -c '[.rules[]? | .type]' <<<"\${6:-{\"rules\":[]}}")"; }
 ${section}`);
@@ -164,6 +166,59 @@ describe("--apply and the merge queue", () => {
     assert.match(out, /SKIP {3}ruleset: main: merge queue/);
     assert.match(out, /SETTLE ruleset: main /);
     assert.doesNotMatch(out, /SETTLE ruleset: main .*merge_queue/);
+  });
+});
+
+describe("extra required checks (blueprint/extra-required-checks.json)", () => {
+  const extra = JSON.parse(read("blueprint/extra-required-checks.json"));
+  const projects = JSON.parse(read("blueprint/projects.json")).map((p) => p.repo);
+  const main = () => JSON.parse(read("blueprint/rulesets/main-branch.json"));
+  const tags = () => JSON.parse(read("blueprint/rulesets/tags.json"));
+  const checks = (ruleset) => ruleset.rules.find((r) => r.type === "required_status_checks").parameters.required_status_checks;
+
+  /** The ruleset bodies the script would send for a repository, by ruleset name. */
+  function planned(repo) {
+    const section = script.slice(script.indexOf("# --- rulesets"), script.indexOf("# --- labels"));
+    const { status, out, err } = bash(
+      `private=false merge_group_missing=""
+${assignment("extra_checks")}
+gh() { echo '[]'; }
+settle() { jq -c . <<<"$6"; }
+${section}`,
+      repo,
+    );
+    assert.equal(status, 0, err);
+    const bodies = out.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
+    return Object.fromEntries(bodies.map((body) => [body.name, body]));
+  }
+
+  it("adds Replay to the main ruleset of m3l-groundwork, after the shared checks, and changes nothing else", () => {
+    const want = main();
+    checks(want).push({ context: "Replay", integration_id: 15368 });
+    assert.deepEqual(planned("m3l-groundwork"), { main: want, tags: tags() });
+  });
+
+  it("leaves the rulesets of every other repository as the blueprint files have them", () => {
+    const others = projects.filter((repo) => !(repo in extra));
+    assert.ok(others.length > 0);
+    for (const repo of others) assert.deepEqual(planned(repo), { main: main(), tags: tags() }, repo);
+  });
+
+  it("expects merge_group of an extra check's workflow, only where the check is required", () => {
+    const workflows = { "replay.yml": "on:\n  pull_request:\njobs:\n  gate:\n    name: Replay\n" };
+    assert.match(triggers(workflows, "m3l-groundwork").out, /DRIFT  merge queue: required checks: replay\.yml run/);
+    assert.match(triggers(workflows).out, /OK {5}merge queue: required checks\n/);
+  });
+
+  it("names a known repository, a check the ruleset does not already require, and a reason", () => {
+    const shared = checks(main()).map((c) => c.context);
+    for (const [repo, entries] of Object.entries(extra)) {
+      assert.ok(projects.includes(repo), `${repo} is not in blueprint/projects.json`);
+      for (const [context, reason] of Object.entries(entries)) {
+        assert.ok(!shared.includes(context), `${repo}: ${context} is already in the ruleset`);
+        assert.ok(typeof reason === "string" && reason.length > 20, `${repo}: ${context} needs a reason`);
+      }
+    }
   });
 });
 
