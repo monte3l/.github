@@ -37,8 +37,6 @@ Open after the fourth sweep:
 | --- | --- | --- |
 | Reviewer model | Stays on `claude-opus-5-5` by the owner's decision. Opus 5.6 needs Claude Code 2.1.354 and, unless the organization is exempt, 30-day data retention | `.claude/agents/template-invariants-reviewer.md` |
 | Match NotebookEdit in the post-edit check, and PowerShell in the Bash guards | Not done by the owner's decision: there are no notebooks and no Windows machines here | `.claude/settings.json` |
-| The wiki page on Claude models stops at 5.5 | tracker: M3L-412 | `knowledge/wiki/claude-models-for-instructions.md` |
-| Draft or ready pull requests in `working-tracker-items` | tracker: M3L-413 | `blueprint/files/working-tracker-items.md` |
 
 Applied on 2026-11-28 (third sweep, with `/customize`):
 
