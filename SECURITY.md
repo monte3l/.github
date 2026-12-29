@@ -82,8 +82,7 @@ it is forgotten.
 
 | Check | Score | Review by | Why it stays |
 | ----- | ----- | --------- | ------------ |
-| Branch-Protection | 8 | 2027-12-01 | The top tier asks for two approvals. The organization has two members, so a PR has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Every other protection is on: a code-owner approval, approval of the last push, stale-review dismissal, an up-to-date branch, required checks, signed commits, and no force-push or deletion |
-| Maintained | 0 | Remove the row after 2026-12-28 | Scorecard scores any repository under 90 days old as 0. This one was created on 2026-09-29, so it resolves itself on 2026-12-28 |
+| Branch-Protection | 8 | 2027-12-01 | The next tier asks for two approvals and a code-owner review. The organization has two members, so a PR has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Code-owner review is off because the Dependabot auto-merge App cannot be a code owner, and its approval must count for a patch or minor update. The ruleset does require one approval, approval of the last push, stale-review dismissal, resolved review threads, the required checks, no new CodeQL alert of error severity or of high or critical security severity, and signed commits, and it blocks force-pushes and deletion. A branch need not be up to date itself: a merge queue tests each PR on top of `main`, which Scorecard counts as the same protection |
 | Fuzzing | 0 | 2027-12-01 | Not applicable. The repository holds Markdown, JSON, and bash and Node scripts that call `gh` and read other repositories' files. It has no service or library API for anyone to fuzz, and the scripts run in CI on inputs from the organization's own repositories |
 | CII-Best-Practices | 0 | 2027-12-01 | Not applicable. This is a community-health and configuration repository that publishes no releases. The code repositories register for the badge instead |
 
@@ -95,9 +94,12 @@ it is forgotten.
 `GITLEAKS_LICENSE` is the one organization secret, shared with every repository
 of the organization. An organization secret reaches every workflow in those
 repositories, on any branch a collaborator pushes. The risk is accepted, and
-the control is review: `.github/CODEOWNERS` assigns every path to both owners,
-and the `main` ruleset requires a code-owner approval, so a workflow change
-cannot merge unreviewed. A secret that can do more than release is kept out of
+the control is review: `.github/CODEOWNERS` asks both owners to review every
+path, and the `main` ruleset requires one approval from someone with write
+access other than the author, so one owner cannot merge a workflow change alone.
+The exception is a patch or minor Dependabot update, which can move the commit
+an action is pinned to: the auto-merge App approves it, and it merges once the
+required checks pass. A secret that can do more than release is kept out of
 the organization's secrets. The janitor and release App keys are environment
 secrets limited to `main`, held per repository, and so are any Cloudflare keys
 left from the retired docs sites, until an owner deletes them. This repository
