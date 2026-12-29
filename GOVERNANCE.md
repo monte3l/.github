@@ -10,7 +10,7 @@ This is the organization-wide document. GitHub does not give a repository this f
 | ---- | ------- | ---------------- |
 | **Owner** | [Enrico Lionello](https://github.com/enri3l) (`enri3l`) and [Giulia Montevecchi](https://github.com/giulmonte) (`giulmonte`) | Hold admin on every repository and ownership of the organization. Decide changes to shared defaults together. Are the security contacts |
 | **Repository maintainer** | One owner per repository, named in that repository's `GOVERNANCE.md` | Triages issues, makes repository-local decisions and records them |
-| **Code owner** | Both owners, for every path (`.github/CODEOWNERS`) | Approve pull requests. One approval from a code owner who is not the author is required to merge |
+| **Code owner** | Both owners, for every path (`.github/CODEOWNERS`) | Are asked to review every pull request. The `main` ruleset requires one approval from someone with write access who is not the author, so an owner's pull request needs the other owner. A patch or minor Dependabot update is approved by the auto-merge App instead |
 | **Contributor** | Anyone | Follows [`CONTRIBUTING.md`](CONTRIBUTING.md). Issues and Discussions are the way in, and some repositories accept pull requests from collaborators only |
 
 ## Decisions
@@ -61,7 +61,7 @@ If one owner becomes unavailable, the other must still be able to triage, merge 
 
 ## Releases
 
-A release is a normal change with a gate. A code owner other than its author approves the release pull request, and where a registry is involved the release runs through a protected environment. Each repository states in its `SECURITY.md` how to verify a release and whether its tags are signed.
+A release is a normal change with a gate. An owner other than its author approves the release pull request, and where a registry is involved the release runs through a protected environment. Each repository states in its `SECURITY.md` how to verify a release and whether its tags are signed.
 
 ## Where to take a concern
 
