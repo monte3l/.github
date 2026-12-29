@@ -10,12 +10,14 @@ everything published under the `monte3l` GitHub org.
 
 ## What "vendored tier" means here
 
-This repository publishes the org docs site (monte3l.com), so it carries a
-copy of the system: `source/`, `tokens.css` and `SHA256SUMS`, replaced
-wholesale by `bin/sync-design.sh` from an m3l-design checkout. The docs kit in
-`source/docs-kit/` builds the site, and its `--check` verifies the copy against
-`SHA256SUMS`. Never hand-edit `source/`. Local divergence goes in `local/`,
-which a sync never touches, and the kit holds it to `var(--token)` values only.
+This repository carries a copy of the system: `source/`, `tokens.css` and
+`SHA256SUMS`, replaced wholesale by `bin/sync-design.sh` from an m3l-design
+checkout. `node bin/check.mjs` verifies the copy against `SHA256SUMS`. The copy
+dates from the org docs site, which this repository no longer builds (see
+[Retired docs sites](../blueprint/README.md#retired-docs-sites)). The docs kit in
+`source/docs-kit/` stays because it is part of the release payload. Never
+hand-edit `source/`. Local divergence goes in `local/`, which a sync never
+touches, and uses `var(--token)` values only.
 
 The markdown conventions apply as well:
 
