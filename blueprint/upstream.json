@@ -11,7 +11,7 @@
     "name": "OpenSSF Scorecard releases",
     "kind": "latest-release",
     "repo": "ossf/scorecard",
-    "reviewed": "v5.6.0",
+    "reviewed": "v5.7.0",
     "affects": "the Scorecard findings section of blueprint/README.md and the Scorecard items in bin/apply-repo-baseline.sh: a release can change how a check scores without renaming or re-rating it"
   },
   {
