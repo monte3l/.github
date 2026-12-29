@@ -272,7 +272,7 @@ The models, their prices and their effort defaults change often, so they are not
 ## What is unverified
 
 - **Whether `@path` inside a `SKILL.md` loads the file.** The skills page lists `@` file references among the features that skills from an MCP server lack, which suggests that local skills have them. [inferred] Use a Markdown link until a test shows it.
-- **Whether a named check costs the largest models anything.** Claude Code's documentation calls reminders to test usually unnecessary for Fable models, see [the same point on the wiki page](../knowledge/wiki/claude-models-for-instructions.md#what-is-unverified). A brief keeps the check, because it also asks for the evidence.
+- **Whether a named check costs the largest models anything.** No Anthropic page that was read says either way, see [the same point on the wiki page](../knowledge/wiki/claude-models-for-instructions.md#what-is-unverified). A brief keeps the check, because it also asks for the evidence.
 - **Whether tags do better than Markdown headings in a brief or a skill.** Anthropic's engineering post offers both and says that the exact format matters less as models improve. No prompt was compared here.
 
 ## Sources
