@@ -63,7 +63,9 @@ concern) — every other facet below is identical regardless of project kind.
    allowlist + GitHub caveat pasted verbatim; today's date; "do not stop at
    the first matching source — fetch every distinct one"; "reject any
    non-allowlisted domain outright and say so"; "you hold no write tool —
-   findings travel only in your response"; the findings format below; and a
+   findings travel only in your response"; "read pages with WebFetch, and
+   the repository with Read, Grep and Glob; you have no Bash"; the findings
+   format below; and a
    ~8,000-character (~2,000-token) return cap. Always `subagent_type:
 "Explore"`, breadth `"very thorough"`.
 
@@ -111,13 +113,13 @@ concern) — every other facet below is identical regardless of project kind.
    | ---------------------------- | -------------------------------------------------------------------- |
    | `models-tiering`             | agent frontmatter `model`/`effort` fields                            |
    | `cc-features-settings`       | `settings.json` shape, permissions, hook event coverage              |
-   | `agent-subagent-design`      | the 5 agents, tool grants, `disallowedTools`, the hub-and-spoke loop |
+   | `agent-subagent-design`      | every agent in `.claude/agents/`, tool grants, `disallowedTools`     |
    | `skills-context-engineering` | the skills, frontmatter, description length                          |
-   | `hooks-lifecycle`            | the 10 hooks, event names, matchers, the exit-code contract          |
+   | `hooks-lifecycle`            | every hook in `settings.json`, event names, matchers, exit codes     |
 
    Each brief carries: the facet row, Step 2's delta, the tracker's prior
    claims for that facet, the allowlist + GitHub caveat + date anchor, the
-   facet id, and this verdict format per claim:
+   tool limits from research mode's Step 2, the facet id, and this verdict format per claim:
 
    ```
    CLAIM: <the tracker's prior claim, or "NEW" if none existed>

@@ -10,13 +10,15 @@ description: >-
 # creating-prs
 
 Takes a branch with committed work to an open, mergeable PR. `main` is
-protected by a ruleset: every change goes through a PR, needs a code-owner
-approval of the last push, resolved threads, signed commits and the required
-checks (`verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off`, `Commit lint`), and
-no new CodeQL alert of error severity or high or critical security severity
-(code-scanning merge protection).
-Auto-merge is off for this repo (`allow_auto_merge: false` in
-`blueprint/repo-settings.json`), so a human merges.
+protected by a ruleset: every change goes through a PR, needs one approval of
+the last push from someone other than its author, resolved threads, signed
+commits and the required checks (`verify`, `Dependency Review`, `Gitleaks`,
+`DCO sign-off`, `Commit lint`), and no new CodeQL alert of error severity or high
+or critical security severity (code-scanning merge protection). Merges go through
+a merge queue, which runs the required checks again.
+The repository allows auto-merge (`allow_auto_merge: true` in
+`blueprint/repo-settings.json`) for the Dependabot workflow. This skill never
+arms it: a person decides each merge.
 
 ## Steps
 
@@ -34,19 +36,23 @@ git rebase origin/main
 
 ### 3: Run the repo's checks
 
-These are the commands `.github/workflows/verify.yml` runs. Run the ones that
-match what you touched, and all of them for anything under `bin/`,
-`blueprint/`, `workflow-templates/` or `design/`:
+These cover what the `Checks` job in `.github/workflows/verify.yml` runs. Run
+the ones that match what you touched, and all of them for anything under `bin/`,
+`tests/`, `blueprint/`, `workflow-templates/` or `design/`:
 
 ```bash
 node bin/check.mjs                                   # parity checks, Markdown rules and links, design copy
-bash -n bin/apply-repo-baseline.sh && shellcheck bin/apply-repo-baseline.sh
+node --test --test-timeout=120000 "tests/*.test.mjs" # the tests, about a minute
+git ls-files -z 'bin/*.sh' 'tests/*.sh' | xargs -0 shellcheck   # reports syntax errors too
+git ls-files -z 'bin/*.mjs' | xargs -0 -n1 node --check
 find blueprint workflow-templates -name '*.json' -print0 | xargs -0 -n1 jq empty
 actionlint .github/workflows/*.yml workflow-templates/*.yml
 ```
 
 `shellcheck` and `actionlint` may be missing locally; CI still runs them, so say
-so in the PR rather than skipping silently.
+so in the PR rather than skipping silently. Without `shellcheck`, run
+`bash -n FILE` on each script you changed. CI also runs the first two commands on
+the two Node Maintenance lines.
 
 ### 4: Review before pushing
 

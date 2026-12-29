@@ -75,7 +75,10 @@ matching command:
 
 | Job (check name) | Workflow | Local reproduction |
 | --- | --- | --- |
-| `verify` | `verify.yml` | `node bin/check.mjs`; `bash -n bin/apply-repo-baseline.sh && shellcheck bin/apply-repo-baseline.sh`; `find blueprint workflow-templates -name '*.json' -print0 \| xargs -0 -n1 jq empty`; `actionlint .github/workflows/*.yml workflow-templates/*.yml` (the log shows which step failed) |
+| `verify` | `verify.yml` | Only reports that one of the three jobs below did not succeed. Triage that job |
+| `Checks` | `verify.yml` | `node bin/check.mjs`; `node --test --test-timeout=120000 "tests/*.test.mjs"`; `git ls-files -z 'bin/*.sh' 'tests/*.sh' \| xargs -0 shellcheck`; `git ls-files -z 'bin/*.mjs' \| xargs -0 -n1 node --check`; `find blueprint workflow-templates -name '*.json' -print0 \| xargs -0 -n1 jq empty`; `actionlint .github/workflows/*.yml workflow-templates/*.yml` (the log shows which step failed) |
+| `Verify (Node 24, previous LTS)`, `Verify (Node 22, Maintenance LTS)` | `verify.yml` | `node bin/check.mjs` and the tests, on that Node version. If `Checks` passed, look for a feature the older line lacks |
+| `Commit lint` | `commit-lint.yml` | `git log --no-merges --format=%s origin/main..HEAD`: every subject, and the pull request title, must be a Conventional Commit |
 | `DCO sign-off` | `dco.yml` | `git log --format='%h %ae %(trailers:key=Signed-off-by)' origin/main..HEAD`: every non-merge commit needs a `Signed-off-by` matching its author or committer email (fix with `git rebase --signoff origin/main`) |
 | `Gitleaks` | `gitleaks.yml` | `gitleaks detect --config .gitleaks.toml` |
 | `Dependency Review` | `dependency-review.yml` | no local run; read the action's summary for the package and license it names |

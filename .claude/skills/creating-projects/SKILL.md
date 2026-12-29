@@ -92,7 +92,7 @@ from the checkout, so the registration lands on `main` before the folder is prep
    have a `site` and a link to a retired docs site: leave both out.
 3. Validate: `jq empty blueprint/projects.json`,
    `node bin/check.mjs` (runs the parity check) and
-   `node --test "tests/*.test.mjs"`.
+   `node --test --test-timeout=120000 "tests/*.test.mjs"`.
 4. Commit with `/writing-commits`, open the pull request with `/creating-prs`, watch
    it with `/watching-pr-checks`.
 5. Wait for the user to merge it. Then `/finishing-work`, so the next phases run from a

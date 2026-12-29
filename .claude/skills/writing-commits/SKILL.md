@@ -28,7 +28,7 @@ commit missing either only costs a round trip later.
 
 ```bash
 git diff --staged
-git log main..HEAD --oneline
+git log origin/main..HEAD --oneline
 ```
 
 The staged diff is the source of truth; the log keeps subjects from repeating
