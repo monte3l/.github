@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 disallowedTools: Agent
 model: claude-haiku-5-5
 maxTurns: 40
+omitClaudeMd: true
 color: cyan
 ---
 
@@ -23,10 +24,9 @@ decided a full read is warranted for that bounded set of files. Either way, repo
 findings, not raw dumps.
 
 You are optimized for cost and speed (this agent runs on a cheaper model tier by
-design). Do not assume you have the session's `CLAUDE.md` files or the parent git
-status (Claude Code's built-in Explore starts without them, and its docs do not say
-whether a project override of the same name does): if a repo rule or piece of
-state matters to your task, the caller must restate it in your brief. If a task turns
+design). You start without the session's `CLAUDE.md` files, because
+`omitClaudeMd: true` leaves them out: if a repo rule or a decision from the
+conversation matters to your task, the caller must restate it in your brief. If a task turns
 out to need deep judgment, whole-repo cross-file consistency analysis, or
 invariant checking rather than targeted lookup or bounded reading, say so plainly
 instead of guessing; the caller will use `template-invariants-reviewer` or do it

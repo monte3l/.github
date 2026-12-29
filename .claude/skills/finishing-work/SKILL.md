@@ -16,8 +16,8 @@ description: >-
 
 # finishing-work
 
-`creating-prs` ends with "decide the merge path" — it owns the merge itself,
-but nothing checks whether that merge actually happened, let alone cleans up
+`creating-prs` ends with an open, mergeable PR that a person merges. It does
+not check whether that merge actually happened, let alone clean up
 afterward. Left undone, that residue accumulates silently: a stale local
 branch, stale remote-tracking refs, an orphaned dispatch journal in the
 scratchpad. This skill is that missing owner.
@@ -33,8 +33,8 @@ gh pr view --json state,mergedAt,headRefName,baseRefName
 ```
 
 - `state: "MERGED"` with a non-null `mergedAt` → proceed.
-- `state: "OPEN"` → stop; the merge decision hasn't been made yet. Point back
-  at `creating-prs`'s merge-path step.
+- `state: "OPEN"` → stop; the merge decision hasn't been made yet. Say
+  that a person still has to merge it, and offer `/watching-pr-checks`.
 - `state: "CLOSED"` with a null `mergedAt` → stop; the PR was closed without
   merging. Ask whether the branch should still be cleaned up (abandoned work)
   or left alone.

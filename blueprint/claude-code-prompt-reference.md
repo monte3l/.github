@@ -223,7 +223,7 @@ A brief hands one ticket to an agent that has not seen the conversation. It pass
 
 Haiku 5.5 can report a code change as done without a check at `low` and `medium` effort, and Sonnet 5.5 at `low`. Their guides ask for a real check, and say that a syntax-only check or a command that failed to start does not count. [verified]
 
-The Opus 5 guide says to remove lines such as "include a final verification step" and "use a subagent to verify", because they cause extra work and improve nothing. [verified] That this also holds for Opus 5.5 is [inferred]. A separate review of finished work that you ask for on purpose is different: see `tool_usage` in [The tags](#the-tags).
+The Opus 5 guide says to remove lines such as "include a final verification step" and "use a subagent to verify", because they cause extra work and improve nothing. [verified] That this also holds for Opus 5.5 and 5.6 is [inferred]. A separate review of finished work that you ask for on purpose is different: see `tool_usage` in [The tags](#the-tags).
 
 When the check must run every time, use a Stop hook in Claude Code. Exit code 2 sends Claude back to work. [verified]
 
@@ -238,6 +238,8 @@ When the check must run every time, use a Stop hook in Claude Code. Exit code 2 
 
 Add one of these when you see the habit, and not before. Take the wording from the guide, so that no copy gets old here. All of them are [verified] in the guide named.
 
+Moving a prompt to Opus 5.6 needs no rewrite: its guide says to keep Opus 5.5 prompts and change only what you see go wrong. It also says that its texts are for applications that call the API directly, so do not add them to Claude Code itself. The Sonnet 5.6 guide says to run the existing prompts first. [verified]
+
 | Habit | Model | What the guide offers |
 | --- | --- | --- |
 | Adds tests, documents or files nobody asked for | [Sonnet 5.5][sonnet], [Haiku 5.5][haiku] | "Stop and report when the work is done and checked" |
@@ -251,6 +253,15 @@ Add one of these when you see the habit, and not before. Take the wording from t
 | Looks silent in a long run | [Fable 5.2][fable], [Opus 5.5][opus], [Sonnet 5.5][sonnet] | Show the progress updates in the client first, then ask for them |
 | Skips a search through the sources on a loosely specified task across several connected apps | [Opus 5.5][opus] | Explore broadly before the first action |
 | Falls back on a default style in frontend work | [Opus 5.5][opus] | Name the patterns to avoid |
+| Reads more than the task needs, outside coding | [Opus 5.6][opus56] | Narrow searches and small tool outputs. Not recommended for coding |
+| Calls tools before it says what it plans | [Opus 5.6][opus56], [Sonnet 5.6][sonnet56] | The plan in a sentence or two, then short updates |
+| Asks for permission too often, or stops out of caution | [Opus 5.6][opus56] | Text on when to continue and when to ask. It also made the model follow some instructions less, so test the cases where it must stop |
+| Takes long over tests, builds and scripts | [Opus 5.6][opus56] | A reminder after a slow command, which works better than a line in the system prompt |
+| Asks too many questions | [Sonnet 5.6][sonnet56] | Finish the task and say what was chosen. It guesses more often, and can add edits nobody asked for |
+| Makes changes or sends messages nobody asked for | [Sonnet 5.6][sonnet56] | The smallest change that does what was asked. It helped less on coding |
+| Searches the web for too long | [Sonnet 5.6][sonnet56] | A few searches at a time, or a lower effort level |
+| Leaves important details out of the final report | [Sonnet 5.6][sonnet56] | Name every change, failure, assumption and unchecked item |
+| Applies an old formatting rule more widely than you meant | [Sonnet 5.6][sonnet56] | No text to add. Review the formatting rules you already have |
 
 ## Which model to write for
 
@@ -266,7 +277,7 @@ The models, their prices and their effort defaults change often, so they are not
 
 ## Sources
 
-Read on 2026-12-15 (tracker: M3L-342).
+Read on 2026-12-15 (tracker: M3L-342), except the guides for [Opus 5.6][opus56] and [Sonnet 5.6][sonnet56], which were added and read on 2026-12-29 (tracker: M3L-409).
 
 - [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices), with the section on XML tags
 - [Prompting Claude Fable 5.2][fable], [Opus 5.5][opus], [Opus 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5), [Sonnet 5.5][sonnet] and [Haiku 5.5][haiku]
@@ -278,3 +289,5 @@ Read on 2026-12-15 (tracker: M3L-342).
 [opus]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5
 [sonnet]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5
 [haiku]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5
+[opus56]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6
+[sonnet56]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6

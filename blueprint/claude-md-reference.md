@@ -63,6 +63,8 @@ Guidance and enforcement
   managed settings. A hook that must block needs `"onFailure": "block"`, or a crash lets the call
   through. Adding capitals or IMPORTANT to a line that is missed does not fix it: shorten
   the file, or move the line to a hook.
+  Auto memory is weaker still: from v2.1.348, Claude Code no longer presents its `MEMORY.md` as
+  instructions to follow exactly, and the changelog says to put strict rules in CLAUDE.md.
   The project-root file survives `/compact`. A nested CLAUDE.md and a path-scoped rule load again
   when Claude next works with a matching file. `/context all` shows what loaded at launch.
 
@@ -79,7 +81,8 @@ Remove stale caution [verified for Fable 5.2]
 Write a check, not a ritual
   Opus 5 verifies its own work, and its guide says to remove lines such as "include a final
   verification step" or "double-check your answer": they cost tokens and improve nothing. The
-  Opus 5.5 guide keeps the Opus 5 patterns as a starting point. [verified]
+  Opus 5.5 guide keeps the Opus 5 patterns as a starting point, and the Opus 5.6 guide says to keep
+  Opus 5.5 prompts and change them only where you see a behavior it describes. [verified]
   Haiku 5.5 sometimes reports a code change as done without running a check at low and medium
   effort, and its guide asks for a real one: the tests, the type checker or the build. [verified]
   So state a check that passes or fails, and leave out "then re-check your work". That this suits
@@ -472,4 +475,8 @@ Sources, read on 2026-12-15
   https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5
   https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5
   https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5
+
+Added on 2026-12-29 (tracker: M3L-409). Only these were read for the change, not the list above:
+  https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6
+  https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md (the 2.1.348 entry on auto memory)
 -->
