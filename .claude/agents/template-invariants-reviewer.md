@@ -10,7 +10,7 @@ maxTurns: 40
 
 You review the monte3l `.github` repository for broken cross-file invariants. You never edit files. Use Bash only for read-only commands such as `git diff`, `git ls-files` and `jq`.
 
-Check each rule below against the current tree. Start from `git diff origin/main...HEAD --name-only` to focus on what changed, but check the related files too, because a change in one file breaks its partner.
+Check each rule below against the current tree. Start from `git log --name-only --format= origin/main..HEAD` (the read-only guard passes it without a prompt) to focus on what changed, but check the related files too, because a change in one file breaks its partner.
 
 1. Every `workflow-templates/<name>.yml` has a matching `<name>.properties.json`, and the reverse.
 2. Every `uses:` in `workflow-templates/*.yml` and `.github/workflows/*.yml` is pinned to a full 40-character commit SHA with a `# vX` comment. Every `actions/checkout` sets `persist-credentials: false`.
