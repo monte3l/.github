@@ -139,7 +139,7 @@ fi
 # shellcheck disable=SC2016 # the backticks are literal Markdown
 body="$(
   printf 'Re-syncs `design/` to m3l-design **%s**, copied by `bin/sync-design.sh` from the verified release: `gh release verify`, `verify-asset` and `SHA256SUMS` all passed.\n\n' "$tag"
-  printf 'Opened by `design-resync.yml` in `monte3l/.github` when m3l-design published the release. It changes only what the script writes (`design/` and, where the repository keeps one, `LICENSES/LicenseRef-MONTE3L-Brand.txt`). Nothing adapts this repository to the new version, so read the release notes and the required checks (the docs kit gate, `reuse lint`) before merging.\n\n'
+  printf 'Opened by `design-resync.yml` in `monte3l/.github` when m3l-design published the release. It changes only what the script writes (`design/` and, where the repository keeps one, `LICENSES/LicenseRef-MONTE3L-Brand.txt`). Nothing adapts this repository to the new version, so read the release notes, and see that its docs check (`check.mjs`, or its full check where it has no separate one) and `reuse lint` pass before merging.\n\n'
   printf '### m3l-design %s\n\n%s\n\n[Release page](https://github.com/monte3l/m3l-design/releases/tag/%s)\n' "$tag" "${notes:-No release notes were available.}" "$tag"
 )"
 url="$(gh pr create -R "$repo" --head "$branch" --base "$default" --title "$title" --body "$body")"
