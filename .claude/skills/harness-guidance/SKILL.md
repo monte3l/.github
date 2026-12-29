@@ -63,10 +63,9 @@ concern) — every other facet below is identical regardless of project kind.
    allowlist + GitHub caveat pasted verbatim; today's date; "do not stop at
    the first matching source — fetch every distinct one"; "reject any
    non-allowlisted domain outright and say so"; "you hold no write tool —
-   findings travel only in your response"; "read pages with WebFetch and files
-   with Read; a Bash call must be one simple read-only command on named files,
-   because `guard-readonly-agent-bash.mjs` asks about anything else and a
-   background agent stalls on the prompt"; the findings format below; and a
+   findings travel only in your response"; "read pages with WebFetch, and
+   the repository with Read, Grep and Glob; you have no Bash"; the findings
+   format below; and a
    ~8,000-character (~2,000-token) return cap. Always `subagent_type:
 "Explore"`, breadth `"very thorough"`.
 

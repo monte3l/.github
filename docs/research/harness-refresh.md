@@ -21,11 +21,12 @@ Fourth sweep: 2026-12-29, run from `/harness-guidance refresh` together with the
 Applied on 2026-12-29 (fourth sweep, approved by the owner):
 
 - `Explore`: the sub-agents page now says that every non-fork subagent loads `CLAUDE.md` and git status, and that only the built-in Explore, Plan and web-fetch agents skip `CLAUDE.md`. So the project agent loaded both. It now sets `omitClaudeMd: true` (2.1.271 or later), and its body says so. Managed policy files still load, and so do subdirectory `CLAUDE.md` files and path rules when it reads a matching file.
+- `Explore` no longer lists Bash. On macOS, Linux and WSL, an agent that lists Bash loses Grep and Glob (tools reference, "Glob tool behavior"), so it searched through Bash and stalled on the read-only guard's prompts. The caller now runs any `git log` or `gh` lookup. `guard-readonly-agent-bash.mjs` still names the agent, in case Bash comes back. The reviewer has the same limit and keeps Bash, because it needs `git diff`.
 - `template-invariants-reviewer` and `writing-commits` compare against `origin/main`, because the local `main` can be behind.
 - `creating-prs` said that auto-merge is off and that a code owner must approve. Both were out of date: the live settings allow auto-merge, ask for one approval of the last push with no code-owner rule, and merge through a queue. The skill still never arms auto-merge.
 - `creating-prs` and `triaging-ci` now cover every check in `verify.yml`, and `triaging-ci` has rows for the `Checks`, Node lane and `Commit lint` jobs. `creating-projects` runs the tests with `--test-timeout`.
 - `finishing-work` no longer points to a step that `creating-prs` does not have.
-- `harness-guidance` no longer counts agents and hooks, and its briefs say which Bash calls pass the read-only guard.
+- `harness-guidance` no longer counts agents and hooks, and its briefs name the tools `Explore` has.
 - The two references in `blueprint/` cover the Opus 5.6 guide, the prompt reference also covers the Sonnet 5.6 guide, and the CLAUDE.md reference says that auto memory is not strict instructions (2.1.348).
 - `CLAUDE.md` holds one line about the retired docs sites instead of a paragraph of history.
 - `subagentStatusLine`: the 2.1.323 changelog entry says "Removed the `subagentStatusLine` setting", which settles the inference noted on 2026-11-28 below. The mod's own files still say "deprecated", because they are verbatim pack copies.
@@ -34,7 +35,6 @@ Open after the fourth sweep:
 
 | Item | State | Where |
 | --- | --- | --- |
-| Grep and Glob are missing from an agent that also lists Bash, on macOS, Linux and WSL (tools reference, "Glob tool behavior") | Waits on the owner: removing Bash from `Explore` brings both back and ends the stalls. The reviewer has the same limit but needs Bash for `git diff` | `.claude/agents/Explore.md` |
 | Reviewer model | Stays on `claude-opus-5-5` by the owner's decision. Opus 5.6 needs Claude Code 2.1.354 and, unless the organization is exempt, 30-day data retention | `.claude/agents/template-invariants-reviewer.md` |
 | Match NotebookEdit in the post-edit check, and PowerShell in the Bash guards | Not done by the owner's decision: there are no notebooks and no Windows machines here | `.claude/settings.json` |
 | The wiki page on Claude models stops at 5.5 | tracker: M3L-412 | `knowledge/wiki/claude-models-for-instructions.md` |
