@@ -23,3 +23,5 @@ accessed: 2026-12-15
 - Read in part on 2026-12-15: the passages on verification, scope, self-correction and response length. The rest of the guide was not read.
 - The guide is written for system prompts of applications. It does not mention CLAUDE.md.
 - Results of Anthropic's own testing are its claims. Nothing was measured here.
+
+**Re-read:** 2026-12-29 — read in full this time. What is recorded above still holds. Not recorded before: it delegates to subagents more readily than earlier models, and it can follow a line such as "only report high-severity issues" literally and report less.

@@ -20,3 +20,5 @@ accessed: 2026-12-15
 
 - Read in full on 2026-12-15, as the Markdown version of the page. Vendor documentation of a product that changes.
 - Results of Anthropic's own testing are its claims. Nothing was measured here.
+
+**Re-read:** 2026-12-29 — read in full. One fact changed: Opus 5.6 now reads its thinking blocks too, so the sixth point above holds for every model except Mythos 5.2 and Opus 5.6. The advice to start with the latest Opus model, the effort default and the prices are as recorded.

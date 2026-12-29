@@ -15,3 +15,5 @@ accessed: 2026-12-15
 ## Caveats
 
 - Read in part on 2026-12-15: only the passages on the tokenizer, prices and refusals, found by a search in the page.
+
+**Re-read:** 2026-12-29 — read in full this time. What is recorded above still holds.

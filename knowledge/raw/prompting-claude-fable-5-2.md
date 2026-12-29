@@ -29,3 +29,5 @@ accessed: 2026-12-15
 - Read in full on 2026-12-15, as the Markdown version of the page. Vendor documentation of a product that changes.
 - The guide is written for system prompts of applications. It does not mention CLAUDE.md. It does name instruction files as a place where caution builds up.
 - Results of Anthropic's own testing are its claims. Nothing was measured here.
+
+**Re-read:** 2026-12-29 — read in full. What is recorded above still holds. The guide also says to rewrite absolute rules with their scope and reason, which the first reading left out.

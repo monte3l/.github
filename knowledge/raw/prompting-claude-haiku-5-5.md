@@ -21,3 +21,5 @@ accessed: 2026-12-15
 - Read in full on 2026-12-15, as the Markdown version of the page. Vendor documentation of a product that changes.
 - The guide is written for system prompts of applications. It does not mention CLAUDE.md.
 - Results of Anthropic's own testing are its claims. Nothing was measured here.
+
+**Re-read:** 2026-12-29 — read in full. Nothing recorded above changed. The guide now names Sonnet 5.6 as the model to compare with at `xhigh` and `max` effort.
