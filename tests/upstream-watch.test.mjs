@@ -14,15 +14,16 @@ import { test } from "node:test";
 const root = path.join(import.meta.dirname, "..");
 const script = path.join(root, "bin", "upstream-watch.sh");
 
-/** Runs the watcher on SOURCES with a gh whose `releases/latest` answers TAG. */
-function run(sources, tag, ...args) {
+/** Runs the watcher on SOURCES with a gh that answers VALUE for `releases/latest` and for the newest commit on `registry.yaml`. */
+function run(sources, value, ...args) {
   const dir = mkdtempSync(path.join(tmpdir(), "upstream-watch-"));
   const gh = path.join(dir, "gh");
   writeFileSync(
     gh,
     `#!/usr/bin/env bash
 case "$*" in
-  *releases/latest*) echo "${tag}" ;;
+  *releases/latest*) echo "${value}" ;;
+  *"commits?path=registry.yaml&per_page=1"*) echo "${value}" ;;
   *) echo "unexpected gh call: $*" >&2; exit 1 ;;
 esac
 `,
@@ -66,4 +67,27 @@ test("--accept records the new release as reviewed", () => {
   assert.equal(status, 0, err);
   assert.match(out, /^ACCEPT {2}OpenSSF Scorecard releases: v5\.7\.0$/m);
   assert.equal(JSON.parse(readFileSync(file, "utf8"))[0].reviewed, "v5.7.0");
+});
+
+test("the cookbook registry is watched by its newest commit (tracker: M3L-408)", () => {
+  const sources = JSON.parse(readFileSync(path.join(root, "blueprint", "upstream.json"), "utf8"));
+  const cookbooks = sources.filter((s) => s.repo === "anthropics/claude-cookbooks");
+  assert.deepEqual(cookbooks.map((s) => [s.kind, s.path]), [["last-commit", "registry.yaml"]]);
+
+  const [source] = cookbooks;
+  const same = run([source], source.reviewed);
+  assert.equal(same.status, 0, same.err);
+  assert.ok(same.out.includes(`OK      ${source.name}: ${source.reviewed}`), same.out);
+
+  const newer = "0123456789abcdef0123456789abcdef01234567";
+  const moved = run([source], newer);
+  assert.equal(moved.status, 1);
+  assert.ok(moved.out.includes(`/anthropics/claude-cookbooks/compare/${source.reviewed}...${newer})`), moved.out);
+});
+
+test("--help prints the whole header and nothing after it", () => {
+  const { stdout, status } = spawnSync("bash", [script, "--help"], { encoding: "utf8" });
+  assert.equal(status, 0);
+  assert.match(stdout, /^Reports upstream sources/);
+  assert.match(stdout, /3 a call failed\.\n$/);
 });

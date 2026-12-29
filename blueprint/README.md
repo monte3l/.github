@@ -27,7 +27,7 @@ in `m3l-groundwork`.
 | `projects.json`          | Every monte3l repository: its docs-site URL (`site`, left out for a repository without one), card line, description and topics, and `roadmap`, the path of its ROADMAP when that is not `ROADMAP.md` (the Project README links it). `profile/README.md`'s table and each repository's GitHub description and topics are checked against it. The card line was the org site's project card; it is still held to the wording rules until its future is decided. See [Descriptions](#descriptions) |
 | `openssf.json`           | The OpenSSF Best Practices level every public repository should reach (`minimum`: a metal level and a Baseline level), and the repositories exempt from it, each with its reason. Checked by the script, never applied |
 | `pins.json`              | The tool versions pinned by hand because Dependabot does not read them (`GITLEAKS_VERSION`, the actionlint image, zizmor): the version, the upstream repository, the text each listed file must contain. `bin/pin-parity.mjs` checks every copy offline, and `.github/workflows/freshness.yml` reports a stale pin weekly. Never applied by the script |
-| `upstream.json`          | The upstream policies the standard follows (the OpenSSF Scorecard checks and releases, the OpenSSF Baseline, the OpenSSF Best Practices criteria, the REUSE specification) and the value of each that a person last reviewed. `bin/upstream-watch.sh` compares them weekly and `.github/workflows/freshness.yml` reports a change in one issue. Never applied by the script. See [Keeping the standard current](#keeping-the-standard-current) |
+| `upstream.json`          | The upstream sources the organization follows (the OpenSSF Scorecard checks and releases, the OpenSSF Baseline, the OpenSSF Best Practices criteria, the REUSE specification, the registry of Anthropic's Claude cookbooks) and the value of each that a person last reviewed. `bin/upstream-watch.sh` compares them weekly and `.github/workflows/freshness.yml` reports a change in one issue. Never applied by the script. See [Keeping the standard current](#keeping-the-standard-current) |
 | `sync.json`              | How the template sync treats each workflow template and each verbatim starter (`managed` or `unmanaged`), the paths a starter may be kept at, the optional blocks a repository takes (its flags, none today), and which repositories are consumers, with the paths where one keeps a file elsewhere. `bin/sync-parity.mjs` checks it against `workflow-templates/`, `files/`, `bootstrap.json` and `projects.json`. Never applied by the script. See [Workflow template sync](#workflow-template-sync) |
 | `bootstrap.json`         | What a new repository starts with: the starter files, the workflow templates, the optional parts (`--kind`, Claude) and where each is written. Never applied by the script. `bin/bootstrap-parity.mjs` fails `bin/check.mjs` if a starter or template is neither listed nor excluded with a reason, or if an entry points at a missing file, writes a path twice or outside the repository, or has a key or condition nobody defined |
 | `org.json`               | The organization's display name, description and website. Never applied or checked by the script, because it is an org setting. An Owner sets it, see [Descriptions](#descriptions) |
@@ -442,7 +442,9 @@ own admin token now and then: its report has a SKIP column per repository.
 
 The standard follows policies that other people change: which checks OpenSSF
 Scorecard runs, what the OpenSSF Baseline and the Best Practices criteria
-require, and what the REUSE specification says. Nothing told us when one moved.
+require, and what the REUSE specification says. The organization's Claude Code
+guidance and work can also build on the recipes Anthropic publishes, which are
+not a policy but age the same way. Nothing told us when one moved.
 `.github/workflows/freshness.yml` now compares each with the value a person last
 reviewed, every Monday, and keeps one issue, **Upstream policy changed**, up to
 date. It closes the issue when nothing differs.
@@ -454,11 +456,12 @@ date. It closes the issue when nothing differs.
 | OpenSSF Baseline | A new release of `ossf/security-baseline` | It publishes tagged releases |
 | OpenSSF Best Practices criteria | A new commit under `criteria/` in `ossf/best-practices-badge` | It has no releases, and the commits there change the criteria |
 | REUSE specification | A new released heading in `fsfe/reuse-website`'s `CHANGELOG.md` | The site has no releases or tags |
+| Anthropic Claude cookbooks | A new commit that touches `registry.yaml` in `anthropics/claude-cookbooks` | It has no releases, and a commit that only changes dependencies or CI leaves the registry alone. So does an edit to a recipe whose entry stays the same, which is therefore not reported |
 
 The workflow only reports, and it never accepts a change. To review one:
 
 1. Read the linked change.
-2. If the standard should follow, update what `affects` in
+2. If something here should follow, update what `affects` in
    `blueprint/upstream.json` names. A re-rated Scorecard check can change which
    findings to fix or dismiss, and a new Baseline release can raise the level in
    `openssf.json`.

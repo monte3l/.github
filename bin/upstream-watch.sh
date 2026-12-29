@@ -2,18 +2,19 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l
 # SPDX-License-Identifier: MIT
 #
-# Reports upstream policies that changed since a person last looked at them
+# Reports upstream sources that changed since a person last looked at them
 # (blueprint/upstream.json): the OpenSSF Scorecard checks and releases, the
-# OpenSSF Baseline, the OpenSSF Best Practices criteria and the REUSE
-# specification. The organization's standard follows these, and nothing else
-# notices when they move.
+# OpenSSF Baseline, the OpenSSF Best Practices criteria, the REUSE
+# specification and the registry of Anthropic's Claude cookbooks. The
+# organization's standard and its Claude Code guidance draw on these, and
+# nothing else notices when they move.
 #
 #   upstream-watch.sh [--accept [NAME]] [FILE]
 #
 # Without --accept, prints one line per source, `OK` or `CHANGED`, then a
-# summary. Nothing is changed. A person reads the linked change, updates
-# blueprint/ if the standard should follow, and then runs --accept so the new
-# value becomes the reviewed one.
+# summary. Nothing is changed. A person reads the linked change, updates what
+# the entry's `affects` names if it should follow, and then runs --accept so the
+# new value becomes the reviewed one.
 #
 # --accept records the current value as reviewed, for every source or only NAME,
 # and rewrites FILE. It is a statement that you have looked: do not run it to
@@ -38,7 +39,7 @@ trap 'exit 3' ERR
 export LC_ALL=C
 
 usage() {
-  sed -n '5,33p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '5,34p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 

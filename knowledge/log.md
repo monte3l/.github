@@ -173,3 +173,7 @@ No repository builds a docs site any more, so the templates, the starters and th
 ## [2026-12-29] lint | Claim check of 88 claims, 0 partial
 
 The weekly report still counted 9 partial claims from 2026-12-16. Pages were narrowed to what their cards say, then the check judged all 86 claims: 80 supported, 6 partial. Those 6 were narrowed too, and a second run judged only the 9 claims whose text or place had changed: all supported. The freshness page now points at `blueprint/upstream.json` for the reviewed Scorecard release. No page was due for review and no `reviewed` date was changed.
+
+## [2026-12-29] ingest | The Claude cookbooks registry
+
+One source card, read from the GitHub API. The freshness page lists the registry as a watched source and says which edits it cannot see (M3L-408). The claim check was not run again, and no `reviewed` date was changed.
