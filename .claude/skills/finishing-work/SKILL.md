@@ -57,7 +57,7 @@ If a worktree has `headRefName` checked out:
 - **If the session entered it via `EnterWorktree`/`--worktree` and is still
   there**, use the `ExitWorktree` tool (keep, don't remove — removal happens
   safely in Step 4, after the merge-ancestry check) to return to the main
-  checkout _first_. `git checkout main` below fails outright ("already used
+  checkout **first**. `git checkout main` below fails outright ("already used
   by worktree") because `main` is already checked out in the main worktree —
   git refuses to check out the same branch in two places at once, regardless
   of which branch the other worktree happens to be on. (If the session
@@ -87,8 +87,8 @@ Skip this if already on `main` with nothing to pull.
 a verify run, or similar) is still running against the branch you're about
 to delete.** Once a PR has GitHub auto-merge armed, a `git push` updating it
 after opening is racing the merge, not safely queued behind it. If a
-follow-up commit must land in the _same_ PR, verify the push landed and the
-PR still shows it as HEAD _before_ proceeding, or accept it may need a
+follow-up commit must land in the **same** PR, verify the push landed and the
+PR still shows it as HEAD **before** proceeding, or accept it may need a
 follow-up PR instead.
 
 Squash-merged branch commits are never ancestors of `main`, so "the PR
