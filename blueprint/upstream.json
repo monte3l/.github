@@ -36,5 +36,13 @@
     "path": "CHANGELOG.md",
     "reviewed": "3.3 - 2024-11-14",
     "affects": "blueprint/files/REUSE.toml, workflow-templates/reuse.yml and the REUSE items in bin/apply-repo-baseline.sh"
+  },
+  {
+    "name": "Anthropic Claude cookbooks",
+    "kind": "last-commit",
+    "repo": "anthropics/claude-cookbooks",
+    "path": "registry.yaml",
+    "reviewed": "5484c267fba9131143ec5490643ad424faba18b4",
+    "affects": "blueprint/claude-code-prompt-reference.md, the skills and agents in .claude/, and any open work item that builds on a recipe: a new recipe can show a better pattern, and an updated one can replace a model or an SDK call"
   }
 ]

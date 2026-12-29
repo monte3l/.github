@@ -71,7 +71,7 @@ A change here reaches other repositories in one of four ways:
 | **Inherited** | GitHub serves the file to every repository that lacks its own copy |
 | **Copied** | A person, or `bin/new-repo.sh` for a new repository, copies a template or a starter once. The **template sync** later opens a pull request in each repository whose copy has fallen behind |
 | **Applied or checked** | `bin/apply-repo-baseline.sh` compares a setting with the JSON in `blueprint/`, and writes it only with `--apply` |
-| **Watched** | Scheduled workflows here report drift, stale pins, upstream policy changes and stale knowledge in tracking issues |
+| **Watched** | Scheduled workflows here report drift, stale pins, upstream changes and stale knowledge in tracking issues |
 
 The documentation is the Markdown in this repository, read on GitHub; it no
 longer builds a docs site. `profile/README.md` is the organization's profile
@@ -275,7 +275,7 @@ instead.
 | Workflow | When | Reports as |
 | --- | --- | --- |
 | `freshness.yml`, job `pins` | 05:15 | **Pinned tool versions are stale**: a hand-pinned version (`blueprint/pins.json`) is behind a release at least seven days old |
-| `freshness.yml`, job `upstream` | 05:15 | **Upstream policy changed**: a policy the standard follows (`blueprint/upstream.json`) moved since a person last reviewed it |
+| `freshness.yml`, job `upstream` | 05:15 | **Upstream policy changed**: a source in `blueprint/upstream.json`, which is a policy the standard follows or the registry of Anthropic's Claude cookbooks, moved since a person last reviewed it |
 | `freshness.yml`, job `knowledge` | 05:15 | **Knowledge wiki needs review**: a page unreviewed for 180 days, an orphan source card or a dead citation |
 | `freshness.yml`, job `copies` | 05:15 | **Workflow copies are behind their templates** |
 | `freshness.yml`, job `roadmaps` | 05:15 | **Roadmaps disagree with their issues**: counts only. A Now entry with no issue or tracker item, an entry whose issues are all closed and that names no tracker item, an open Feature or Task no roadmap lists, a claim undated or unchecked for 90 days, a passed revisit date on an entry with no tracker item. See [Tracking work](blueprint/tracking.md#keeping-the-roadmap-and-the-issues-in-step) |
@@ -433,7 +433,7 @@ One row per file or group of files. **Delivery** is one of:
 | New repository | `bin/new-repo.sh`, `bin/bootstrap-render.mjs`, `bin/lib/bootstrap.mjs`, `blueprint/bootstrap.json` | **Not delivered**. A tool and the data it reads | Nothing | `shellcheck` and `node --check` in `verify.yml`; `bin/bootstrap-parity.mjs` in `bin/check.mjs`; `tests/` |
 | Template sync | `blueprint/sync.json`, `bin/template-sync.mjs`, `bin/lib/template-sync.mjs`, `bin/template-sync-pr.sh`, `.github/workflows/template-sync.yml` | **Not delivered**. Opens pull requests in repositories that hold a stale managed copy | Review and merge them | `shellcheck` and `node --check` in `verify.yml`; `bin/sync-parity.mjs` in `bin/check.mjs`; `tests/` |
 | Best Practices answer sync | `bin/bestpractices-sync.mjs`, `bin/lib/bestpractices.mjs`, `bin/bestpractices-sync-pr.sh`, `bin/bestpractices-settle.mjs`, `.github/workflows/bestpractices-sync.yml` | **Not delivered**. Keeps `.bestpractices.json` and bestpractices.dev in step, both ways | Review and merge the pull requests, click Save on a proposal link | `shellcheck` and `node --check` in `verify.yml`; `tests/` |
-| Pins and upstream policies | `blueprint/pins.json`, `blueprint/upstream.json`, `bin/pin-freshness.sh`, `bin/upstream-watch.sh`, `bin/lib/upsert-issue.sh`, `.github/workflows/freshness.yml` | **Not delivered**. Weekly tracking issues | Nothing | `shellcheck` in `verify.yml`; `bin/pin-parity.mjs` in `bin/check.mjs` |
+| Pins and upstream sources | `blueprint/pins.json`, `blueprint/upstream.json`, `bin/pin-freshness.sh`, `bin/upstream-watch.sh`, `bin/lib/upsert-issue.sh`, `.github/workflows/freshness.yml` | **Not delivered**. Weekly tracking issues | Nothing | `shellcheck` in `verify.yml`; `bin/pin-parity.mjs` in `bin/check.mjs` |
 | Schedule watch | `bin/schedule-watch.mjs`, `bin/lib/schedule-watch.mjs`, `.github/workflows/schedule-watch.yml` | **Not delivered**. A daily tracking issue when a scheduled workflow here did not run | Nothing | `node --check` in `verify.yml`; `tests/` |
 | Org audit | `bin/org-audit.sh`, `.github/workflows/org-audit.yml` | **Not delivered**. The script over every repository, as a weekly counts-only issue | Nothing | `shellcheck` in `verify.yml` |
 | Knowledge base | `knowledge/`, `bin/knowledge-parity.mjs`, `bin/knowledge-report.mjs`, `bin/lib/knowledge.mjs` | **Not delivered**. Decisions and research | Nothing | `bin/knowledge-parity.mjs` in `bin/check.mjs`; staleness reported weekly; `tests/` |
