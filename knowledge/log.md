@@ -169,3 +169,7 @@ One source card, read from the Dependabot source: a SHA pin moves only when the 
 ## [2026-12-22] decision | The docs-site templates and `--docs` are removed
 
 No repository builds a docs site any more, so the templates, the starters and the `--docs` option of `bin/new-repo.sh` are gone (M3L-298). The template sync page describes what is left, and its measurements stay as history. No `reviewed` date was changed.
+
+## [2026-12-29] lint | Claim check of 88 claims, 0 partial
+
+The weekly report still counted 9 partial claims from 2026-12-16. Pages were narrowed to what their cards say, then the check judged all 86 claims: 80 supported, 6 partial. Those 6 were narrowed too, and a second run judged only the 9 claims whose text or place had changed: all supported. The freshness page now points at `blueprint/upstream.json` for the reviewed Scorecard release. No page was due for review and no `reviewed` date was changed.
