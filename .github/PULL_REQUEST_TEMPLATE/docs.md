@@ -6,7 +6,7 @@ Thank you for improving the docs. Choose this template with `?template=docs.md` 
 
 ## Checklist
 
-- [ ] The docs gate passes (the docs kit's `build.mjs --check`), or the repository's full check does
+- [ ] The repository's docs check passes (`check.mjs`, in `bin/` or `tools/ci/`), or its full check does where it has no separate one
 - [ ] The markdown follows the m3l-design rules: bold, never italics or underlines; an alert matched to its severity, never more than two in a row; tables for tabular data
 - [ ] The spelling is UK in the Oxford style: organization and standardize, but colour, behaviour and catalogue
 - [ ] Links and anchors work in the rendered page
