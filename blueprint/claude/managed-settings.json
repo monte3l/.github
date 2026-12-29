@@ -1,7 +1,7 @@
 {
   "forceLoginMethod": "claudeai",
   "forceLoginOrgUUID": "5ad368a6-ed17-4276-8823-ef54caa2b547",
-  "requiredMinimumVersion": "2.1.315",
+  "requiredMinimumVersion": "2.1.354",
   "forceRemoteSettingsRefresh": true,
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
@@ -29,6 +29,7 @@
     "failIfUnavailable": true,
     "autoAllowBashIfSandboxed": false,
     "allowUnsandboxedCommands": false,
+    "allowManagedExcludedCommandsOnly": true,
     "excludedCommands": [
       "git push *",
       "git fetch *",
@@ -111,7 +112,7 @@
       "Source control: github.com/monte3l and all repos under it",
       "Repository visibility: monte3l repositories are public unless a repo says otherwise; never commit secrets, tokens or personal data to any of them",
       "Trusted internal domains: *.monte3l.com",
-      "CI/CD deploy targets: npm publishing through GitHub Actions OIDC trusted publishing, and docs deploys to Cloudflare through the docs-cloudflare GitHub environment",
+      "CI/CD deploy targets: npm publishing through GitHub Actions OIDC trusted publishing",
       "Protected deployment namespaces / environments: the npm-publish and docs-cloudflare GitHub environments, the main branch and tags rulesets, and any host or namespace named prod or production"
     ]
   },

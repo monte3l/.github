@@ -111,6 +111,12 @@ describe("managed settings: sandbox", () => {
     assert.equal(sandbox.allowUnsandboxedCommands, false);
   });
 
+  it("takes sandbox exclusions from this file only, on a client that knows the key (2.1.345)", () => {
+    // allowUnsandboxedCommands: false drops a repository's exclusions, not the ones in user settings.
+    assert.equal(sandbox.allowManagedExcludedCommandsOnly, true);
+    assert.ok(versionAtLeast(settings.requiredMinimumVersion, "2.1.345"), settings.requiredMinimumVersion);
+  });
+
   it("leaves network.strictAllowlist off until a week on the strict sandbox", () => {
     // Off for now: an unknown host still prompts outside auto mode. Revisit after a week
     // on the strict sandbox, and change this test with the README row (tracker: M3L-65).
@@ -206,6 +212,19 @@ describe("managed settings: sandbox", () => {
       assert.ok(!(key in sandbox), `never set sandbox.${key}`);
     }
     assert.ok(!("allowManagedDomainsOnly" in sandbox.network), "managed-only domains is a later stage");
+  });
+});
+
+describe("managed settings: minimum version and auto mode context", () => {
+  it("requires a client that has the Claude 5.6 models (2.1.354)", () => {
+    assert.ok(versionAtLeast(settings.requiredMinimumVersion, "2.1.354"), settings.requiredMinimumVersion);
+  });
+
+  it("names no retired docs deploy as a target, and still protects the environment that is left", () => {
+    const line = (prefix) => settings.autoMode.environment.find((l) => l.startsWith(prefix)) ?? "";
+    assert.match(line("CI/CD deploy targets:"), /npm publishing/);
+    assert.doesNotMatch(line("CI/CD deploy targets:"), /cloudflare/i);
+    assert.match(line("Protected deployment namespaces"), /docs-cloudflare/);
   });
 });
 
