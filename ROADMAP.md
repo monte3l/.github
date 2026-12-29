@@ -12,7 +12,8 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Next 12 months
 
-- **Put the Claude Code sandbox behind the managed settings.** The console policy matches Bash command text, so it does not stop `bash -c '...'` or an absolute path, and it is a client-side control on a machine without admin rights. The sandbox closes the first gap, for the paths and hosts the policy lists. It runs on the client too, so the second gap stays. The strict stage, which removes the retry outside the sandbox, is set in the blueprint and goes live when an owner pastes the policy into the console. See [Claude Code managed settings](blueprint/README.md#claude-code-managed-settings). (tracker: M3L-45)
+- **Decide whether the Claude Code sandbox refuses unknown hosts without asking.** `sandbox.network.strictAllowlist` is off, so in manual and acceptEdits mode a host outside the allowlist still prompts, which is how a missing documentation host is found. After a week on the strict sandbox, the hosts that prompted show whether the allowlist is complete enough to turn it on. See [Claude Code managed settings](blueprint/README.md#claude-code-managed-settings). (tracker: M3L-65)
+
 ## Known limits
 
 - **The script cannot set what needs an organization owner.** That is secrets, GitHub App installations, code scanning default setup, and organization policy (default repository permission, secret visibility, allowed actions). It reports each one as a `CHECK` line for an owner, never as drift. See [Not covered](blueprint/README.md#not-covered). (tracker: M3L-119)
