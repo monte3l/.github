@@ -67,6 +67,25 @@ If a secret is exposed:
 5. **Write a short private record** within 14 days: the cause, the impact, the
    fix and what changes. Publish a summary when it is safe to.
 
+## Secrets this repository uses
+
+> [!NOTE]
+> This section describes the `monte3l/.github` repository itself.
+
+Every environment below deploys from `main` only. The owners rotate each secret,
+and their private secrets register holds the expiry and the next rotation.
+
+| Secret | Scope | Read by | Reaches |
+| ------ | ----- | ------- | ------- |
+| `GITLEAKS_LICENSE` | Organization Actions secret | `gitleaks.yml` | A license for the Gitleaks action. It authenticates to nothing else |
+| `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets | `dependabot-automerge.yml`, which passes them to `dependabot-merge.yml` | A GitHub App that approves a patch or minor Dependabot update and turns on auto-merge: contents, pull requests and workflows write in every organization repository |
+| `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | `release` environment | `design-resync.yml`. The shared `release-*.yml` workflows read the calling repository's copy | The release App: contents, pull requests and workflows write in every repository it is installed on |
+| `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | `env-janitor` environment | `environments.yml` | The environment cleanup App: administration and deployments write in every repository it is installed on |
+| `SYNC_APP_CLIENT_ID`, `SYNC_APP_PRIVATE_KEY` | `template-sync` and `bestpractices-sync` environments | `template-sync.yml`, `bestpractices-sync.yml` | The sync App: contents, pull requests, workflows and issues write in every repository it is installed on |
+| `AUDIT_APP_CLIENT_ID`, `AUDIT_APP_PRIVATE_KEY` | `org-audit` environment | `org-audit.yml` | A read-only App that sees every repository's settings and the names of the organization's secrets |
+| `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN` | `confluence-read` environment | `confluence-freshness.yml` | A read-only token for the owners' private Confluence pages |
+| `SLACK_ALERTS_WEBHOOK_URL` | `slack-alerts` environment | `failure-notice.yml` | Posts to one Slack channel and reads nothing |
+
 ## Accepted OpenSSF Scorecard findings
 
 > [!NOTE]
@@ -91,20 +110,28 @@ it is forgotten.
 > [!NOTE]
 > This section describes the `monte3l/.github` repository itself.
 
-`GITLEAKS_LICENSE` is the one organization secret, shared with every repository
-of the organization. An organization secret reaches every workflow in those
-repositories, on any branch a collaborator pushes. The risk is accepted, and
-the control is review: `.github/CODEOWNERS` asks both owners to review every
-path, and the `main` ruleset requires one approval from someone with write
+`GITLEAKS_LICENSE` is the one organization Actions secret, shared with every
+repository of the organization. An organization Actions secret reaches every
+workflow in those repositories, on any branch a collaborator pushes. The risk is
+accepted because the license authenticates to nothing else. For what reaches
+`main`, the control is review: `.github/CODEOWNERS` asks both owners to review
+every path, and the `main` ruleset requires one approval from someone with write
 access other than the author, so one owner cannot merge a workflow change alone.
 The exception is a patch or minor Dependabot update, which can move the commit
 an action is pinned to: the auto-merge App approves it, and it merges once the
-required checks pass. A secret that can do more than release is kept out of
-the organization's secrets. The janitor and release App keys are environment
-secrets limited to `main`, held per repository, and so are any Cloudflare keys
-left from the retired docs sites, until an owner deletes them. This repository
-holds none. `blueprint/env-secrets.json`
-records the names and scopes of those secrets across the organization, and
-`.github/environments.json` the environments of this repository. The owners'
-private secrets register tracks the next rotation of each. Both owners review
-this risk each year, and the next review is due 2027-12-01.
+required checks pass.
+
+The auto-merge App's own keys, `DEPENDABOT_APP_CLIENT_ID` and
+`DEPENDABOT_APP_PRIVATE_KEY`, are organization Dependabot secrets, available to
+every repository. Only a run that Dependabot starts can read them, and such a run
+reads no Actions or environment secret, so an environment cannot hold them.
+
+Every other key is kept out of the organization's secrets. The janitor and
+release App keys are environment secrets limited to `main`, held per repository,
+and so are any Cloudflare keys left from the retired docs sites, until an owner
+deletes them. This repository holds no Cloudflare key.
+`blueprint/env-secrets.json` records the names and scopes of the environment
+secrets across the organization, and `.github/environments.json` the
+environments of this repository. The owners' private secrets register tracks the
+next rotation of each secret. Both owners review this risk each year, and the
+next review is due 2027-12-01.
