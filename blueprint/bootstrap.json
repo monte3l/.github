@@ -96,6 +96,10 @@
       "to": ".gitleaks.toml"
     },
     {
+      "from": "blueprint/files/betterleaks.toml",
+      "to": ".betterleaks.toml"
+    },
+    {
       "from": "blueprint/files/gitattributes",
       "to": ".gitattributes"
     },
@@ -174,6 +178,9 @@
     {
       "name": "scorecard",
       "requires": "public"
+    },
+    {
+      "name": "secret-scan"
     },
     {
       "name": "workflow-lint"

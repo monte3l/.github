@@ -143,7 +143,7 @@ Two further limits on files that are inherited:
   `.properties.json` card to appear.
 - **Offered:** `claude`, `commit-lint`, `dco`, `dependency-review`,
   `environments`, `gitleaks`, `labeler`, `release`,
-  `release-queue`, `reuse`, `scancode`, `scorecard`, `verify`, `workflow-lint`.
+  `release-queue`, `reuse`, `scancode`, `scorecard`, `secret-scan`, `verify`, `workflow-lint`.
 - **A repository adds:** the copy. The `main` ruleset requires checks named
   `verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off` and `Commit lint`, and gates
   `CodeQL` through code-scanning merge protection:
@@ -177,7 +177,7 @@ repository and, only with `--apply`, writes it.
 - **Matched by name:** a ruleset is found by `name`. Renaming one in a file
   creates a second ruleset on the next `--apply`.
 - **Reported, never applied:** the repository standard in `blueprint/README.md`.
-  Files: `CODEOWNERS`, `SECURITY.md`, Gitleaks config, `.gitattributes`,
+  Files: `CODEOWNERS`, `SECURITY.md`, Gitleaks config, Secret scan config, `.gitattributes`,
   `.editorconfig`, `REUSE.toml`, `dependabot.yml`, the dependency-review
   config. Workflow controls, found by
   their content and not by file name: workflow lint, REUSE check, DCO check,
@@ -386,6 +386,8 @@ One row per file or group of files. **Delivery** is one of:
 | Dependency Review card | `workflow-templates/dependency-review.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Gitleaks workflow | `workflow-templates/gitleaks.yml` | **Template** | Copy it. Its job name `Gitleaks` is a required check. The organization secret `GITLEAKS_LICENSE` must be shared with the repository | Job name matched by hand. Secret visibility checked by hand |
 | Gitleaks card | `workflow-templates/gitleaks.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
+| Secret scan workflow | `workflow-templates/secret-scan.yml` | **Template** | Copy it, with `.betterleaks.toml` from `blueprint/files/`: the workflow fails without it. Not a required check, and it needs no secret | Script: `Secret scan config`, skipped until the workflow is there |
+| Secret scan card | `workflow-templates/secret-scan.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Scorecard workflow | `workflow-templates/scorecard.yml` | **Template** | Copy it, public repositories only. Not a required check | Script: `Scorecard workflow`, and `Scorecard alerts` for every open alert. **Skipped** for private repositories |
 | Scorecard card | `workflow-templates/scorecard.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | ScanCode workflow | `workflow-templates/scancode.yml` | **Template** | Copy it with `blueprint/files/policies.yml` and `scancode-config.yml` | Script: `ScanCode check` (looks for the control, not the file name) |
@@ -425,7 +427,7 @@ One row per file or group of files. **Delivery** is one of:
 | Design re-sync | `.github/workflows/design-resync.yml`, `bin/design-resync-pr.sh` | **Not delivered**. Runs here on `m3l-design`'s `release-published` dispatch and opens a pull request in each repository listed under `consumers` | Review and merge each pull request | shellcheck and actionlint in `verify.yml`, zizmor in `workflow-lint.yml` |
 | Descriptions and topics | `blueprint/projects.json` | **Checked** | Set them with `gh repo edit`; the script prints the command | Script: `repository description`, `repository topics` |
 | Organization details | `blueprint/org.json` | **Not delivered**. An Owner sets them in the organization settings | Nothing | Not checked by a script. `gh api orgs/monte3l` shows the live values |
-| Repository standard files | `blueprint/files/` (`gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository | Commit its own copy of each | Script: `Gitleaks config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
+| Repository standard files | `blueprint/files/` (`gitleaks.toml`, `betterleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository | Commit its own copy of each | Script: `Gitleaks config`, `Secret scan config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
 | Environment cleanup policy | `blueprint/files/environments.json` | **Not delivered**. A starting point | Copy it to `.github/environments.json` with the environments workflow, see [Environment cleanup](blueprint/README.md#environment-cleanup) | Script: the `env-janitor:` items |
 | `CODEOWNERS` | `.github/CODEOWNERS` | **Checked** | Keep its own (never inherited) | Script: `CODEOWNERS` |
 | README skeleton | `blueprint/files/README.md` | **Not delivered**. A starting point, copied by `bin/new-repo.sh` or by hand | Copy it and fill it in | Not checked by a script |
@@ -448,6 +450,7 @@ One row per file or group of files. **Delivery** is one of:
 | This repository's verify workflow | `.github/workflows/verify.yml` | **Not delivered**. Produces the `verify` check here | Nothing | Runs on every pull request |
 | This repository's dependency review | `.github/workflows/dependency-review.yml`, `.github/dependency-review-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
 | This repository's Gitleaks | `.github/workflows/gitleaks.yml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand |
+| This repository's Secret scan | `.github/workflows/secret-scan.yml`, `.betterleaks.toml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand. Not a required check |
 | This repository's DCO and commit lint | `.github/workflows/dco.yml`, `.github/workflows/commit-lint.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's REUSE, workflow lint and Scorecard | `.github/workflows/reuse.yml`, `workflow-lint.yml`, `scorecard.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's ScanCode | `.github/workflows/scancode.yml`, `policies.yml`, `scancode-config.yml` | **Not delivered** | Nothing | Runs on every pull request |

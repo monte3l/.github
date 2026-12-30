@@ -26,7 +26,7 @@ in `m3l-groundwork`.
 | `docs-keep.json`         | The documentation each repository keeps on GitHub, each pattern with its reason, the Markdown that is not documentation, and the files on their way to the private space. The `docs: keep list` item reads it through `../bin/lib/docs-keep.mjs`. A Markdown file it does not name is drift. See [Docs keep list](#docs-keep-list) |
 | `projects.json`          | Every monte3l repository: its docs-site URL (`site`, left out for a repository without one), card line, description and topics, and `roadmap`, the path of its ROADMAP when that is not `ROADMAP.md` (the Project README links it). `profile/README.md`'s table and each repository's GitHub description and topics are checked against it. The card line was the org site's project card; it is still held to the wording rules until its future is decided. See [Descriptions](#descriptions) |
 | `openssf.json`           | The OpenSSF Best Practices level every public repository should reach (`minimum`: a metal level and a Baseline level), and the repositories exempt from it, each with its reason. Checked by the script, never applied |
-| `pins.json`              | The tool versions pinned by hand because Dependabot does not read them (`GITLEAKS_VERSION`, the actionlint image, zizmor): the version, the upstream repository, the text each listed file must contain. `bin/pin-parity.mjs` checks every copy offline, and `.github/workflows/freshness.yml` reports a stale pin weekly. Never applied by the script |
+| `pins.json`              | The tool versions pinned by hand because Dependabot does not read them (`GITLEAKS_VERSION`, `BETTERLEAKS_VERSION`, the actionlint image, zizmor): the version, the upstream repository, the text each listed file must contain, and for Betterleaks, which is a downloaded archive, its `sha256`. `bin/pin-parity.mjs` checks every copy offline, and `.github/workflows/freshness.yml` reports a stale pin weekly. Never applied by the script |
 | `upstream.json`          | The upstream sources the organization follows (the OpenSSF Scorecard checks and releases, the OpenSSF Baseline, the OpenSSF Best Practices criteria, the REUSE specification, the registry of Anthropic's Claude cookbooks) and the value of each that a person last reviewed. `bin/upstream-watch.sh` compares them weekly and `.github/workflows/freshness.yml` reports a change in one issue. Never applied by the script. See [Keeping the standard current](#keeping-the-standard-current) |
 | `sync.json`              | How the template sync treats each workflow template and each verbatim starter (`managed` or `unmanaged`), the paths a starter may be kept at, the optional blocks a repository takes (its flags, none today), and which repositories are consumers, with the paths where one keeps a file elsewhere. `bin/sync-parity.mjs` checks it against `workflow-templates/`, `files/`, `bootstrap.json` and `projects.json`. Never applied by the script. See [Workflow template sync](#workflow-template-sync) |
 | `bootstrap.json`         | What a new repository starts with: the starter files, the workflow templates, the optional parts (`--kind`, Claude) and where each is written. Never applied by the script. `bin/bootstrap-parity.mjs` fails `bin/check.mjs` if a starter or template is neither listed nor excluded with a reason, or if an entry points at a missing file, writes a path twice or outside the repository, or has a key or condition nobody defined |
@@ -38,7 +38,7 @@ in `m3l-groundwork`.
 | `new-project.md`         | The scaffolding phase of a new project, with its commands in the order they run: the registration pull request, the local folder, `bin/new-repo.sh` and the follow-up pull request. See [Starting a new project](new-project.md) |
 | `issue-types.json`       | The organization's six issue types (Bug, Feature, Task, Gap, Debt, Verify). A record: issue types are an org setting, so nothing applies it |
 | `../.github/workflows/bestpractices-sync.yml`, `../bin/bestpractices-sync.mjs`, `../bin/lib/bestpractices.mjs`, `../bin/bestpractices-sync-pr.sh` | The daily run that keeps each registered project's `.bestpractices.json` and its bestpractices.dev answers in step. It publishes counts only. See [OpenSSF Best Practices sync](#openssf-best-practices-sync) |
-| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, `environments.json` (the environment cleanup policy, see [Environment cleanup](#environment-cleanup); not bootstrapped), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `sandbox-tests.md` (the test rules for `.claude/rules/`, see [Sandbox prerequisites](#sandbox-prerequisites)) and `claude-settings.json` (the `.claude/settings.json` that wires the two org hooks; see [The documents a person writes first](#the-documents-a-person-writes-first)), and `release-please/` (the release configuration starters). The script only checks that the repository has the matching file, and does not check the README at all |
+| `files/`                 | Starting points for files a repository commits itself: `gitleaks.toml`, `betterleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependency-review-config.yml`, `SECURITY.md` (a starting point with placeholders) and `CODEOWNERS`, `environments.json` (the environment cleanup policy, see [Environment cleanup](#environment-cleanup); not bootstrapped), `policies.yml` and `scancode-config.yml` (the ScanCode license policy and ignored paths), `dependabot.yml`, `labeler.yml`, `guard-shared-checkout.mjs` (the worktree guard, see [Worktree guard](#worktree-guard)), `require-signoff.sh` (the sign-off guard, see [Sign-off guard](#sign-off-guard)), `working-tracker-items.md` (the `working-tracker-items` Claude Code skill, see [Starters](#starters)), `check-plugin-metadata.mjs` (a plugin repository's manifest parity check, see [Claude Code plugins](#claude-code-plugins); not bootstrapped), a `README.md` skeleton, `ROADMAP.md` (the roadmap starter), `design.md` (the project brief), `claude-md` (the `.claude/CLAUDE.md` starter, stored under another name so Claude Code does not load it here), `sandbox-tests.md` (the test rules for `.claude/rules/`, see [Sandbox prerequisites](#sandbox-prerequisites)) and `claude-settings.json` (the `.claude/settings.json` that wires the two org hooks; see [The documents a person writes first](#the-documents-a-person-writes-first)), and `release-please/` (the release configuration starters). The script only checks that the repository has the matching file, and does not check the README at all |
 | `environments.example.json` | An example `npm-publish` environment. Not applied by the script: it needs real reviewer ids            |
 | `env-secrets.json`       | The names of the secrets that live in a GitHub environment instead of the organization: `environments` for the ones several repositories have, `scoped` for the ones in a single repository. It holds no values. `bin/env-secrets.sh` sets and checks them, and the baseline script only reports a missing one, in the `env-janitor`, `release` and `docs-cloudflare` environments |
 | `claude/managed-settings.json` | The Claude Code policy for the whole Claude Team organization, pasted into the admin console by an Owner. Never applied by the script. Its `hooks` block is generated from `claude/hooks/` by `bin/managed-hook.mjs`. See [Claude Code managed settings](#claude-code-managed-settings) |
@@ -485,7 +485,7 @@ compares each consumer's copy with the template, read-only, and
 are behind their templates**. The issue and the job summary hold **counts only**
 (`--public`): how many copies are behind and in how many repositories, never which
 one. The repository is public and a name would tell an outsider where to aim. Run
-`node bin/template-sync.mjs` with `gh` access for the full comparison. Eleven
+`node bin/template-sync.mjs` with `gh` access for the full comparison. Twelve
 verbatim starters are compared the same way, see [Starters](#starters).
 
 The log of `template-sync.yml` follows the same rule, and a test drives both scripts
@@ -562,8 +562,8 @@ trigger it.
 
 ### Starters
 
-Eleven verbatim files from `files/` are compared the same way: `CODEOWNERS`,
-`editorconfig`, `gitattributes`, `gitleaks.toml`, `policies.yml` and
+Twelve verbatim files from `files/` are compared the same way: `CODEOWNERS`,
+`editorconfig`, `gitattributes`, `gitleaks.toml`, `betterleaks.toml`, `policies.yml` and
 `scancode-config.yml` (the ScanCode license policy and ignored paths; a copy
 that lists its own ignored paths is custom and stays as it is),
 `sandbox-tests.md` (the test rules, written to `.claude/rules/sandbox-tests.md`,
@@ -1102,6 +1102,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | `SECURITY.md` | `security policy` | Required in the repository itself, with an absolute advisory URL and an accepted-findings table: a repository that inherits the org default scores 4 on Scorecard's Security-Policy check | `files/SECURITY.md`; `m3l-groundwork/SECURITY.md` and `m3l-output-governor/SECURITY.md` are worked examples |
 | Starter placeholders | `security policy: placeholders`, `README: placeholders` | The copy of `SECURITY.md` and of `README.md` has none of the `{...}` prompts of its starter left, and no `{repo}` token or starter comment. The prompts are read from the starter, so a new one is caught without editing the script, and a README's own braces (a JSON example, a template path) are never flagged. `bin/lib/leftover-placeholders.sh` does the comparison | `files/SECURITY.md`, `files/README.md` |
 | Gitleaks config | `Gitleaks config` | `.gitleaks.toml` extends the default rules; the workflow passes it as `GITLEAKS_CONFIG` | `files/gitleaks.toml` |
+| Secret scan config | `Secret scan config` | `.betterleaks.toml` extends the default rules; the `Secret scan` workflow passes it with `--config` and fails without it. A `SKIP` until a workflow runs Betterleaks, so a repository that has not adopted the scan yet is not drift. The last rollout step makes it strict (tracker: M3L-284). See [Secret scan](#secret-scan) | `files/betterleaks.toml`, `workflow-templates/secret-scan.yml` |
 | Dependency review config | `dependency review config` | `.github/dependency-review-config.yml`: the packages this repository exempts from the license check by package URL. `workflow-templates/dependency-review.yml` reads it (`config-file`) and fails without it, and the action also fails on an empty file, so it holds at least one key. The allowed licenses stay in the workflow, the same everywhere: an exemption in the workflow would make the copy differ from the template | `files/dependency-review-config.yml` |
 | Line endings and editor | `line endings`, `editor config` | `.gitattributes` with `* text=auto eol=lf` (the starter also marks `*.woff2` binary, for the fonts a vendored design copy holds), and `.editorconfig` (utf-8, lf, 2 spaces, final newline). A repository that hashes raw bytes keeps `* -text` instead: see the note below | `files/gitattributes`, `files/editorconfig` |
 | REUSE | `REUSE`, `REUSE check` | `REUSE.toml` plus `LICENSES/`, checked by `reuse lint` in CI, from any workflow. Required because every repository that vendors m3l-design ships its OFL-1.1 fonts next to MIT files. The copyright holder is `Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l` in `LICENSE` and `REUSE.toml`, and the README badge is the REUSE API one, so register the repository at api.reuse.software | `files/REUSE.toml`, `workflow-templates/reuse.yml` |
@@ -1131,7 +1132,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Dependabot lockfiles | `Dependabot: lockfile folders` | Every folder that holds a `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml` or `yarn.lock` has an `npm` entry in `dependabot.yml`, by `directory` or a `directories` glob, or is listed with its reason in `dependabot-exemptions.json`. Security updates cover every lockfile either way; version updates need an entry, because `directory` is required. The `npm` ecosystem also covers pnpm and yarn. Skipped when the file list is too large to read. See [Audit scope](#audit-scope) | `files/dependabot.yml` |
 | Dependabot groups | `Dependabot: grouped updates` | Every entry in `dependabot.yml` groups its patch and minor updates (`groups.minor-and-patch`), so a repository gets one pull request per entry a week. Commented-out entries do not count | `files/dependabot.yml` |
 | Dependabot auto-merge | `Dependabot auto-merge` | A workflow calls `monte3l/.github`'s `dependabot-merge.yml`, pinned by SHA, and passes `DEPENDABOT_APP_PRIVATE_KEY` by name. See [Dependabot auto-merge](#dependabot-auto-merge) | `workflow-templates/dependabot-automerge.yml` |
-| Merge queue triggers | `merge queue: required checks` | Every workflow that defines a job the `main` ruleset requires (its GitHub Actions checks, with the repository's own from `extra-required-checks.json`) has a `merge_group` trigger, or the merge queue waits for a check that never reports | `workflow-templates/verify.yml`, `dco.yml`, `commit-lint.yml`, `gitleaks.yml`, `dependency-review.yml` |
+| Merge queue triggers | `merge queue: required checks` | Every workflow that defines a job the `main` ruleset requires (its GitHub Actions checks, with the repository's own from `extra-required-checks.json`) has a `merge_group` trigger, or the merge queue waits for a check that never reports | `workflow-templates/verify.yml`, `dco.yml`, `commit-lint.yml`, `gitleaks.yml`, `dependency-review.yml`. `secret-scan.yml` has the trigger too, ready for when its check is required |
 | Node pin | `Node pin` | No workflow writes a version number after `node-version:`: use `node-version-file: .node-version` | `.node-version` |
 | Node pin: active LTS | `Node pin: active LTS` | `.node-version` holds the major `node.json` calls `active`. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
 | Node LTS lanes | `Node LTS lanes` | Some workflow has `node-version: lts/-K` for each Maintenance line in `node.json` whose end of life has not passed, `lts/-1` for the newest. Comment lines do not count. Skipped for a repository with no `.node-version` | See [Node LTS policy](#node-lts-policy) |
@@ -1209,6 +1210,42 @@ Rules the script cannot check, so a reviewer does:
 > owners, every person's pull request needs the other one; a patch or minor
 > Dependabot update is approved by the auto-merge App.
 > Applying it changes the repository the moment `--apply` runs.
+
+## Secret scan
+
+`workflow-templates/secret-scan.yml` runs Betterleaks v2, the scanner chosen to
+follow Gitleaks (see
+[the decision](../knowledge/wiki/secret-scanning-betterleaks.md)). For now it runs
+beside Gitleaks, which stays the required check. The workflow and its job are
+called `Secret scan`, not after the tool, so the next change of scanner renames
+no check.
+
+| Event | What it scans |
+| --- | --- |
+| Pull request | The pull request's own commits |
+| Push to the default branch | The pushed commits, or the whole branch when there is no known commit before them |
+| Weekly, and by hand | The full history of every branch and tag, with merge commits and commit messages |
+| Merge queue | Nothing: it passes at once, because the pull request already passed |
+
+- **The binary is pinned twice**, by version and by SHA-256, in `pins.json` and in
+  both workflow files. The project publishes no action, so the job downloads the
+  release archive and checks the digest before it unpacks it. Take the new digest
+  from the release's `checksums.txt`, after its signature verifies.
+- **A finding is listed by rule, file, line and commit only.** The matched text and
+  the lines around it are never printed, because a run on a public repository is
+  public and a nearby line can hold another secret.
+- **Betterleaks loads no config by itself.** The workflow names `.betterleaks.toml`
+  and fails without it, so copy the two together.
+- **A false alarm gets a `filter` in `.betterleaks.toml`**, tied to its path and to
+  the SHA-256 of the value. A local run with `--redact --output report.json`
+  gives it as `match.fingerprint`; the workflow publishes no report. This
+  repository's own file is an example. A repository that adopts the scan should
+  run it over its full history first, because the weekly run reports old findings
+  that a pull request never shows.
+
+`Secret scan config` is a `SKIP` in a repository where no workflow runs
+Betterleaks. The last rollout step removes that condition, so a missing file is
+then drift everywhere (tracker: M3L-284).
 
 ## Failure notice
 
@@ -1878,7 +1915,7 @@ gives:
 | The worktree guard, the secret guard, the double-background guard, the shell portability guard, the push guard | `.claude/hooks/guard-shared-checkout.mjs`, `.claude/hooks/guard-secret-writes.mjs`, `.claude/hooks/guard-double-background.mjs`, `.claude/hooks/guard-shell-portability.mjs`, `.claude/hooks/guard-git-push-signed.mjs` |
 | The push guard's helper | `bin/lib/signed-range.mjs`, or `.claude/hooks/lib/signed-range.mjs` where the root is a plugin and keeps no `bin/` |
 | The sign-off guard | `.claude/hooks/require-signoff.sh` |
-| The config files | `.gitattributes`, `.editorconfig`, `.gitleaks.toml`, `CODEOWNERS` (`.github/`, the root or `docs/`) |
+| The config files | `.gitattributes`, `.editorconfig`, `.gitleaks.toml`, `.betterleaks.toml`, `CODEOWNERS` (`.github/`, the root or `docs/`) |
 
 A repository without a formatter has nothing to do. Two reasons to list them:
 
