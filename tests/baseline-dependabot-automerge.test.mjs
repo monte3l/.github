@@ -124,7 +124,7 @@ describe("merge queue: required checks", () => {
   });
 
   it("finds a required job by a quoted name or by its job id, and reads a flow-style on: list", () => {
-    const quoted = `on:\n  pull_request:\njobs:\n  x:\n    name: "Gitleaks" # the required check\n`;
+    const quoted = `on:\n  pull_request:\njobs:\n  x:\n    name: "Secret scan" # the required check\n`;
     const byId = `on:\n  pull_request:\njobs:\n  verify:\n    runs-on: ubuntu-latest\n`;
     const flow = `on: [pull_request, merge_group]\njobs:\n  x:\n    name: Commit lint\n`;
     const { out } = triggers({ "a.yml": quoted, "b.yml": byId, "c.yml": flow });
@@ -132,7 +132,7 @@ describe("merge queue: required checks", () => {
   });
 
   it("is clean for this repository's own workflows", () => {
-    const names = ["verify", "dco", "commit-lint", "gitleaks", "dependency-review", "labeler"];
+    const names = ["verify", "dco", "commit-lint", "gitleaks", "secret-scan", "dependency-review", "labeler"];
     const files = Object.fromEntries(names.map((n) => [`${n}.yml`, read(`.github/workflows/${n}.yml`)]));
     assert.match(triggers(files).out, /OK {5}merge queue: required checks\n/);
   });
@@ -238,14 +238,26 @@ describe("the template and the blueprint", () => {
     assert.equal(read(".github/workflows/dependabot-automerge.yml"), template.replaceAll("$default-branch", "main"));
   });
 
+  // Gitleaks is no longer required, but a repository whose live ruleset still asks for it needs its answer in the queue.
   it("every required-check template listens to merge_group", () => {
-    for (const name of ["verify", "dco", "commit-lint", "gitleaks", "dependency-review"]) {
+    for (const name of ["verify", "dco", "commit-lint", "gitleaks", "secret-scan", "dependency-review"]) {
       assert.match(read(`workflow-templates/${name}.yml`), /^ {2}merge_group:$/m, name);
     }
   });
 
+  it("the ruleset requires Secret scan and not Gitleaks, and a template job has the name of every required check", () => {
+    const { rules } = JSON.parse(read("blueprint/rulesets/main-branch.json"));
+    const checks = rules.find((r) => r.type === "required_status_checks").parameters.required_status_checks;
+    const required = checks.map((c) => c.context);
+    assert.deepEqual(required, ["verify", "Dependency Review", "Secret scan", "DCO sign-off", "Commit lint"]);
+    assert.ok(checks.every((c) => c.integration_id === 15368), "each is a GitHub Actions check");
+    const templates = ["verify", "dco", "commit-lint", "secret-scan", "dependency-review"].map((n) => read(`workflow-templates/${n}.yml`));
+    const jobs = templates.flatMap((text) => text.split("\n").flatMap((line) => line.match(/^ {4}name: (.+)$/)?.[1] ?? line.match(/^ {2}(verify):$/)?.[1] ?? []));
+    for (const name of required) assert.ok(jobs.includes(name), `no template job is named ${name}`);
+  });
+
   it("the PR-only checks skip their work in the merge queue but still report", () => {
-    for (const name of ["dco", "commit-lint", "gitleaks", "dependency-review"]) {
+    for (const name of ["dco", "commit-lint", "gitleaks", "secret-scan", "dependency-review"]) {
       const text = read(`workflow-templates/${name}.yml`);
       assert.match(text, /- name: Pass in the merge queue\n\s+if: github\.event_name == 'merge_group'/, name);
       const steps = text.slice(text.indexOf("    steps:\n")).split(/\n {6}- /).slice(2);

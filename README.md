@@ -145,14 +145,14 @@ Two further limits on files that are inherited:
   `environments`, `gitleaks`, `labeler`, `release`,
   `release-queue`, `reuse`, `scancode`, `scorecard`, `secret-scan`, `verify`, `workflow-lint`.
 - **A repository adds:** the copy. The `main` ruleset requires checks named
-  `verify`, `Dependency Review`, `Gitleaks`, `DCO sign-off` and `Commit lint`, and gates
+  `verify`, `Dependency Review`, `Secret scan`, `DCO sign-off` and `Commit lint`, and gates
   `CodeQL` through code-scanning merge protection:
 
 | Required check | Provided by |
 | --- | --- |
 | `verify` | The repository's own workflow. No template provides it |
 | `Dependency Review` | The `dependency-review` template. Its job `name:` must stay `Dependency Review`. It reads `.github/dependency-review-config.yml`, a starter in `blueprint/files/`, and fails without it |
-| `Gitleaks` | The `gitleaks` template. Its job `name:` must stay `Gitleaks` |
+| `Secret scan` | The `secret-scan` template. Its job `name:` must stay `Secret scan`. It reads `.betterleaks.toml`, a starter in `blueprint/files/`, and fails without it |
 | `CodeQL` (merge protection, not a required check) | Code scanning default setup, enabled by an owner. It never reports on a merge-queue commit, so the ruleset's `code_scanning` rule gates the pull request instead |
 | `DCO sign-off` | The `dco` template. Its job `name:` must stay `DCO sign-off`, and it must not filter by path, or a pull request that skips it can never merge |
 | `Commit lint` | The `commit-lint` template. Its job `name:` must stay `Commit lint`, and it must not filter by path. It is a plain template and not a reusable workflow, because a required check from a reusable workflow is reported as `<caller job> / <called job>` |
@@ -384,9 +384,9 @@ One row per file or group of files. **Delivery** is one of:
 | Claude template card | `workflow-templates/claude.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Dependency Review workflow | `workflow-templates/dependency-review.yml` | **Template** | Copy it, with `.github/dependency-review-config.yml` from `blueprint/files/`: the workflow fails without it. Its job name `Dependency Review` is a required check | Job name matched by hand (see [Parity check](#parity-check)). Script: `dependency review config` |
 | Dependency Review card | `workflow-templates/dependency-review.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Gitleaks workflow | `workflow-templates/gitleaks.yml` | **Template** | Copy it. Its job name `Gitleaks` is a required check. The organization secret `GITLEAKS_LICENSE` must be shared with the repository | Job name matched by hand. Secret visibility checked by hand |
+| Gitleaks workflow | `workflow-templates/gitleaks.yml` | **Template** | Copy it. Not a required check. The organization secret `GITLEAKS_LICENSE` must be shared with the repository, or its job fails | Secret visibility checked by hand |
 | Gitleaks card | `workflow-templates/gitleaks.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Secret scan workflow | `workflow-templates/secret-scan.yml` | **Template** | Copy it, with `.betterleaks.toml` from `blueprint/files/`: the workflow fails without it. Not a required check, and it needs no secret | Script: `Secret scan config`, `Secret scan check` |
+| Secret scan workflow | `workflow-templates/secret-scan.yml` | **Template** | Copy it, with `.betterleaks.toml` from `blueprint/files/`: the workflow fails without it. Its job name `Secret scan` is a required check, and it needs no secret | Script: `Secret scan config`, `Secret scan check` |
 | Secret scan card | `workflow-templates/secret-scan.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Scorecard workflow | `workflow-templates/scorecard.yml` | **Template** | Copy it, public repositories only. Not a required check | Script: `Scorecard workflow`, and `Scorecard alerts` for every open alert. **Skipped** for private repositories |
 | Scorecard card | `workflow-templates/scorecard.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
@@ -449,8 +449,8 @@ One row per file or group of files. **Delivery** is one of:
 | This repository's Dependabot | `.github/dependabot.yml` | **Not delivered** | Nothing | Not checked by a script |
 | This repository's verify workflow | `.github/workflows/verify.yml` | **Not delivered**. Produces the `verify` check here | Nothing | Runs on every pull request |
 | This repository's dependency review | `.github/workflows/dependency-review.yml`, `.github/dependency-review-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
-| This repository's Gitleaks | `.github/workflows/gitleaks.yml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand |
-| This repository's Secret scan | `.github/workflows/secret-scan.yml`, `.betterleaks.toml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand. Not a required check |
+| This repository's Gitleaks | `.github/workflows/gitleaks.yml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand. Not a required check |
+| This repository's Secret scan | `.github/workflows/secret-scan.yml`, `.betterleaks.toml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand |
 | This repository's DCO and commit lint | `.github/workflows/dco.yml`, `.github/workflows/commit-lint.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's REUSE, workflow lint and Scorecard | `.github/workflows/reuse.yml`, `workflow-lint.yml`, `scorecard.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's ScanCode | `.github/workflows/scancode.yml`, `policies.yml`, `scancode-config.yml` | **Not delivered** | Nothing | Runs on every pull request |

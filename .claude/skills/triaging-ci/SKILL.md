@@ -80,7 +80,8 @@ matching command:
 | `Verify (Node 24, previous LTS)`, `Verify (Node 22, Maintenance LTS)` | `verify.yml` | `node bin/check.mjs` and the tests, on that Node version. If `Checks` passed, look for a feature the older line lacks |
 | `Commit lint` | `commit-lint.yml` | `git log --no-merges --format=%s origin/main..HEAD`: every subject, and the pull request title, must be a Conventional Commit |
 | `DCO sign-off` | `dco.yml` | `git log --format='%h %ae %(trailers:key=Signed-off-by)' origin/main..HEAD`: every non-merge commit needs a `Signed-off-by` matching its author or committer email (fix with `git rebase --signoff origin/main`) |
-| `Gitleaks` | `gitleaks.yml` | `gitleaks detect --config .gitleaks.toml` |
+| `Secret scan` | `secret-scan.yml` | `betterleaks git . --config .betterleaks.toml --redact --revision=origin/main..HEAD` |
+| `Gitleaks` | `gitleaks.yml` | `gitleaks detect --config .gitleaks.toml` (not a required check) |
 | `Dependency Review` | `dependency-review.yml` | no local run; read the action's summary for the package and license it names |
 | `REUSE` | `reuse.yml` | `reuse lint` |
 | `actionlint`, `zizmor` | `workflow-lint.yml` | `actionlint .github/workflows/*.yml`; `zizmor --offline .github/workflows` |

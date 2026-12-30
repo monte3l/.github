@@ -12,7 +12,7 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Next 12 months
 
-- **Make Secret scan a required check.** Every repository runs it, with Betterleaks, beside Gitleaks, which stays the required check for now. See [Secret scan](blueprint/README.md#secret-scan). (tracker: M3L-183)
+- **Make Secret scan a required check.** Every repository runs it, with Betterleaks, and the blueprint's `main` ruleset requires it in place of Gitleaks. What is left is applying that ruleset to each repository. See [Secret scan](blueprint/README.md#secret-scan). (tracker: M3L-183)
 
 ## Known limits
 
