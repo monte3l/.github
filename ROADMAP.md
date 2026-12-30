@@ -12,7 +12,7 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Next 12 months
 
-- **Bring the Secret scan workflow to every repository.** It runs Betterleaks beside Gitleaks, which stays the required check for now. The last rollout step makes a missing `.betterleaks.toml` drift everywhere. See [Secret scan](blueprint/README.md#secret-scan). (tracker: M3L-284)
+- **Make Secret scan a required check.** Every repository runs it, with Betterleaks, beside Gitleaks, which stays the required check for now. See [Secret scan](blueprint/README.md#secret-scan). (tracker: M3L-183)
 
 ## Known limits
 

@@ -180,8 +180,8 @@ repository and, only with `--apply`, writes it.
   Files: `CODEOWNERS`, `SECURITY.md`, Gitleaks config, Secret scan config, `.gitattributes`,
   `.editorconfig`, `REUSE.toml`, `dependabot.yml`, the dependency-review
   config. Workflow controls, found by
-  their content and not by file name: workflow lint, REUSE check, DCO check,
-  commit lint, the Node pin, Scorecard (public repositories only). The
+  their content and not by file name: workflow lint, REUSE check, Secret scan
+  check, DCO check, commit lint, the Node pin, Scorecard (public repositories only). The
   release configuration, workflow and immutable-releases setting are reported
   for every repository that `blueprint/release.json` does not exempt. The
   description and topics of a repository listed in `blueprint/projects.json`.
@@ -386,7 +386,7 @@ One row per file or group of files. **Delivery** is one of:
 | Dependency Review card | `workflow-templates/dependency-review.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Gitleaks workflow | `workflow-templates/gitleaks.yml` | **Template** | Copy it. Its job name `Gitleaks` is a required check. The organization secret `GITLEAKS_LICENSE` must be shared with the repository | Job name matched by hand. Secret visibility checked by hand |
 | Gitleaks card | `workflow-templates/gitleaks.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Secret scan workflow | `workflow-templates/secret-scan.yml` | **Template** | Copy it, with `.betterleaks.toml` from `blueprint/files/`: the workflow fails without it. Not a required check, and it needs no secret | Script: `Secret scan config`, skipped until the workflow is there |
+| Secret scan workflow | `workflow-templates/secret-scan.yml` | **Template** | Copy it, with `.betterleaks.toml` from `blueprint/files/`: the workflow fails without it. Not a required check, and it needs no secret | Script: `Secret scan config`, `Secret scan check` |
 | Secret scan card | `workflow-templates/secret-scan.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Scorecard workflow | `workflow-templates/scorecard.yml` | **Template** | Copy it, public repositories only. Not a required check | Script: `Scorecard workflow`, and `Scorecard alerts` for every open alert. **Skipped** for private repositories |
 | Scorecard card | `workflow-templates/scorecard.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |

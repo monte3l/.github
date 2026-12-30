@@ -1102,7 +1102,7 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | `SECURITY.md` | `security policy` | Required in the repository itself, with an absolute advisory URL and an accepted-findings table: a repository that inherits the org default scores 4 on Scorecard's Security-Policy check | `files/SECURITY.md`; `m3l-groundwork/SECURITY.md` and `m3l-output-governor/SECURITY.md` are worked examples |
 | Starter placeholders | `security policy: placeholders`, `README: placeholders` | The copy of `SECURITY.md` and of `README.md` has none of the `{...}` prompts of its starter left, and no `{repo}` token or starter comment. The prompts are read from the starter, so a new one is caught without editing the script, and a README's own braces (a JSON example, a template path) are never flagged. `bin/lib/leftover-placeholders.sh` does the comparison | `files/SECURITY.md`, `files/README.md` |
 | Gitleaks config | `Gitleaks config` | `.gitleaks.toml` extends the default rules; the workflow passes it as `GITLEAKS_CONFIG` | `files/gitleaks.toml` |
-| Secret scan config | `Secret scan config` | `.betterleaks.toml` extends the default rules; the `Secret scan` workflow passes it with `--config` and fails without it. A `SKIP` until a workflow runs Betterleaks, so a repository that has not adopted the scan yet is not drift. The last rollout step makes it strict (tracker: M3L-284). See [Secret scan](#secret-scan) | `files/betterleaks.toml`, `workflow-templates/secret-scan.yml` |
+| Secret scan | `Secret scan config`, `Secret scan check` | `.betterleaks.toml` extends the default rules and holds the repository's own filters; a workflow with a job named `Secret scan` passes it with `--config` and fails without it. A missing file or workflow is drift. Not a required check for now. See [Secret scan](#secret-scan) | `files/betterleaks.toml`, `workflow-templates/secret-scan.yml` |
 | Dependency review config | `dependency review config` | `.github/dependency-review-config.yml`: the packages this repository exempts from the license check by package URL. `workflow-templates/dependency-review.yml` reads it (`config-file`) and fails without it, and the action also fails on an empty file, so it holds at least one key. The allowed licenses stay in the workflow, the same everywhere: an exemption in the workflow would make the copy differ from the template | `files/dependency-review-config.yml` |
 | Line endings and editor | `line endings`, `editor config` | `.gitattributes` with `* text=auto eol=lf` (the starter also marks `*.woff2` binary, for the fonts a vendored design copy holds), and `.editorconfig` (utf-8, lf, 2 spaces, final newline). A repository that hashes raw bytes keeps `* -text` instead: see the note below | `files/gitattributes`, `files/editorconfig` |
 | REUSE | `REUSE`, `REUSE check` | `REUSE.toml` plus `LICENSES/`, checked by `reuse lint` in CI, from any workflow. Required because every repository that vendors m3l-design ships its OFL-1.1 fonts next to MIT files. The copyright holder is `Enrico Lionello (enri3l) and Giulia Montevecchi (giulmonte), monte3l` in `LICENSE` and `REUSE.toml`, and the README badge is the REUSE API one, so register the repository at api.reuse.software | `files/REUSE.toml`, `workflow-templates/reuse.yml` |
@@ -1151,8 +1151,8 @@ exceptions are the `env-janitor` branch policy and dropping an org-secret share,
 | Janitor: last run | `env-janitor: last run` | The last `environments.yml` run succeeded. A red run can also be real policy drift: read its job summary | Dispatch with `dry_run` on |
 | Owner-only settings | `owner: secrets`, `owner: App installations`, `owner: code scanning default setup`, `owner: organization policy` | Settings a repository admin cannot judge, printed in every run as a `CHECK` line with how an owner checks them. Never drift and never applied, so the exit code does not change. The items above that read an App installation or a named secret do more where they apply; these cover the rest. See [Not covered](#not-covered) (tracker: M3L-119) | An organization owner, by hand |
 
-The workflow items (workflow lint, REUSE check, ScanCode check, Scorecard) look for the
-control in the text of the repository's workflows, not for a file name: a
+The workflow items (workflow lint, REUSE check, Secret scan check, ScanCode
+check, Scorecard) look for the control in the text of the repository's workflows, not for a file name: a
 `reuse lint` step inside `verify.yml` counts, and a second workflow would only
 duplicate it. The file items look for the file.
 
@@ -1243,9 +1243,10 @@ no check.
   run it over its full history first, because the weekly run reports old findings
   that a pull request never shows.
 
-`Secret scan config` is a `SKIP` in a repository where no workflow runs
-Betterleaks. The last rollout step removes that condition, so a missing file is
-then drift everywhere (tracker: M3L-284).
+Every repository needs both files, so a missing one is drift: `Secret scan config`
+asks for `.betterleaks.toml`, and `Secret scan check` for a workflow with a job
+named `Secret scan` that passes it. Neither compares the content, because each
+repository keeps its own filters.
 
 ## Failure notice
 
