@@ -17,6 +17,7 @@
     "reuse": "managed",
     "scancode": "managed",
     "scorecard": "managed",
+    "secret-scan": "managed",
     "verify": "unmanaged",
     "workflow-lint": "managed"
   },
@@ -45,6 +46,12 @@
       "mode": "managed",
       "paths": [
         ".gitleaks.toml"
+      ]
+    },
+    "betterleaks.toml": {
+      "mode": "managed",
+      "paths": [
+        ".betterleaks.toml"
       ]
     },
     "sandbox-tests.md": {

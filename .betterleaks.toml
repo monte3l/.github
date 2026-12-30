@@ -1,0 +1,17 @@
+# Two values the default rules take for keys, each allowed only in its own file:
+# a made-up token a hook test writes, and the name of a design-token extension.
+# The digest is the finding's `match.fingerprint`, so neither text is repeated here.
+filter = '''
+(
+    attributes["path"] == "tests/harness-guards-round2.test.mjs" &&
+    crypto.sha256(finding["secret"]) == "a501216073c92a7c71649dc25bae8f87fce58b842b8b01d87e6354f84228a113"
+)
+||
+(
+    attributes["path"] == "design/source/lib/design-tokens.mjs" &&
+    crypto.sha256(finding["secret"]) == "18619aadebaafe462cd9db5eb381031ebe4b521aef3639df6f8760b874b030e8"
+)
+'''
+
+[extend]
+useDefault = true

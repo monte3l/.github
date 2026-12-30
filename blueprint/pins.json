@@ -8,6 +8,16 @@
     "files": [".github/workflows/gitleaks.yml", "workflow-templates/gitleaks.yml"]
   },
   {
+    "name": "betterleaks",
+    "version": "2.0.3",
+    "upstream": "betterleaks/betterleaks",
+    "tagPrefix": "v",
+    "pattern": "BETTERLEAKS_VERSION: \"{version}\"",
+    "sha256": "08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac",
+    "sha256Pattern": "BETTERLEAKS_SHA256: \"{sha256}\"",
+    "files": [".github/workflows/secret-scan.yml", "workflow-templates/secret-scan.yml"]
+  },
+  {
     "name": "actionlint",
     "version": "1.7.12",
     "upstream": "rhysd/actionlint",

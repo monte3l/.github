@@ -358,6 +358,18 @@ report_file "CODEOWNERS" "start from blueprint/files/CODEOWNERS; GitHub asks the
 report_file "security policy" "start from blueprint/files/SECURITY.md, with an absolute advisory URL; the org default has no link, so a repository inheriting it scores 4 on Scorecard's Security-Policy" \
   SECURITY.md .github/SECURITY.md docs/SECURITY.md
 report_file "Gitleaks config" "copy blueprint/files/gitleaks.toml" .gitleaks.toml
+# Only for a repository that already runs the Secret scan workflow, which fails
+# without the file: the others get both in one pull request, and until then a
+# missing file is not drift. The last rollout step drops this condition
+# (tracker: M3L-284).
+check_secret_scan_config() {
+  if grep -q 'BETTERLEAKS_VERSION:' <<<"$workflows_text"; then
+    report_file "Secret scan config" "copy blueprint/files/betterleaks.toml: the Secret scan workflow reads it, and fails without it" .betterleaks.toml
+  else
+    skip "Secret scan config" "no workflow runs Betterleaks yet"
+  fi
+}
+check_secret_scan_config
 report_file "line endings" "copy blueprint/files/gitattributes" .gitattributes
 report_file "editor config" "copy blueprint/files/editorconfig" .editorconfig
 report_file "REUSE" "start from blueprint/files/REUSE.toml and add LICENSES/" REUSE.toml
