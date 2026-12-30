@@ -485,7 +485,7 @@ compares each consumer's copy with the template, read-only, and
 are behind their templates**. The issue and the job summary hold **counts only**
 (`--public`): how many copies are behind and in how many repositories, never which
 one. The repository is public and a name would tell an outsider where to aim. Run
-`node bin/template-sync.mjs` with `gh` access for the full comparison. Eleven
+`node bin/template-sync.mjs` with `gh` access for the full comparison. Twelve
 verbatim starters are compared the same way, see [Starters](#starters).
 
 The log of `template-sync.yml` follows the same rule, and a test drives both scripts
@@ -1237,7 +1237,8 @@ no check.
 - **Betterleaks loads no config by itself.** The workflow names `.betterleaks.toml`
   and fails without it, so copy the two together.
 - **A false alarm gets a `filter` in `.betterleaks.toml`**, tied to its path and to
-  the SHA-256 of the value (`match.fingerprint` in the JSON report). This
+  the SHA-256 of the value. A local run with `--redact --output report.json`
+  gives it as `match.fingerprint`; the workflow publishes no report. This
   repository's own file is an example. A repository that adopts the scan should
   run it over its full history first, because the weekly run reports old findings
   that a pull request never shows.
