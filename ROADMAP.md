@@ -12,7 +12,7 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Next 12 months
 
-- **Decide whether the Claude Code sandbox refuses unknown hosts without asking.** `sandbox.network.strictAllowlist` is off, so in manual and acceptEdits mode a host outside the allowlist still prompts, which is how a missing documentation host is found. After a week on the strict sandbox, the hosts that prompted show whether the allowlist is complete enough to turn it on. See [Claude Code managed settings](blueprint/README.md#claude-code-managed-settings). (tracker: M3L-420)
+- **Bring the Secret scan workflow to every repository.** It runs Betterleaks beside Gitleaks, which stays the required check for now. The last rollout step makes a missing `.betterleaks.toml` drift everywhere. See [Secret scan](blueprint/README.md#secret-scan). (tracker: M3L-284)
 
 ## Known limits
 

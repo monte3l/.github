@@ -117,10 +117,20 @@ describe("managed settings: sandbox", () => {
     assert.ok(versionAtLeast(settings.requiredMinimumVersion, "2.1.345"), settings.requiredMinimumVersion);
   });
 
-  it("leaves network.strictAllowlist off until a week on the strict sandbox", () => {
-    // Off for now: an unknown host still prompts outside auto mode. Revisit after a week
-    // on the strict sandbox, and change this test with the README row (tracker: M3L-65).
+  it("leaves network.strictAllowlist off, because it would drop auto mode's per-command hosts", () => {
+    // Decided after the review of the strict sandbox: with it on, every host needs a standing
+    // entry. Change this test with the README row (tracker: M3L-420).
     assert.equal(sandbox.network.strictAllowlist, undefined);
+  });
+
+  it("allows exactly the listed hosts, so the sandbox's network cannot widen quietly", () => {
+    // A listed host is open to every sandboxed command, so shared storage such as
+    // *.blob.core.windows.net stays out: anyone can hold an account there (tracker: M3L-420).
+    assert.deepEqual(sandbox.network.allowedDomains, [
+      "api.github.com", "codeload.github.com", "*.githubusercontent.com",
+      "registry.npmjs.org",
+      "www.bestpractices.dev", "api.reuse.software",
+    ]);
   });
 
   it("blocks startup on a failed settings fetch, so a missing policy is never the fallback", () => {
