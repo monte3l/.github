@@ -358,18 +358,9 @@ report_file "CODEOWNERS" "start from blueprint/files/CODEOWNERS; GitHub asks the
 report_file "security policy" "start from blueprint/files/SECURITY.md, with an absolute advisory URL; the org default has no link, so a repository inheriting it scores 4 on Scorecard's Security-Policy" \
   SECURITY.md .github/SECURITY.md docs/SECURITY.md
 report_file "Gitleaks config" "copy blueprint/files/gitleaks.toml" .gitleaks.toml
-# Only for a repository that already runs the Secret scan workflow, which fails
-# without the file: the others get both in one pull request, and until then a
-# missing file is not drift. The last rollout step drops this condition
-# (tracker: M3L-284).
-check_secret_scan_config() {
-  if grep -q 'BETTERLEAKS_VERSION:' <<<"$workflows_text"; then
-    report_file "Secret scan config" "copy blueprint/files/betterleaks.toml: the Secret scan workflow reads it, and fails without it" .betterleaks.toml
-  else
-    skip "Secret scan config" "no workflow runs Betterleaks yet"
-  fi
-}
-check_secret_scan_config
+# The content is not compared: each repository keeps its own false-alarm filters
+# in the file. `Secret scan check` below asks for the workflow that reads it.
+report_file "Secret scan config" "copy blueprint/files/betterleaks.toml: the Secret scan workflow reads it, and fails without it" .betterleaks.toml
 report_file "line endings" "copy blueprint/files/gitattributes" .gitattributes
 report_file "editor config" "copy blueprint/files/editorconfig" .editorconfig
 report_file "REUSE" "start from blueprint/files/REUSE.toml and add LICENSES/" REUSE.toml
@@ -608,6 +599,10 @@ report_workflow "workflow lint" "copy workflow-templates/workflow-lint.yml, or a
   'actionlint' 'zizmor'
 report_workflow "REUSE check" "copy workflow-templates/reuse.yml, or run reuse lint from a workflow that already runs" \
   'reuse lint|fsfe/reuse-action'
+# The first pattern is the job's name, because that is what a ruleset can require:
+# the workflow's own name is not indented, and a step's name starts with a dash.
+report_workflow "Secret scan check" "copy workflow-templates/secret-scan.yml with blueprint/files/betterleaks.toml, and keep the job name Secret scan" \
+  '^[[:space:]]+name:[[:space:]]*["'\'']?Secret scan["'\'']?[[:space:]]*(#.*)?$' '^[^#]*--config[= ]\.betterleaks\.toml'
 report_workflow "ScanCode check" "copy workflow-templates/scancode.yml with blueprint/files/policies.yml and scancode-config.yml" \
   'aboutcode-org/scancode-action'
 report_workflow "DCO check" "copy workflow-templates/dco.yml, or check Signed-off-by from a workflow that already runs" \

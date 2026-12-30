@@ -3,8 +3,8 @@
 
 // The "Scan for secrets" step of workflow-templates/secret-scan.yml, run with a stub scanner: which commits each
 // event scans, and what the step says for a clean scan, a finding and a scan that failed. The real scanner runs in
-// CI. Also the digest half of the pin parity, and the baseline item, which must stay quiet until a repository
-// runs the workflow.
+// CI. Also the digest half of the pin parity, and the two baseline items: a repository without the workflow, or
+// without its config, is drift.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -148,30 +148,72 @@ test("pin parity checks the digest as well as the version", () => {
   assert.equal(pinProblems({ ...pin, sha256Pattern: undefined }, "f.yml", template).length, 1, "a digest without a pattern");
 });
 
-/** Runs the real baseline item for a repository with these workflows and files. */
-function item(workflows, files) {
+/** Runs the script's own `Secret scan` items for a repository with these workflows and these files (path to text). */
+function items(workflows, files = {}) {
   const lines = read("bin/apply-repo-baseline.sh").split("\n");
   const definition = (name) => {
     const start = lines.findIndex((l) => l.startsWith(`${name}() {`));
     assert.ok(start >= 0, `${name}() is not in the script`);
     return lines.slice(start, lines.findIndex((l, i) => i > start && l === "}") + 1).join("\n");
   };
+  // Every top-level call that names the scan, with its continuation lines, so a condition put around one is seen.
+  const calls = lines.flatMap((l, i) => {
+    if (!/^(report_file|report_workflow) "Secret scan /.test(l)) return [];
+    let end = i;
+    while (lines[end].endsWith("\\")) end += 1;
+    return [lines.slice(i, end + 1).join("\n")];
+  });
+  assert.equal(calls.length, 2, "the config and the workflow are each asked for, with no condition");
   const program = `set -eEuo pipefail
 trap 'exit 3' ERR
-repo=monte3l/x mode=check ok=0 drift=0 skipped=0
-file_content() { [[ " $FILES " == *" $1 "* ]] && echo text; }
-${definition("skip")}
+repo=monte3l/x mode=check ok=0 drift=0
+file_content() { jq -r --arg p "$1" '.[$p] // empty' <<<"$FILES"; }
 ${definition("report_file")}
-${definition("check_secret_scan_config")}
-check_secret_scan_config
-echo "ok=$ok drift=$drift skipped=$skipped"`;
-  const r = spawnSync("bash", ["-c", program], { encoding: "utf8", env: { ...process.env, workflows_text: workflows, FILES: files } });
+${definition("report_workflow")}
+${calls.join("\n")}
+echo "ok=$ok drift=$drift"`;
+  const r = spawnSync("bash", ["-c", program], { encoding: "utf8", env: { ...process.env, workflows_text: workflows, FILES: JSON.stringify(files) } });
   assert.equal(r.status, 0, r.stderr);
-  return r.stdout;
+  return r.stdout.trim().split("\n");
 }
 
-test("the baseline item is drift only where the workflow runs without its config", () => {
-  assert.match(item("name: Gitleaks\n", ""), /^SKIP {3}Secret scan config .*\nok=0 drift=0 skipped=1$/m);
-  assert.match(item(template, ""), /^DRIFT {2}Secret scan config: none of \.betterleaks\.toml\nok=0 drift=1/m);
-  assert.match(item(template, ".betterleaks.toml"), /^OK {5}Secret scan config: \.betterleaks\.toml\nok=1 drift=0/m);
+const starter = { ".betterleaks.toml": read("blueprint/files/betterleaks.toml") };
+const CONFIG_OK = "OK     Secret scan config: .betterleaks.toml";
+const CONFIG_MISSING = "DRIFT  Secret scan config: none of .betterleaks.toml";
+const CHECK_OK = "OK     Secret scan check";
+
+test("a repository with neither the workflow nor its config is drift twice, never a skip", () => {
+  const [config, check, count] = items("name: Gitleaks\n");
+  assert.equal(config, CONFIG_MISSING);
+  assert.match(check, /^DRIFT {2}Secret scan check: no workflow matches /);
+  assert.equal(count, "ok=0 drift=2");
+});
+
+test("a missing workflow is drift when the config is there", () => {
+  const [config, check, count] = items("name: Gitleaks\n", starter);
+  assert.equal(config, CONFIG_OK);
+  assert.match(check, /^DRIFT {2}Secret scan check: /);
+  assert.equal(count, "ok=1 drift=1");
+});
+
+test("a missing config is drift when the workflow is there", () => {
+  assert.deepEqual(items(template), [CONFIG_MISSING, CHECK_OK, "ok=1 drift=1"]);
+});
+
+test("a config with the repository's own filters is not drift", () => {
+  const own = { ".betterleaks.toml": read(".betterleaks.toml") };
+  assert.notEqual(own[".betterleaks.toml"], starter[".betterleaks.toml"], "the example has its own filters");
+  for (const files of [starter, own]) assert.deepEqual(items(template, files), [CONFIG_OK, CHECK_OK, "ok=2 drift=0"]);
+});
+
+test("a workflow a repository changed still counts, unless its job name or its config is gone", () => {
+  const job = /^ {4}name: Secret scan$/m;
+  for (const changed of [template.replace(job, '    name: "Secret scan" # required'), template.replace("--config .betterleaks", "--config=.betterleaks"), `${template}\n# a local note\n`]) {
+    assert.equal(items(changed, starter)[1], CHECK_OK);
+  }
+  // The workflow's own name and a step's name are not what a ruleset requires, and a comment runs nothing.
+  for (const broken of [template.replace(job, "    name: Scan"), template.replace(job, "    # name: Secret scan"), template.replace(job, "    - name: Secret scan"), template.replace("--config .betterleaks.toml", ""), template.replace(/^.*--config .betterleaks/m, "# --config .betterleaks")]) {
+    assert.notEqual(broken, template);
+    assert.match(items(broken, starter)[1], /^DRIFT {2}Secret scan check: /);
+  }
 });
