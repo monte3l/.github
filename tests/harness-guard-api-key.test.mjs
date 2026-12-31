@@ -1,6 +1,6 @@
 // The secret guard reads `API_KEY` as a key whose assigned value is a secret, like `NPM_TOKEN`. A
 // literal is blocked; a reference, a placeholder, an env-name lookup and prose about the key are not.
-// Every value is assembled at run time, so this file carries no token-shaped text for Gitleaks.
+// Every value is assembled at run time, so this file carries no token-shaped text for the secret scan.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";

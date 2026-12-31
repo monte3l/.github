@@ -449,7 +449,6 @@ One row per file or group of files. **Delivery** is one of:
 | This repository's Dependabot | `.github/dependabot.yml` | **Not delivered** | Nothing | Not checked by a script |
 | This repository's verify workflow | `.github/workflows/verify.yml` | **Not delivered**. Produces the `verify` check here | Nothing | Runs on every pull request |
 | This repository's dependency review | `.github/workflows/dependency-review.yml`, `.github/dependency-review-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
-| This repository's Gitleaks | `.github/workflows/gitleaks.yml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand. Not a required check |
 | This repository's Secret scan | `.github/workflows/secret-scan.yml`, `.betterleaks.toml` | **Not delivered** | Nothing | Runs on every pull request, weekly, and on demand |
 | This repository's DCO and commit lint | `.github/workflows/dco.yml`, `.github/workflows/commit-lint.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's REUSE, workflow lint and Scorecard | `.github/workflows/reuse.yml`, `workflow-lint.yml`, `scorecard.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |

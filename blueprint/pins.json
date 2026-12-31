@@ -5,7 +5,7 @@
     "upstream": "gitleaks/gitleaks",
     "tagPrefix": "v",
     "pattern": "GITLEAKS_VERSION: \"{version}\"",
-    "files": [".github/workflows/gitleaks.yml", "workflow-templates/gitleaks.yml"]
+    "files": ["workflow-templates/gitleaks.yml"]
   },
   {
     "name": "betterleaks",

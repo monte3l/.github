@@ -630,8 +630,8 @@ repository `paths` value. `bin/template-sync.mjs` stops with exit 2 on the same
 malformed values.
 
 Most copies are custom on purpose. `m3l-design`'s `.gitattributes` keeps bytes
-exact for its checksums, and `m3l-prompt-optimizer`'s gitleaks config allows its
-fake test keys. A custom copy is never a finding and never overwritten (a
+exact for its checksums, and `m3l-prompt-optimizer`'s `.betterleaks.toml` allows
+one known false alarm. A custom copy is never a finding and never overwritten (a
 lagging one is only counted). Only a copy that strictly equals an older
 version of the starter is refreshed, and only at a path `sync.json` lists,
 under `starters` or in the repository's own
@@ -842,8 +842,8 @@ whether the last run succeeded, as the `env-janitor:` items in
 > reference the two secrets, and the script reports any other workflow that
 > does, and any organization secret of the same name still shared with the
 > repository.
-> The organization secrets that are shared on purpose, and the review that
-> controls them, are recorded in this repository's `SECURITY.md` under
+> The organization secrets that are still shared, and why that risk is
+> accepted, are recorded in this repository's `SECURITY.md` under
 > "Accepted: organization secrets".
 
 To rotate the App's key, generate a new one in the App's settings, then run
@@ -1590,8 +1590,8 @@ whose copy is custom is never touched.
 These guards are local, best-effort checks on the command or the text Claude
 Code is about to run, not a security boundary. They read the command line, so a
 command built at run time (a variable, a sourced script) or a secret split over
-several lines can get past them; the signed-commits ruleset, Gitleaks and the DCO
-check are what hold. A change to what a guard detects goes through the starter,
+several lines can get past them; the signed-commits ruleset, `Secret scan` and
+the DCO check are what hold. A change to what a guard detects goes through the starter,
 so every copy gets it.
 
 What the guards read, so a change to them can be judged:
