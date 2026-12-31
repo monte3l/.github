@@ -354,7 +354,7 @@ test("check flags an environment that is not limited to main", () => {
 });
 
 test("a name that is not in blueprint/env-secrets.json is refused before any call", () => {
-  const r = run({}, ["set", "GITLEAKS_LICENSE"], VALUE);
+  const r = run({}, ["set", "NOT_LISTED"], VALUE);
   assert.equal(r.status, 2);
   assert.match(r.err, /not listed in blueprint\/env-secrets\.json/);
   assert.equal(r.log, "");

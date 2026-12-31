@@ -18,7 +18,7 @@ sources:
 
 **Status:** Decision · **Reviewed:** 2026-11-19
 
-Two kinds of value go stale without anything noticing. Tool versions pinned by hand, such as the Gitleaks version, the actionlint image and the zizmor version, are not read by Dependabot. Sources other people own, such as the OpenSSF Scorecard checks the standard follows and the recipes Anthropic publishes, change on someone else's schedule. A weekly job in `freshness.yml` watches each and keeps one issue per concern.
+Two kinds of value go stale without anything noticing. Tool versions pinned by hand, such as the Betterleaks version, the actionlint image and the zizmor version, are not read by Dependabot. Sources other people own, such as the OpenSSF Scorecard checks the standard follows and the recipes Anthropic publishes, change on someone else's schedule. A weekly job in `freshness.yml` watches each and keeps one issue per concern.
 
 ## Hand-pinned versions
 

@@ -83,7 +83,7 @@ eq("500 KB of slashes after a site is trimmed in under 1 s", time(() => render("
 
 // The job names a required check depends on. A refresh that changes this set would stop a check `main` waits for.
 const wf = (body) => `name: x\non: push\njobs:\n${body}`;
-eq("job names are collected and sorted", jobNames(wf("  a:\n    name: Gitleaks\n    runs-on: x\n  b:\n    name: 'DCO sign-off'\n")), ["DCO sign-off", "Gitleaks"]);
+eq("job names are collected and sorted", jobNames(wf("  a:\n    name: Secret scan\n    runs-on: x\n  b:\n    name: 'DCO sign-off'\n")), ["DCO sign-off", "Secret scan"]);
 eq("a job without a name has none", jobNames(wf("  a:\n    runs-on: x\n")), []);
 eq("a step name is not a job name", jobNames("name: top\njobs:\n  a:\n    name: A\n    steps:\n      - name: step\n"), ["A"]);
 eq("a name after the jobs block is not a job name", jobNames("jobs:\n  a:\n    name: A\npermissions: {}\n    name: nope\n"), ["A"]);
@@ -130,16 +130,16 @@ eq("a config without starters has only workflows", names(unitsFor({ templates: {
 
 console.log("--- findings keep their wording");
 eq("a workflow reads as it always did", describeStale({ repo: "m3l-x", template: "dco", kind: "workflow", path: ".github/workflows/dco.yml", back: 1 }), "m3l-x: dco.yml is 1 version behind its template");
-eq("a starter names its path and says starter", describeStale({ repo: "m3l-x", template: "gitleaks.toml", kind: "starter", path: ".gitleaks.toml", back: 2 }), "m3l-x: .gitleaks.toml is 2 versions behind its starter");
+eq("a starter names its path and says starter", describeStale({ repo: "m3l-x", template: "betterleaks.toml", kind: "starter", path: ".betterleaks.toml", back: 2 }), "m3l-x: .betterleaks.toml is 2 versions behind its starter");
 
 console.log("--- a starter is compared like a workflow: only a strict match with an older version is stale");
-const g1 = "# Gitleaks config\n[extend]\nuseDefault = true\n";
+const g1 = "# Scanner config\n[extend]\nuseDefault = true\n";
 const g2 = `${g1}\n[[rules]]\nid = "x"\n`;
 eq("an untouched older starter is STALE", classify(g1, g2, [g1]), { state: "STALE", back: 1 });
 eq("the current starter is IDENTICAL", classify(g2, g2, [g1]).state, "IDENTICAL");
 eq("an older starter plus a person's allowlist is CUSTOM, never overwritten", classify(`${g1}[[allowlists]]\nregexes = ["fake"]\n`, g2, [g1]).state, "CUSTOM");
-eq("an older starter with an edited comment is CUSTOM", classify(g1.replace("# Gitleaks config", "# ours"), g2, [g1]).state, "CUSTOM");
-eq("only a comment differing from the current starter is EQUIVALENT", classify(g2.replace("# Gitleaks config", "# other words"), g2).state, "EQUIVALENT");
+eq("an older starter with an edited comment is CUSTOM", classify(g1.replace("# Scanner config", "# ours"), g2, [g1]).state, "CUSTOM");
+eq("only a comment differing from the current starter is EQUIVALENT", classify(g2.replace("# Scanner config", "# other words"), g2).state, "EQUIVALENT");
 eq("a starter with no history cannot be stale", classify(g1, g2, []).state, "CUSTOM");
 
 console.log("--- a refresh keeps the repository's own SPDX header (a repository that checks its headers inline fails without it)");

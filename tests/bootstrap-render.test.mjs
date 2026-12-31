@@ -123,7 +123,7 @@ assert.equal(noSite.project.site, undefined);
 assert.ok(!out.files.some((f) => /docs\.config\.mjs|tools\/deploy|workflows\/docs|environments/.test(f.to)), "no docs-site file and no environment cleanup is written");
 assert.ok(text(dated, "README.md").includes("](CONTRIBUTING.md)"), "the README links the repository's own CONTRIBUTING");
 assert.ok(text(dated, ".github/dependency-review-config.yml").includes("allow-dependencies-licenses: []"), "the dependency-review config is the empty list");
-assert.deepEqual(dated.orgSecrets, ["GITLEAKS_LICENSE"]);
+assert.deepEqual(dated.orgSecrets, [], "a new repository is shared no organization secret");
 // the sync entry matches the shape sync.json uses
 assert.equal(out.syncEntry, '"m3l-plugins": { "flags": [] }');
 console.log("BOOTSTRAP RENDER BEHAVES");

@@ -12,7 +12,7 @@ What this repository intends to do, and not do, over roughly the next year. It l
 
 ## Next 12 months
 
-- **Remove Gitleaks.** Every repository requires the Secret scan check, run by Betterleaks, so Gitleaks has no job left. Its workflow and config leave each repository in turn. See [Secret scan](blueprint/README.md#secret-scan). (tracker: M3L-285)
+- **Remove the last Gitleaks copies.** The organization scans with Betterleaks, and this repository no longer offers Gitleaks. The `m3l-groundwork` starter packs still do, and the `customize` skill here is a copy from them. See [Secret scan](blueprint/README.md#secret-scan). (tracker: M3L-187)
 
 ## Known limits
 

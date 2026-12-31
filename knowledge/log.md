@@ -181,3 +181,7 @@ One source card, read from the GitHub API. The freshness page lists the registry
 ## [2026-12-29] ingest | Opus 5.6 and Sonnet 5.6
 
 Four new cards: the 5.6 prompting guides, and new readings of the models overview and Claude Code's model configuration. The page on Claude models now starts from Opus 5.6, and its other sources were re-read, so its `reviewed` date moved (M3L-412). Claude Code's model page was read in part, and its card says which parts. The claim check ran only on the claims with new text: 30 of 33 were supported, and the 3 partial ones were fixed and checked again. `claims-check.json` still holds the last full run.
+
+## [2026-12-31] lint | Gitleaks is retired
+
+The pages on secret scanning, template sync and pinned tools now say that the move to Betterleaks is done and that the Gitleaks template is gone (M3L-185). No source was read again, the claim check was not run, and no `reviewed` date was changed.

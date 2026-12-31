@@ -238,9 +238,8 @@ describe("the template and the blueprint", () => {
     assert.equal(read(".github/workflows/dependabot-automerge.yml"), template.replaceAll("$default-branch", "main"));
   });
 
-  // Gitleaks is no longer required, but its template keeps the trigger until it is retired.
   it("every required-check template listens to merge_group", () => {
-    for (const name of ["verify", "dco", "commit-lint", "gitleaks", "secret-scan", "dependency-review"]) {
+    for (const name of ["verify", "dco", "commit-lint", "secret-scan", "dependency-review"]) {
       assert.match(read(`workflow-templates/${name}.yml`), /^ {2}merge_group:$/m, name);
     }
   });
@@ -257,7 +256,7 @@ describe("the template and the blueprint", () => {
   });
 
   it("the PR-only checks skip their work in the merge queue but still report", () => {
-    for (const name of ["dco", "commit-lint", "gitleaks", "secret-scan", "dependency-review"]) {
+    for (const name of ["dco", "commit-lint", "secret-scan", "dependency-review"]) {
       const text = read(`workflow-templates/${name}.yml`);
       assert.match(text, /- name: Pass in the merge queue\n\s+if: github\.event_name == 'merge_group'/, name);
       const steps = text.slice(text.indexOf("    steps:\n")).split(/\n {6}- /).slice(2);

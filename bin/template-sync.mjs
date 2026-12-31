@@ -15,7 +15,7 @@
  * template's git history. With --write it also writes, into the local directory
  * DIR only, the current template for each STALE managed copy of that one
  * repository, at the path the repository keeps it at (`DIR/.github/workflows/NAME.yml`,
- * `DIR/.gitleaks.toml`, ...). Nothing else is written and nothing is sent:
+ * `DIR/.betterleaks.toml`, ...). Nothing else is written and nothing is sent:
  * `bin/template-sync-pr.sh` commits what is there, and only at a path `sync.json` names.
  * The file is the template with its action pins, not the repository's: a pin can
  * be tied to an input in the same file (zizmor-action and its `version:`), so a

@@ -43,11 +43,11 @@ Include the affected version, the steps to reproduce and the impact you think it
 
 ## Dependency and code-scanning findings
 
-Dependency Review fails a pull request that adds a dependency with a high or critical known vulnerability or a license outside the allow-list. CodeQL fails it on a new alert of error severity or critical or high security severity. Gitleaks scans for secrets.
+Dependency Review fails a pull request that adds a dependency with a high or critical known vulnerability or a license outside the allow-list. CodeQL fails it on a new alert of error severity or critical or high security severity. Secret scan (Betterleaks) looks for committed secrets.
 
 ## Secrets
 
-A secret this repository uses is listed here, so a reader can see what a leaked copy would reach and when it expires. Keep a secret in an environment limited to `main`, not in the repository's or the organization's secrets: only a job running on `main` can then read it. The organization shares one Actions secret, `GITLEAKS_LICENSE`, and the Dependabot auto-merge App's keys, `DEPENDABOT_APP_CLIENT_ID` and `DEPENDABOT_APP_PRIVATE_KEY`. Those two are Dependabot secrets, which only a run that Dependabot starts can read and no environment can hold. The release App's keys are secrets of the `release` environment, set with `bin/env-secrets.sh set NAME` in `monte3l/.github`, and each repository holds its own copy.
+A secret this repository uses is listed here, so a reader can see what a leaked copy would reach and when it expires. Keep a secret in an environment limited to `main`, not in the repository's or the organization's secrets: only a job running on `main` can then read it. The only secrets the organization shares with this repository are the Dependabot auto-merge App's keys, `DEPENDABOT_APP_CLIENT_ID` and `DEPENDABOT_APP_PRIVATE_KEY`. They are Dependabot secrets, which only a run that Dependabot starts can read and no environment can hold. The release App's keys are secrets of the `release` environment, set with `bin/env-secrets.sh set NAME` in `monte3l/.github`, and each repository holds its own copy.
 
 | Secret | Scope | Reaches | Expiry | Next rotation | Owner |
 | --- | --- | --- | --- | --- | --- |

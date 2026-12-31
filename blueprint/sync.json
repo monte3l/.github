@@ -10,7 +10,6 @@
     "dependency-review": "managed",
     "environments": "managed",
     "failure-notice": "managed",
-    "gitleaks": "managed",
     "labeler": "managed",
     "release": "unmanaged",
     "release-queue": "managed",
@@ -40,12 +39,6 @@
       "mode": "managed",
       "paths": [
         ".gitattributes"
-      ]
-    },
-    "gitleaks.toml": {
-      "mode": "managed",
-      "paths": [
-        ".gitleaks.toml"
       ]
     },
     "betterleaks.toml": {

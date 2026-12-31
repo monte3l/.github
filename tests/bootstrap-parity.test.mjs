@@ -85,7 +85,8 @@ has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "notes.jso
 has(await run(({ data }) => data.options.push("public")), "is not an option");
 has(await run(({ data }) => { data.orgSecrets = "x"; }), "\"orgSecrets\" must be an array");
 has(await run(({ data }) => data.orgSecrets.push("lower")), "is not a secret name or {name, requires}");
-has(await run(({ data }) => data.orgSecrets.push("GITLEAKS_LICENSE")), "lists a secret twice");
+has(await run(({ data }) => data.orgSecrets.push("SHARED", "SHARED")), "lists a secret twice");
+assert.deepEqual(await run(({ data }) => { data.orgSecrets = []; }), [], "an empty list of organization secrets is fine");
 has(await run(({ data }) => { data.templates[0].todo = ""; }), "\"todo\" must be a non-empty line");
 has(await run(({ data }) => data.starters.push({ from: "LICENSE", to: "L2", todo: 5 })), "\"todo\" must be a non-empty line");
 assert.deepEqual(await run(({ data }) => { data.templates[0].requires = "public"; }), [], "public is a declared condition");
@@ -104,7 +105,7 @@ has(await run(({ data }) => { data.todos = "x"; }), "\"todos\" must be an array"
 has(await run(({ data }) => data.orgSecrets.push({ name: "OTHER", requires: "cloud" })), "neither \"kind\", \"public\" nor a declared option");
 has(await run(({ data }) => data.orgSecrets.push({ name: "bad" })), "is not a secret name or {name, requires}");
 has(await run(({ data }) => data.orgSecrets.push({ name: "OTHER", extra: 1 })), "is not a secret name or {name, requires}");
-has(await run(({ data }) => data.orgSecrets.push({ name: "GITLEAKS_LICENSE", requires: "claude" })), "lists a secret twice");
+has(await run(({ data }) => data.orgSecrets.push("SHARED", { name: "SHARED", requires: "claude" })), "lists a secret twice");
 assert.deepEqual(await run(({ data }) => data.orgSecrets.push({ name: "OTHER", requires: "claude" })), [], "a conditional secret is fine");
 has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L3", requires: "claude" }, { from: "LICENSE", to: "L3", requires: "!claude" }, { from: "LICENSE", to: "L3", requires: "claude" }); }), "both write L3");
 has(await run(({ data }) => { data.starters.push({ from: "LICENSE", to: "L3", requires: "claude" }, { from: "LICENSE", to: "L3", requires: "!claude" }, { from: "LICENSE", to: "L3", requires: "!claude" }); }), "both write L3");
