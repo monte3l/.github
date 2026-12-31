@@ -109,12 +109,9 @@ it is forgotten.
 > [!NOTE]
 > This section describes the `monte3l/.github` repository itself.
 
-`GITLEAKS_LICENSE` is the one organization Actions secret, shared with every
-repository of the organization. No workflow of this repository uses it any more,
-but it exists until an owner deletes it. Until then, anyone with write access can
-read it from a workflow on a branch they push, before any approval, so review does
-not protect it. The risk is accepted because it is a license for the Gitleaks
-action and authenticates to nothing else.
+The organization has no Actions secret left. One would reach every workflow of the
+repositories it is shared with, on any branch and before any approval, so review
+would not protect it.
 
 What review controls is what reaches `main`, where the environment secrets above
 can be read: `.github/CODEOWNERS` asks both owners to review every path, and the
