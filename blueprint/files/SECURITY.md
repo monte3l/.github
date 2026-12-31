@@ -43,7 +43,7 @@ Include the affected version, the steps to reproduce and the impact you think it
 
 ## Dependency and code-scanning findings
 
-Dependency Review fails a pull request that adds a dependency with a high or critical known vulnerability or a license outside the allow-list. CodeQL fails it on a new alert of error severity or critical or high security severity. The `main` ruleset then blocks the merge. GitHub [does not apply that rule](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations) to a Dependabot pull request that CodeQL default setup analyzes, or to a merge queue group. Secret scan (Betterleaks) looks for committed secrets.
+Dependency Review fails a pull request that adds a dependency with a high or critical known vulnerability or a license outside the allow-list. CodeQL fails it on a new alert of error severity or critical or high security severity. The `main` ruleset then blocks the merge. GitHub [does not apply its code-scanning rule](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations) to a Dependabot pull request that CodeQL default setup analyzes, or to a merge queue group. Secret scan (Betterleaks) looks for committed secrets.
 
 ## Secrets
 
