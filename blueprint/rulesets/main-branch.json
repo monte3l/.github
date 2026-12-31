@@ -77,7 +77,7 @@
             "integration_id": 15368
           },
           {
-            "context": "Gitleaks",
+            "context": "Secret scan",
             "integration_id": 15368
           },
           {
