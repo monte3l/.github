@@ -100,7 +100,7 @@ it is forgotten.
 
 | Check | Score | Review by | Why it stays |
 | ----- | ----- | --------- | ------------ |
-| Branch-Protection | 8 | 2027-12-01 | The next tier asks for two approvals and a code-owner review. The organization has two members, so a PR has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Code-owner review is off because the Dependabot auto-merge App cannot be a code owner, and its approval must count for a patch or minor update. The ruleset does require one approval, approval of the last push, stale-review dismissal, resolved review threads, the required checks, no new CodeQL alert of error severity or of high or critical security severity, and signed commits, and it blocks force-pushes and deletion. A branch need not be up to date itself: a merge queue tests each PR on top of `main`, which Scorecard counts as the same protection |
+| Branch-Protection | 8 | 2027-12-01 | The next tier asks for two approvals and a code-owner review. The organization has two members, so a PR has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Code-owner review is off because the Dependabot auto-merge App cannot be a code owner, and its approval must count for a patch or minor update. The ruleset does require one approval, approval of the last push, stale-review dismissal, resolved review threads, the required checks, no new CodeQL alert of error severity or of high or critical security severity (GitHub does not apply this one to a Dependabot pull request that default setup analyzes), and signed commits, and it blocks force-pushes and deletion. A branch need not be up to date itself: a merge queue tests each PR on top of `main`, which Scorecard counts as the same protection |
 | Fuzzing | 0 | 2027-12-01 | Not applicable. The repository holds Markdown, JSON, and bash and Node scripts that call `gh` and read other repositories' files. It has no service or library API for anyone to fuzz, and the scripts run in CI on inputs from the organization's own repositories |
 | CII-Best-Practices | 0 | 2027-12-01 | Not applicable. This is a community-health and configuration repository that publishes no releases. The code repositories register for the badge instead |
 
@@ -109,12 +109,9 @@ it is forgotten.
 > [!NOTE]
 > This section describes the `monte3l/.github` repository itself.
 
-`GITLEAKS_LICENSE` is the one organization Actions secret, shared with every
-repository of the organization. No workflow of this repository uses it any more,
-but it exists until an owner deletes it. Until then, anyone with write access can
-read it from a workflow on a branch they push, before any approval, so review does
-not protect it. The risk is accepted because it is a license for the Gitleaks
-action and authenticates to nothing else.
+The organization has no Actions secret left. One would reach every workflow of the
+repositories it is shared with, on any branch and before any approval, so review
+would not protect it.
 
 What review controls is what reaches `main`, where the environment secrets above
 can be read: `.github/CODEOWNERS` asks both owners to review every path, and the
