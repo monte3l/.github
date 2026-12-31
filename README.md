@@ -153,7 +153,7 @@ Two further limits on files that are inherited:
 | `verify` | The repository's own workflow. No template provides it |
 | `Dependency Review` | The `dependency-review` template. Its job `name:` must stay `Dependency Review`. It reads `.github/dependency-review-config.yml`, a starter in `blueprint/files/`, and fails without it |
 | `Secret scan` | The `secret-scan` template. Its job `name:` must stay `Secret scan`. It reads `.betterleaks.toml`, a starter in `blueprint/files/`, and fails without it |
-| `CodeQL` (merge protection, not a required check) | Code scanning default setup, enabled by an owner. It never reports on a merge-queue commit, so the ruleset's `code_scanning` rule gates the pull request instead |
+| `CodeQL` (merge protection, not a required check) | Code scanning default setup, enabled by an owner. It never reports on a merge-queue commit, so the ruleset's `code_scanning` rule gates the pull request instead. GitHub [does not apply that rule](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations) to a Dependabot pull request |
 | `DCO sign-off` | The `dco` template. Its job `name:` must stay `DCO sign-off`, and it must not filter by path, or a pull request that skips it can never merge |
 | `Commit lint` | The `commit-lint` template. Its job `name:` must stay `Commit lint`, and it must not filter by path. It is a plain template and not a reusable workflow, because a required check from a reusable workflow is reported as `<caller job> / <called job>` |
 
