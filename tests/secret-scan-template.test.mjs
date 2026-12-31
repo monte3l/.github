@@ -189,6 +189,11 @@ test("a repository with neither the workflow nor its config is drift twice, neve
   assert.equal(count, "ok=0 drift=2");
 });
 
+test("the baseline asks for no Gitleaks file, so a repository that removed it is not drift", () => {
+  const code = read("bin/apply-repo-baseline.sh").split("\n").filter((line) => !/^\s*#/.test(line)).join("\n");
+  assert.doesNotMatch(code, /gitleaks/i);
+});
+
 test("a missing workflow is drift when the config is there", () => {
   const [config, check, count] = items("name: Gitleaks\n", starter);
   assert.equal(config, CONFIG_OK);

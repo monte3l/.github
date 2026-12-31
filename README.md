@@ -177,7 +177,7 @@ repository and, only with `--apply`, writes it.
 - **Matched by name:** a ruleset is found by `name`. Renaming one in a file
   creates a second ruleset on the next `--apply`.
 - **Reported, never applied:** the repository standard in `blueprint/README.md`.
-  Files: `CODEOWNERS`, `SECURITY.md`, Gitleaks config, Secret scan config, `.gitattributes`,
+  Files: `CODEOWNERS`, `SECURITY.md`, Secret scan config, `.gitattributes`,
   `.editorconfig`, `REUSE.toml`, `dependabot.yml`, the dependency-review
   config. Workflow controls, found by
   their content and not by file name: workflow lint, REUSE check, Secret scan
@@ -384,7 +384,7 @@ One row per file or group of files. **Delivery** is one of:
 | Claude template card | `workflow-templates/claude.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Dependency Review workflow | `workflow-templates/dependency-review.yml` | **Template** | Copy it, with `.github/dependency-review-config.yml` from `blueprint/files/`: the workflow fails without it. Its job name `Dependency Review` is a required check | Job name matched by hand (see [Parity check](#parity-check)). Script: `dependency review config` |
 | Dependency Review card | `workflow-templates/dependency-review.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Gitleaks workflow | `workflow-templates/gitleaks.yml` | **Template** | Copy it. Not a required check. The organization secret `GITLEAKS_LICENSE` must be shared with the repository, or its job fails | Secret visibility checked by hand |
+| Gitleaks workflow | `workflow-templates/gitleaks.yml` | **Template** | Nothing: `Secret scan` replaces it, and it is being removed. Where it still runs, the organization secret `GITLEAKS_LICENSE` must be shared with the repository, or its job fails | Secret visibility checked by hand |
 | Gitleaks card | `workflow-templates/gitleaks.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Secret scan workflow | `workflow-templates/secret-scan.yml` | **Template** | Copy it, with `.betterleaks.toml` from `blueprint/files/`: the workflow fails without it. Its job name `Secret scan` is a required check, and it needs no secret | Script: `Secret scan config`, `Secret scan check` |
 | Secret scan card | `workflow-templates/secret-scan.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
@@ -427,7 +427,7 @@ One row per file or group of files. **Delivery** is one of:
 | Design re-sync | `.github/workflows/design-resync.yml`, `bin/design-resync-pr.sh` | **Not delivered**. Runs here on `m3l-design`'s `release-published` dispatch and opens a pull request in each repository listed under `consumers` | Review and merge each pull request | shellcheck and actionlint in `verify.yml`, zizmor in `workflow-lint.yml` |
 | Descriptions and topics | `blueprint/projects.json` | **Checked** | Set them with `gh repo edit`; the script prints the command | Script: `repository description`, `repository topics` |
 | Organization details | `blueprint/org.json` | **Not delivered**. An Owner sets them in the organization settings | Nothing | Not checked by a script. `gh api orgs/monte3l` shows the live values |
-| Repository standard files | `blueprint/files/` (`gitleaks.toml`, `betterleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository | Commit its own copy of each | Script: `Gitleaks config`, `Secret scan config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
+| Repository standard files | `blueprint/files/` (`betterleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository. `gitleaks.toml` is still there and is not checked, because Gitleaks is being removed | Commit its own copy of each | Script: `Secret scan config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
 | Environment cleanup policy | `blueprint/files/environments.json` | **Not delivered**. A starting point | Copy it to `.github/environments.json` with the environments workflow, see [Environment cleanup](blueprint/README.md#environment-cleanup) | Script: the `env-janitor:` items |
 | `CODEOWNERS` | `.github/CODEOWNERS` | **Checked** | Keep its own (never inherited) | Script: `CODEOWNERS` |
 | README skeleton | `blueprint/files/README.md` | **Not delivered**. A starting point, copied by `bin/new-repo.sh` or by hand | Copy it and fill it in | Not checked by a script |
@@ -455,7 +455,7 @@ One row per file or group of files. **Delivery** is one of:
 | This repository's REUSE, workflow lint and Scorecard | `.github/workflows/reuse.yml`, `workflow-lint.yml`, `scorecard.yml` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | This repository's ScanCode | `.github/workflows/scancode.yml`, `policies.yml`, `scancode-config.yml` | **Not delivered** | Nothing | Runs on every pull request |
 | This repository's labeler and environments | `.github/workflows/labeler.yml`, `environments.yml`, `.github/labeler.yml`, `.github/environments.json` | **Not delivered** | Nothing | The script, run against `monte3l/.github` |
-| This repository's repository-standard files | `.gitleaks.toml`, `.gitattributes`, `.editorconfig`, `REUSE.toml`, `LICENSES/MIT.txt` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
+| This repository's repository-standard files | `.gitattributes`, `.editorconfig`, `REUSE.toml`, `LICENSES/MIT.txt` | **Not delivered** | Nothing | Script, run against `monte3l/.github` |
 | Agent tooling | `.claude/` (settings, hooks, the `template-invariants-reviewer` agent, and skills such as `org-drift` and `knowledge`) | **Not delivered**. For this repository only | Nothing | Not checked by a script. `/org-drift` runs the script across the organization |
 | Agent guidance | `CLAUDE.md` | **Not delivered** | Nothing | Not checked by a script |
 | License | `LICENSE` | **Not delivered**. Never inherited | Nothing | Not checked by a script |
