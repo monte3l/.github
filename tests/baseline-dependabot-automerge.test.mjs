@@ -238,7 +238,7 @@ describe("the template and the blueprint", () => {
     assert.equal(read(".github/workflows/dependabot-automerge.yml"), template.replaceAll("$default-branch", "main"));
   });
 
-  // Gitleaks is no longer required, but a repository whose live ruleset still asks for it needs its answer in the queue.
+  // Gitleaks is no longer required, but its template keeps the trigger until it is retired.
   it("every required-check template listens to merge_group", () => {
     for (const name of ["verify", "dco", "commit-lint", "gitleaks", "secret-scan", "dependency-review"]) {
       assert.match(read(`workflow-templates/${name}.yml`), /^ {2}merge_group:$/m, name);

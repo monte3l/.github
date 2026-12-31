@@ -357,7 +357,6 @@ report_file "CODEOWNERS" "start from blueprint/files/CODEOWNERS; GitHub asks the
   .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS
 report_file "security policy" "start from blueprint/files/SECURITY.md, with an absolute advisory URL; the org default has no link, so a repository inheriting it scores 4 on Scorecard's Security-Policy" \
   SECURITY.md .github/SECURITY.md docs/SECURITY.md
-report_file "Gitleaks config" "copy blueprint/files/gitleaks.toml" .gitleaks.toml
 # The content is not compared: each repository keeps its own false-alarm filters
 # in the file. `Secret scan check` below asks for the workflow that reads it.
 report_file "Secret scan config" "copy blueprint/files/betterleaks.toml: the Secret scan workflow reads it, and fails without it" .betterleaks.toml
