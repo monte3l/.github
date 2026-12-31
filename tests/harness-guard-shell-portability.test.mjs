@@ -389,7 +389,7 @@ describe("guard-shell-portability: excluded commands that stay sandboxed on macO
       ["git push -u origin b > push.log", "git push"],
       ["npm test && git push", "git push"],
       ["/usr/bin/git push origin HEAD", "git push"],
-      ["git worktree add ../x && git push", "git push"],
+      ["git worktree move a b && git push", "git push"],
     ]) {
       const found = problems(bad, MAC_ZSH).join("\n");
       assert.match(found, new RegExp(`\`${kind}\` stays sandboxed`), bad);
@@ -405,6 +405,9 @@ describe("guard-shell-portability: excluded commands that stay sandboxed on macO
       "git commit -s -m 'a > b'",
       "git add a && git commit -s -m x",
       "git fetch && git push",
+      "git fetch && git worktree add ../x origin/main",
+      "podman ps && gh pr view 1",
+      "limactl list && gh pr view 1",
       "gh pr view 1 && git push",
       "git status | head -1",
       "git log --oneline > log.txt",
@@ -478,10 +481,10 @@ describe("guard-shell-portability: the exclusion list", () => {
       .filter((c) => c.startsWith("git "))
       .map((c) => c.split(" ")[1]);
     assert.deepEqual([...new Set(fromSettings)].sort(), [...EXCLUDED_GIT].sort());
-    // `worktree` is excluded only as these two actions, and the hook knows that.
+    // `worktree` is excluded only as these three actions, and the hook knows that.
     const worktree = managed.sandbox.excludedCommands.filter((c) => c.startsWith("git worktree"));
-    assert.deepEqual(worktree.sort(), ["git worktree prune", "git worktree remove *"]);
-    for (const head of ["gh", "docker"]) assert.ok(managed.sandbox.excludedCommands.includes(`${head} *`), head);
+    assert.deepEqual(worktree.sort(), ["git worktree add *", "git worktree prune", "git worktree remove *"]);
+    for (const head of ["gh", "docker", "podman", "limactl"]) assert.ok(managed.sandbox.excludedCommands.includes(`${head} *`), head);
   });
 });
 

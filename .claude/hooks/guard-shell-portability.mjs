@@ -287,8 +287,10 @@ export const EXCLUDED_GIT = new Set([
 ]);
 /** The excluded git subcommands that reach a remote, so they fail inside the sandbox. */
 const NETWORK_GIT = new Set(["push", "fetch", "pull"]);
-/** The other heads the managed exclusions name (`gh *`, `docker *`). */
-const EXCLUDED_HEADS = new Set(["gh", "docker"]);
+/** The other heads the managed exclusions name (`gh *`, `docker *`, `podman *`, `limactl *`). */
+const EXCLUDED_HEADS = new Set(["gh", "docker", "podman", "limactl"]);
+/** The `git worktree` actions they name; every other one stays sandboxed. */
+const EXCLUDED_WORKTREE = new Set(["add", "remove", "prune"]);
 const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"]);
 
 /** The subcommand of a git call, past its global options. */
@@ -302,7 +304,7 @@ function gitSubcommand(words, h) {
 }
 
 /**
- * What a simple command is, for the sandbox exclusions: `gh`, `docker`, `git SUB` for an excluded
+ * What a simple command is, for the sandbox exclusions: a head such as `gh`, `git SUB` for an excluded
  * subcommand, or null when no exclusion names it.
  */
 export function excludedKind(words) {
@@ -313,10 +315,9 @@ export function excludedKind(words) {
   if (head.value === "git") {
     const sub = gitSubcommand(words, h);
     if (sub === "worktree") {
-      // Only `git worktree remove *` and `git worktree prune` are excluded.
       const k = words.findIndex((w, i) => i > h && w.value === "worktree");
       const action = words[k + 1]?.value;
-      return action === "remove" || action === "prune" ? `git worktree ${action}` : null;
+      return EXCLUDED_WORKTREE.has(action) ? `git worktree ${action}` : null;
     }
     if (EXCLUDED_GIT.has(sub)) return `git ${sub}`;
   }
@@ -549,7 +550,7 @@ export function findProblems(command, { shell = "", platform = "", cwd = "", uns
     }
   }
 
-  // The sandbox exclusions (`gh *`, the git commands, `docker *`) take a call out of the sandbox only
+  // The sandbox exclusions (the git commands and EXCLUDED_HEADS) take a call out of the sandbox only
   // when every command of it matches one, and a `cd`, a redirect, a substitution or a subshell keeps
   // it sandboxed even then (Anthropic: "Configure the sandboxed Bash tool" and the settings
   // reference). Inside the sandbox on macOS, Go's certificate check fails on com.apple.trustd.agent
