@@ -50,7 +50,7 @@ It is never for convenience, or to merge something the other owner declined.
 Access covers membership of the organization, a repository role, an environment reviewer, a GitHub App installation, and any credential.
 
 - **Two-factor authentication is required** for every account with write access: an authenticator app, a passkey or a hardware key. SMS alone is not accepted. This is the rule, and an owner checks the organization's setting for it every quarter.
-- **Granting.** Only an owner grants access, and the other owner agrees first. Access starts at `triage`, moves to `write` after accepted contributions, and to `admin` or ownership only for a co-maintainer. Write access counts as access to secrets, because a workflow run from a branch can reach them.
+- **Granting.** Only an owner grants access, and the other owner agrees first. Access starts at `triage`, moves to `write` after accepted contributions, and to `admin` or ownership only for a co-maintainer. Write access counts as access to secrets, because a workflow run from a branch can reach the organization's and the repository's Actions secrets. It cannot reach a secret of an environment limited to `main`.
 - **Review.** Access is reviewed every year, and at once when a role changes. A collaborator inactive for 12 months is reduced to `triage` or removed.
 - **Leaving.** When someone leaves or loses a role, an owner works through a private checklist that covers the organization, repositories, environments, Apps, secrets, signing keys, `CODEOWNERS` entries and their copy of the emergency kit. The secrets they could read are rotated.
 - **Credentials** are never shared in a message or a file.
