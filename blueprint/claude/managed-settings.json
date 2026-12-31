@@ -49,12 +49,25 @@
       "git mv *",
       "git cherry-pick *",
       "git revert *",
+      "git worktree add *",
       "git worktree remove *",
       "git worktree prune",
       "gh *",
-      "docker *"
+      "docker *",
+      "podman *",
+      "limactl *"
     ],
     "filesystem": {
+      "allowWrite": [
+        "/run/user/1001/pnpm-store-operation-locks-1001",
+        "/run/user/1001/pnpm-dir-locks-1001",
+        "/run/user/1001/pnpm-modules-swaps-1001",
+        "/run/user/1001/pnpm-verify-deps-install-locks-1001",
+        "/private/tmp/pnpm-store-operation-locks-501",
+        "/private/tmp/pnpm-dir-locks-501",
+        "/private/tmp/pnpm-modules-swaps-501",
+        "/private/tmp/pnpm-verify-deps-install-locks-501"
+      ],
       "denyWrite": [
         "~/**/.git/config",
         "~/**/.git/config.worktree",

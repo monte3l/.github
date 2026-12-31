@@ -122,12 +122,12 @@ because it is loaded inside other people's editors.
   Best practice  : Commands that can be pasted and run twice. Name a service the tests need and how to
                    start it. Give environment variables by name and purpose, without values. Do not
                    point at `.env.example`: the managed settings stop Claude from reading it.
-                   Containers do not run in the org's sandbox, so say who starts them.
+                   Container commands run outside the org's sandbox, each as its own call.
 -->
 
 ```bash
 pnpm install --frozen-lockfile   # dependencies from the lockfile
-podman compose up -d db          # only for the integration tests, run by a person with `!` in front
+podman compose up -d db          # only for the integration tests
 ```
 
 The integration tests need `DATABASE_URL`, the connection string of the local test database.

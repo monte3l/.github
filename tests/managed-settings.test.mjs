@@ -159,9 +159,46 @@ describe("managed settings: sandbox", () => {
       "git add *", "git checkout *", "git switch *", "git merge *", "git rebase *", "git reset *",
       "git restore *", "git stash *", "git branch *", "git tag *", "git rm *", "git mv *",
       "git cherry-pick *", "git revert *",
-      "git worktree remove *", "git worktree prune",
-      "gh *", "docker *",
+      "git worktree add *", "git worktree remove *", "git worktree prune",
+      "gh *", "docker *", "podman *", "limactl *",
     ]);
+  });
+
+  it("runs podman, limactl and git worktree add outside the sandbox, and nothing wider (M3L-266)", () => {
+    // An exclusion uses the content of a Bash(...) rule, so the same model judges it.
+    const excluded = sandbox.excludedCommands.map((c) => `Bash(${c})`);
+    for (const cmd of ["podman", "podman ps", "podman compose up -d db", "limactl list", "limactl start default", "git worktree add ../x -b y origin/main"]) {
+      assert.ok(matches(excluded, cmd), `should run outside the sandbox: ${cmd}`);
+    }
+    for (const cmd of ["podman-compose up", "lima uname -a", "colima start", "git worktree move a b", "git worktree repair", "git worktree lock x", "git config user.name x", "pnpm install"]) {
+      assert.ok(!matches(excluded, cmd), `should stay sandboxed: ${cmd}`);
+    }
+  });
+
+  it("opens only pnpm's lock folders for writing, one folder per entry (M3L-266)", () => {
+    const { allowWrite } = sandbox.filesystem;
+    const folders = ["pnpm-store-operation-locks", "pnpm-dir-locks", "pnpm-modules-swaps", "pnpm-verify-deps-install-locks"];
+    assert.deepEqual(allowWrite, [
+      ...folders.map((f) => `/run/user/1001/${f}-1001`),
+      ...folders.map((f) => `/private/tmp/${f}-501`),
+    ]);
+    // Linux reads a wildcard in allowWrite literally, and a parent folder would open sockets and other programs' files.
+    for (const p of allowWrite) assert.match(p, /^\/(run\/user\/\d+|private\/tmp)\/pnpm-[a-z-]+-\d+$/, p);
+    // The package store stays out: a poisoned package there would reach every project.
+    assert.ok(!allowWrite.some((p) => /\/store(\/|$)|\.pnpm-store|share\/pnpm|Library/.test(p)));
+  });
+
+  it("opens no path that denyWrite or denyRead protects", () => {
+    // Every protected path is under home; no allowed one is, and none is a parent of home.
+    const { allowWrite, denyWrite, denyRead } = sandbox.filesystem;
+    for (const p of [...denyWrite, ...denyRead]) assert.ok(p.startsWith("~/"), `protected path outside home: ${p}`);
+    for (const p of allowWrite) {
+      assert.ok(!p.startsWith("~"), p);
+      for (const home of ["/home/user", "/Users/user", "/root"]) {
+        assert.ok(!`${home}/`.startsWith(`${p}/`) && !p.startsWith(`${home}/`), `${p} overlaps ${home}`);
+      }
+    }
+    assert.ok(!("allowRead" in sandbox.filesystem), "allowRead would reopen a denyRead region");
   });
 
   it("never excludes git config: an unsandboxed one would write .git/config past denyWrite", () => {

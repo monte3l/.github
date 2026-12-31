@@ -586,17 +586,17 @@ describe("guard-git-options: scope", () => {
     assert.deepEqual([...EXCLUDED_SUBCOMMANDS].sort(), [...excluded].sort());
   });
 
-  it("guards git worktree remove and prune like the other excluded commands (M3L-166)", () => {
+  it("guards git worktree add, remove and prune like the other excluded commands (M3L-166, M3L-266)", () => {
     // A sandboxed `git worktree remove` deletes the files and then fails on `.git/worktrees`, so it is excluded.
-    // Only remove and prune are: an unsandboxed `add` or `move` could write to any path.
-    for (const cmd of ["git worktree remove .claude/worktrees/x", "git worktree prune"]) allowed(cmd);
-    for (const cmd of ["git -c core.hooksPath=/tmp/h worktree remove x", "GIT_DIR=/tmp/g git worktree remove x", "PATH=/tmp/bin git worktree prune"]) {
+    // A sandboxed `add` cannot write there at all, so it is excluded too.
+    for (const cmd of ["git worktree add ../x -b y origin/main", "git worktree remove .claude/worktrees/x", "git worktree prune"]) allowed(cmd);
+    for (const cmd of ["git -c core.hooksPath=/tmp/h worktree add ../x", "GIT_DIR=/tmp/g git worktree add ../x", "git -c core.hooksPath=/tmp/h worktree remove x", "GIT_DIR=/tmp/g git worktree remove x", "PATH=/tmp/bin git worktree prune"]) {
       denied(cmd);
     }
   });
 
-  it("keeps git worktree add and move sandboxed, since they write wherever their path points", () => {
-    for (const sub of ["add", "move", "lock", "repair"]) {
+  it("keeps the other git worktree actions sandboxed, since nothing needs them outside it", () => {
+    for (const sub of ["move", "lock", "unlock", "repair"]) {
       assert.ok(!settings.sandbox.excludedCommands.some((c) => c.startsWith(`git worktree ${sub}`)), `git worktree ${sub} must stay sandboxed`);
     }
     assert.ok(!settings.sandbox.excludedCommands.includes("git worktree *"));
