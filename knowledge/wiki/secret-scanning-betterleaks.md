@@ -12,7 +12,7 @@ sources:
 
 **Status:** Decision · **Reviewed:** 2026-12-03
 
-The organization plans to move its secret scanning from Gitleaks to Betterleaks v2, and to start only when v2.0.0 is released and at least seven days old. The README says Betterleaks is [maintained by the people who made Gitleaks](../raw/betterleaks-readme.md), but [v2 changes how a config is found and written](../raw/betterleaks-v2-migration.md). A move to v1 first would therefore mean migrating every config twice. [No Betterleaks GitHub Action from the project was found](../raw/betterleaks-goreleaser-and-releases.md) in a search on one day. The plan therefore runs a pinned release binary and checks its signature. This page records what the sources say. The steps are tracked outside this repository.
+The organization moved its secret scanning from Gitleaks to Betterleaks v2 in December 2026: the [`Secret scan` check](../../blueprint/README.md#secret-scan) is required, and the Gitleaks template is gone (tracker: M3L-185). The rest of this page is the plan and the sources as read on 2026-12-03, before the move, and its unverified points were not checked again. The plan was to start only when v2.0.0 was released and at least seven days old. The README says Betterleaks is [maintained by the people who made Gitleaks](../raw/betterleaks-readme.md), but [v2 changes how a config is found and written](../raw/betterleaks-v2-migration.md). A move to v1 first would therefore mean migrating every config twice. [No Betterleaks GitHub Action from the project was found](../raw/betterleaks-goreleaser-and-releases.md) in a search on one day. The plan therefore runs a pinned release binary and checks its signature. This page records what the sources say. The steps are tracked outside this repository.
 
 ## What the sources say
 
@@ -50,5 +50,5 @@ The standard that reads the result (the required check, the config starter, the 
 
 ## Related
 
-- [Pinned tools and upstream policies](pin-and-policy-freshness.md): the hand pin a Betterleaks version would join.
-- [Keeping copied workflows current](template-sync-options.md): how stale workflow copies are found and refreshed, which a new scanner template will need.
+- [Pinned tools and upstream policies](pin-and-policy-freshness.md): the hand pins, which now include the Betterleaks version.
+- [Keeping copied workflows current](template-sync-options.md): how stale workflow copies are found and refreshed, the scanner template included.

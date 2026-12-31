@@ -31,6 +31,9 @@ cp -R "$SRC/bin" "$SRC/blueprint" "$SRC/workflow-templates" "$SRC/LICENSE" "$SRC
 jq '. + [{"repo":"zz-test-repo","card":"c","description":"A test repository","topics":["testing","bootstrap"]}]' \
   "$T/repo/blueprint/projects.json" > "$T/p.json" && mv "$T/p.json" "$T/repo/blueprint/projects.json"
 SCRIPT="$T/repo/bin/new-repo.sh"
+# org_secrets JSON: what bootstrap.json lists as organization secrets to share. The real list is empty, which every
+# case runs with unless it sets another one here, so the share step is still tested for the day a name is added.
+org_secrets() { jq --argjson s "$1" '.orgSecrets = $s' "$SRC/blueprint/bootstrap.json" > "$T/b.json" && mv "$T/b.json" "$T/repo/blueprint/bootstrap.json"; }
 # The folder every project lives in, and this project's own: where --prepare puts it and --apply pushes from.
 PROJECTS="$T/projects"; FOLDER="$PROJECTS/zz-test-repo"
 mkdir -p "$PROJECTS"
@@ -110,7 +113,7 @@ rm -rf "$FOLDER"
 run zz-test-repo --kind library
 check "plan exits 0" '[[ $RC == 0 ]]'
 check "plan says nothing was created" 'grep -q "Nothing was created" <<<"$OUT"'
-check "plan lists files" 'grep -q "+ .github/workflows/gitleaks.yml" <<<"$OUT"'
+check "plan lists files" 'grep -q "+ .github/workflows/secret-scan.yml" <<<"$OUT"'
 check "plan makes no create/edit/put call" '! grep -qE "^gh (repo|api -X)" "$LOG"'
 check "plan calls no baseline" '! grep -q "^baseline" "$LOG"'
 check "plan lists placeholders for a person" 'grep -q "REPLACE-WITH-PACKAGE" <<<"$OUT"'
@@ -261,9 +264,9 @@ check "apply: a document the owner wrote is not reported as unfilled" '! grep -q
 check "apply: public repo created with its description, and no homepage when projects.json has no site" 'grep -q "^gh repo create monte3l/zz-test-repo --public --description=A test repository$" "$LOG"'
 check "apply: both topics set" 'grep -q "add-topic testing" "$LOG" && grep -q "add-topic bootstrap" "$LOG"'
 check "apply: baseline --apply then --check" 'awk "/^baseline/{print \$3}" "$LOG" | paste -sd, - | grep -q "^--apply,--check$"'
-check "apply: order is create, Apps, secrets, topics, baseline apply, check" 'awk "/^gh repo create/{a=NR} /^gh repo edit/{b=NR} /^baseline .* --apply/{c=NR} /^gh api -X PUT user/{d=NR} /^gh api -X PUT orgs/{f=NR} /^baseline .* --check/{e=NR} END{exit !(a<d && d<f && f<b && b<c && c<e)}" "$LOG"'
+check "apply: order is create, Apps, immutable releases, topics, baseline apply, check" 'awk "/^gh repo create/{a=NR} /^gh repo edit/{b=NR} /^baseline .* --apply/{c=NR} /^gh api -X PUT user/{d=NR} /immutable-releases/{f=NR} /^baseline .* --check/{e=NR} END{exit !(a<d && d<f && f<b && b<c && c<e)}" "$LOG"'
 check "apply: all four Apps added, other-app not" '[[ $(grep -c "^gh api -X PUT user/installations" "$LOG") == 4 ]] && grep -q "installations/4/repositories/4242" "$LOG" && ! grep -q "installations/9/" "$LOG"'
-check "apply: main was pushed with files" 'remote_files | grep -q "^.github/workflows/gitleaks.yml$"'
+check "apply: main was pushed with files" 'remote_files | grep -q "^.github/workflows/secret-scan.yml$"'
 check "apply: the documents the owner wrote are in the first push" 'remote_files | grep -q "^docs/design.md$" && remote_files | grep -q "^.claude/CLAUDE.md$" && remote_files | grep -q "^.claude/settings.json$"'
 check "apply: and they are the text the owner wrote, not the starters" 'git -C "$T/remotes/monte3l/zz-test-repo.git" show main:docs/design.md | grep -q "^It exists.$" && ! git -C "$T/remotes/monte3l/zz-test-repo.git" show main:README.md | grep -q "{"'
 check "apply: no decision records or knowledge skeleton are pushed" '! remote_files | grep -qE "^(docs/decisions|knowledge)/"'
@@ -310,9 +313,14 @@ check "the recovery names the folder, which keeps every file and the commit, for
 check "no temporary copy is kept any more" '! grep -q "^kept:" <<<"$OUT"'
 check "the recovery says nothing about the ruleset first" '! grep -q "apply-repo-baseline.sh.*--apply" <<<"${OUT%%push -u origin main*}"'
 check "the retry push authenticates like the real one" 'grep -q "credential.helper=.!gh auth git-credential. push -u origin main" <<<"$OUT"'
-check "a failed push still left the secrets shared (they were first)" 'grep -q "secrets/GITLEAKS_LICENSE/repositories/4242" "$LOG"'
-check "the recovery text says the secrets are shared before the push" 'grep -q "share the organization secrets (GITLEAKS_LICENSE" <<<"$OUT"'
+check "with no organization secret to share, the recovery text does not ask for one" '! grep -q "share the organization secrets" <<<"$OUT"'
 check "and says how to start over, including the .git" 'grep -q "remove $FOLDER/.git" <<<"$OUT"'
+org_secrets '["SHARED_TEST_SECRET"]'
+prep --kind simple
+REMOTE_BASE_OVERRIDE="file://$T/nowhere" run zz-test-repo --kind simple --apply --yes
+check "a failed push still left the secrets shared (they were first)" 'grep -q "secrets/SHARED_TEST_SECRET/repositories/4242" "$LOG"'
+check "the recovery text says the secrets are shared before the push" 'grep -q "share the organization secrets (SHARED_TEST_SECRET)" <<<"$OUT"'
+org_secrets '[]'
 
 prep --kind simple
 STUB_LIST_FAIL=1 run zz-test-repo --kind simple --apply --yes
@@ -344,17 +352,22 @@ check "no false error line in plan mode" '! grep -q "a call failed" <<<"$OUT"'
 # ---- the first real run's findings
 prep --kind simple
 run zz-test-repo --kind simple --apply --yes
-check "secrets: GITLEAKS_LICENSE is shared with the repo, the release keys are not (they live in its release environment)" 'grep -q "^gh api -X PUT orgs/monte3l/actions/secrets/GITLEAKS_LICENSE/repositories/4242" "$LOG" && ! grep -q "secrets/RELEASE_APP_CLIENT_ID/repositories" "$LOG" && ! grep -q "secrets/RELEASE_APP_PRIVATE_KEY/repositories" "$LOG"'
+check "secrets: no organization secret is shared with the repo, the release keys included (they live in its release environment)" '! grep -q "actions/secrets" "$LOG" && grep -q "^pushed: main" <<<"$OUT"'
 check "a repo with a kind gets a release environment limited to main, and its two keys are left for a person" 'grep -q "^gh api -X PUT repos/monte3l/zz-test-repo/environments/release" "$LOG" && grep -q "environments/release/deployment-branch-policies -f name=main" "$LOG" && grep -q "MANUAL RELEASE_APP_CLIENT_ID: set it in release" <<<"$OUT" && grep -q "bin/env-secrets.sh set RELEASE_APP_PRIVATE_KEY --repo zz-test-repo --owner monte3l" <<<"$OUT" && [[ $RC == 1 ]]'
 check "the release environment is created after the repo and before the Apps" 'awk "/^gh repo create/{a=NR} /environments\/release\/deployment/{b=NR} /^gh api -X PUT user/{c=NR} END{exit !(a<b && b<c)}" "$LOG"'
 check "immutable releases are turned on for a repo with a kind" 'grep -q "^gh api -X PUT repos/monte3l/zz-test-repo/immutable-releases" "$LOG"'
 check "the verify placeholder is listed for a person" 'grep -q "verify.yml: replace the placeholder step" <<<"$OUT"'
 prep
 run zz-test-repo --apply --yes
-check "no kind: only GITLEAKS_LICENSE is shared, and releases are not touched" 'grep -q "secrets/GITLEAKS_LICENSE" "$LOG" && ! grep -q "RELEASE_APP" "$LOG" && ! grep -q "immutable-releases" "$LOG" && ! grep -q "environments/release" "$LOG"'
+check "no kind: no secret is shared, the run ends clean, and releases are not touched" '[[ $RC == 0 ]] && ! grep -q "actions/secrets" "$LOG" && ! grep -q "RELEASE_APP" "$LOG" && ! grep -q "immutable-releases" "$LOG" && ! grep -q "environments/release" "$LOG"'
+check "no kind and no organization secret: no empty section is printed" '! grep -q "== Secrets and releases ==" <<<"$OUT" && ! grep -q "unbound variable" <<<"$OUT"'
+org_secrets '["SHARED_TEST_SECRET"]'
+prep --kind simple
+run zz-test-repo --kind simple --apply --yes
+check "a listed organization secret is shared, between the Apps and the push" 'grep -q "OK     SHARED_TEST_SECRET shared" <<<"$OUT" && awk "/^gh api -X PUT user/{a=NR} /^gh api -X PUT orgs.*SHARED_TEST_SECRET.repositories.4242/{b=NR} /^gh repo edit/{c=NR} END{exit !(a<b && b<c)}" "$LOG"'
 prep --kind simple
 STUB_SECRET_FAIL=1 run zz-test-repo --kind simple --apply --yes
-check "a refused secret share is MANUAL with the command, and exit 1" 'grep -q "MANUAL GITLEAKS_LICENSE" <<<"$OUT" && grep -q "gh api -X PUT orgs/monte3l/actions/secrets/GITLEAKS_LICENSE/repositories/4242" <<<"$OUT" && [[ $RC == 1 ]]'
+check "a refused secret share is MANUAL with the command, and exit 1" 'grep -q "MANUAL SHARED_TEST_SECRET" <<<"$OUT" && grep -q "gh api -X PUT orgs/monte3l/actions/secrets/SHARED_TEST_SECRET/repositories/4242" <<<"$OUT" && [[ $RC == 1 ]]'
 prep --kind simple
 STUB_IMMUTABLE_FAIL=1 run zz-test-repo --kind simple --apply --yes
 check "a refused immutable-releases call is MANUAL, and exit 1" 'grep -q "MANUAL immutable releases" <<<"$OUT" && [[ $RC == 1 ]]'
@@ -363,12 +376,15 @@ run zz-test-repo --kind simple --private
 check "private: scorecard and dependency-review are not written" '! grep -q "workflows/scorecard.yml" <<<"$OUT" && ! grep -q "workflows/dependency-review.yml" <<<"$OUT" && grep -q "dependency-review-config.yml" <<<"$OUT"'
 run zz-test-repo --kind simple
 check "public: scorecard and dependency-review are written" 'grep -q "workflows/scorecard.yml" <<<"$OUT" && grep -q "workflows/dependency-review.yml" <<<"$OUT"'
-check "plan lists the secret share and immutable releases" 'grep -q "share the organization secrets" <<<"$OUT" && grep -q "immutable releases" <<<"$OUT"'
+check "plan order with an organization secret: apps and secrets before the push" 'grep -q "share the organization secrets with it: SHARED_TEST_SECRET " <<<"$OUT" && awk "/add the repository to the Apps/{a=NR} /share the organization secrets/{b=NR} /push main/{c=NR} END{exit !(a<b && b<c)}" <<<"$OUT"'
+org_secrets '[]'
+run zz-test-repo --kind simple
+check "plan with no organization secret: the share is not listed, immutable releases are" '[[ $RC == 0 ]] && ! grep -q "share the organization secrets" <<<"$OUT" && grep -q "immutable releases" <<<"$OUT"'
 
 # ---- the second real run: Apps and secrets before the push
 prep --kind simple
 run zz-test-repo --kind simple --apply --yes
-check "the Apps and secrets come before the push (the push starts Gitleaks and Release)" 'awk "/^created:/{a=NR} /== Apps ==/{b=NR} /== Secrets and releases ==/{c=NR} /^pushed:/{d=NR} END{exit !(a<b && b<c && c<d)}" <<<"$OUT"'
+check "the Apps and secrets come before the push (the push starts the workflows, Release included)" 'awk "/^created:/{a=NR} /== Apps ==/{b=NR} /== Secrets and releases ==/{c=NR} /^pushed:/{d=NR} END{exit !(a<b && b<c && c<d)}" <<<"$OUT"'
 check "public: the Scorecard first-run alerts are listed" 'grep -q "Scorecard opens alerts on its first run" <<<"$OUT"'
 prep --kind simple --private
 run zz-test-repo --kind simple --private --apply --yes
@@ -376,7 +392,7 @@ check "private: no Scorecard alert line" '! grep -q "Scorecard opens alerts" <<<
 check "private: the repository is created private" 'grep -q "^gh repo create monte3l/zz-test-repo --private" "$LOG"'
 rm -rf "$FOLDER"
 run zz-test-repo --kind simple
-check "plan order: apps and secrets before the push" 'awk "/add the repository to the Apps/{a=NR} /share the organization secrets/{b=NR} /push main/{c=NR} END{exit !(a<b && b<c)}" <<<"$OUT"'
+check "plan order: apps and immutable releases before the push" 'awk "/add the repository to the Apps/{a=NR} /turn on immutable releases/{b=NR} /push main/{c=NR} END{exit !(a<b && b<c)}" <<<"$OUT"'
 
 # ---- the docs sites are retired (tracker: M3L-298)
 run zz-test-repo --kind simple

@@ -58,7 +58,7 @@ function sync_(before, after, { config, repo = "m3l-x", ci = false } = {}) {
 
 const BASE = {
   ".github/workflows/dco.yml": "name: dco\n",
-  ".gitleaks.toml": "# old\n",
+  ".betterleaks.toml": "# old\n",
   ".editorconfig": "root = true\n",
   "README.md": "# x\n",
   "docs/other.toml": "x = 1\n",
@@ -66,7 +66,7 @@ const BASE = {
 
 test("the starter paths come from sync.json, so the test knows what is allowed", () => {
   const allowed = Object.values(sync.starters).flatMap((s) => s.paths);
-  for (const p of [".gitleaks.toml", ".editorconfig", ".gitattributes", ".github/CODEOWNERS"]) assert.ok(allowed.includes(p), p);
+  for (const p of [".betterleaks.toml", ".editorconfig", ".gitattributes", ".github/CODEOWNERS"]) assert.ok(allowed.includes(p), p);
 });
 
 test("a workflow alone is sent, with the title it always had", () => {
@@ -76,7 +76,7 @@ test("a workflow alone is sent, with the title it always had", () => {
 });
 
 test("a starter alone is sent, under the generic title", () => {
-  const { status, out, err } = sync_(BASE, { ".gitleaks.toml": "# new\n" });
+  const { status, out, err } = sync_(BASE, { ".betterleaks.toml": "# new\n" });
   assert.equal(status, 0, err);
   assert.match(out, new RegExp(`and open "${MIXED_TITLE}"`));
 });
@@ -167,7 +167,7 @@ test("a twin and the main copy are sent together", () => {
 });
 
 test("a sync.json that cannot be read stops the script with its own message", () => {
-  const { status, err } = sync_(BASE, { ".gitleaks.toml": "# new\n" }, { config: "not json" });
+  const { status, err } = sync_(BASE, { ".betterleaks.toml": "# new\n" }, { config: "not json" });
   assert.equal(status, 1);
   assert.match(err, /cannot read the allowed paths from blueprint\/sync\.json/);
 });
@@ -175,10 +175,10 @@ test("a sync.json that cannot be read stops the script with its own message", ()
 // The log of a public repository is readable by anyone: in a workflow the script says how many files and bytes,
 // and never which files, since that is which copy is behind. By hand it prints them, for the person auditing.
 test("in a workflow the log has the counts and no file path, repository or title", () => {
-  const { status, out, err } = sync_(BASE, { ".gitleaks.toml": "# new\n", ".editorconfig": "root = false\n" }, { ci: true });
+  const { status, out, err } = sync_(BASE, { ".betterleaks.toml": "# new\n", ".editorconfig": "root = false\n" }, { ci: true });
   assert.equal(status, 0, err);
   assert.match(out, /^2 file\(s\), \d+ bytes$/m);
-  for (const named of [".gitleaks.toml", ".editorconfig", "m3l-x", "monte3l/", MIXED_TITLE, "chore/template-sync-"]) {
+  for (const named of [".betterleaks.toml", ".editorconfig", "m3l-x", "monte3l/", MIXED_TITLE, "chore/template-sync-"]) {
     assert.ok(!out.includes(named), `the log names "${named}": ${out}`);
     assert.ok(!err.includes(named), `stderr names "${named}": ${err}`);
   }
@@ -187,9 +187,9 @@ test("in a workflow the log has the counts and no file path, repository or title
 });
 
 test("by hand the log names the repository and every file, and shows the diff stat", () => {
-  const { status, out, err } = sync_(BASE, { ".gitleaks.toml": "# new\n", ".editorconfig": "root = false\n" });
+  const { status, out, err } = sync_(BASE, { ".betterleaks.toml": "# new\n", ".editorconfig": "root = false\n" });
   assert.equal(status, 0, err);
-  assert.match(out, /monte3l\/m3l-x: 2 file\(s\), \d+ bytes: .*\.gitleaks\.toml/);
+  assert.match(out, /monte3l\/m3l-x: 2 file\(s\), \d+ bytes: .*\.betterleaks\.toml/);
   assert.match(out, /\.editorconfig/);
   assert.match(out, /would commit chore\/template-sync-\w+ to monte3l\/m3l-x and open "/);
 });

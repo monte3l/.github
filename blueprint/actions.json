@@ -12,7 +12,6 @@
       "dependabot/fetch-metadata@*",
       "editorconfig-checker/action-editorconfig-checker@*",
       "fsfe/reuse-action@*",
-      "gitleaks/gitleaks-action@*",
       "google/osv-scanner-action/*",
       "googleapis/release-please-action@*",
       "ossf/scorecard-action@*",

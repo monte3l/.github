@@ -3,7 +3,7 @@ name: Freshness (Scheduled)
 # What this does, once a week, with one tracking issue per job:
 #
 # - `pins`: compares the hand-pinned tool versions in `blueprint/pins.json`
-#   (GITLEAKS_VERSION, Betterleaks, the actionlint image, zizmor) with the newest upstream
+#   (Betterleaks, the actionlint image, zizmor) with the newest upstream
 #   release that is at least seven days old. Dependabot only reads `uses:`, so
 #   nothing else notices these. The run never edits a pin: a person bumps
 #   `pins.json` and every copy, and `bin/pin-parity.mjs` (part of `verify`)
@@ -25,7 +25,7 @@ name: Freshness (Scheduled)
 #   `bin/knowledge-parity.mjs`. The claim check itself is not run here: it is a
 #   committed workflow that a person starts with `/knowledge claims`.
 # - `copies`: compares every consumer repository's copy of each workflow
-#   template, and of each verbatim starter (`.gitleaks.toml`, `.editorconfig` and
+#   template, and of each verbatim starter (`.betterleaks.toml`, `.editorconfig` and
 #   so on), with the original (`bin/template-sync.mjs`), and reports a copy that
 #   is an older version of it. A copy a person changed on purpose is left
 #   alone and never a finding; one that lags its template is only counted in
@@ -220,7 +220,7 @@ jobs:
             1)
               {
                 cat <<'TEXT'
-          These need a person to look at them. A copy behind its template runs an older version of it: the template has changed in behaviour since the copy was made. A starter file, such as .gitleaks.toml or .editorconfig, is behind in the same way.
+          These need a person to look at them. A copy behind its template runs an older version of it: the template has changed in behaviour since the copy was made. A starter file, such as .betterleaks.toml or .editorconfig, is behind in the same way.
 
           This repository is public, so the issue and the job summary hold counts only. Which repository and which file stay on your machine: run `node bin/template-sync.mjs` with `gh` access to the organization for the full comparison.
 

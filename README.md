@@ -45,8 +45,8 @@ bin/new-repo.sh m3l-example --kind simple --apply    # creates the repository, a
 `--prepare` writes the starter files and the workflow templates into a folder
 on your machine. You write the documents the starters leave open, and `--apply`
 refuses until they are written. It then makes the folder a repository, creates
-it on GitHub, applies the settings GitHub never inherits, shares the
-organization secrets and adds the repository to the organization's Apps.
+it on GitHub, applies the settings GitHub never inherits and adds the
+repository to the organization's Apps.
 `--kind` adds the release configuration and `--private`
 makes it private. It needs `gh` as an organization owner. What is left for a
 person is printed at the end. This is the scaffolding phase: the groundwork
@@ -93,7 +93,7 @@ repository holds:
 | `GOVERNANCE.md` | Not in that list either. This repository's copy is the organization-wide document, and no repository inherits it | Keeps its own `GOVERNANCE.md`, which links to this one and says what is particular to the repository |
 | `dependabot.yml` | Not in that list | Keeps its own. This organization's convention is a `cooldown` on every entry |
 | Workflows already copied from `workflow-templates/` | A template is copied once, so an edit here never reaches the copy by itself | Merges the pull request the template sync opens for a stale managed copy, and keeps any copy it changed on purpose |
-| Secrets (`GITLEAKS_LICENSE` in the organization, the release and janitor keys in a repository's environments, `ANTHROPIC_API_KEY` in the repository) | Organization secrets have their own visibility list; environment and repository secrets belong to one repository | An owner shares `GITLEAKS_LICENSE`, sets the environment keys with `bin/env-secrets.sh` and adds `ANTHROPIC_API_KEY` by hand. `bin/new-repo.sh` shares `GITLEAKS_LICENSE` with a repository it creates and creates its environments |
+| Secrets (the release and janitor keys in a repository's environments, `ANTHROPIC_API_KEY` in the repository) | Organization secrets have their own visibility list; environment and repository secrets belong to one repository | An owner sets the environment keys with `bin/env-secrets.sh` and adds `ANTHROPIC_API_KEY` by hand. `bin/new-repo.sh` creates the `release` environment of a repository it creates with a kind |
 | GitHub App installations | Settings, not files. They are installed on selected repositories, so a new repository is not covered until it is added | An owner adds it. `bin/new-repo.sh` does |
 | Code scanning default setup | A per-repository setting | An owner enables it |
 | Organization policy (default repository permission, allowed actions, secret visibility) | Settings, not files | An owner sets it |
@@ -142,7 +142,7 @@ Two further limits on files that are inherited:
 - **Enforced:** nothing. A template is a starting point, and each needs its
   `.properties.json` card to appear.
 - **Offered:** `claude`, `commit-lint`, `dco`, `dependency-review`,
-  `environments`, `gitleaks`, `labeler`, `release`,
+  `environments`, `labeler`, `release`,
   `release-queue`, `reuse`, `scancode`, `scorecard`, `secret-scan`, `verify`, `workflow-lint`.
 - **A repository adds:** the copy. The `main` ruleset requires checks named
   `verify`, `Dependency Review`, `Secret scan`, `DCO sign-off` and `Commit lint`, and gates
@@ -321,7 +321,6 @@ repository is public. See [Org audit](blueprint/README.md#org-audit).
 | Claim | How to check | Result if it fails |
 | --- | --- | --- |
 | Required check names match the templates | Compare `blueprint/rulesets/main-branch.json` with each copied workflow's job `name:` | Merges block with a check that never reports |
-| `GITLEAKS_LICENSE` is shared with the repository | `gh api orgs/monte3l/actions/secrets/GITLEAKS_LICENSE/repositories` | The Gitleaks job fails |
 | CodeQL default setup is on | `gh api repos/monte3l/<repo>/code-scanning/default-setup` shows `"state": "configured"` | Merge protection blocks every pull request: the required tool is not configured |
 | Every `uses:` is pinned to a SHA | The Actions setting is enforced by the script. Whether a given workflow complies is only found when it runs | The run fails |
 | Repository files and workflow controls are correct, not just present | The script only checks that the file exists or the control appears. `.gitattributes` in `m3l-design` must stay `* -text` | A copied default can break checksums |
@@ -384,8 +383,6 @@ One row per file or group of files. **Delivery** is one of:
 | Claude template card | `workflow-templates/claude.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Dependency Review workflow | `workflow-templates/dependency-review.yml` | **Template** | Copy it, with `.github/dependency-review-config.yml` from `blueprint/files/`: the workflow fails without it. Its job name `Dependency Review` is a required check | Job name matched by hand (see [Parity check](#parity-check)). Script: `dependency review config` |
 | Dependency Review card | `workflow-templates/dependency-review.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
-| Gitleaks workflow | `workflow-templates/gitleaks.yml` | **Template** | Nothing: `Secret scan` replaces it, and it is being removed. Where it still runs, the organization secret `GITLEAKS_LICENSE` must be shared with the repository, or its job fails | Secret visibility checked by hand |
-| Gitleaks card | `workflow-templates/gitleaks.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Secret scan workflow | `workflow-templates/secret-scan.yml` | **Template** | Copy it, with `.betterleaks.toml` from `blueprint/files/`: the workflow fails without it. Its job name `Secret scan` is a required check, and it needs no secret | Script: `Secret scan config`, `Secret scan check` |
 | Secret scan card | `workflow-templates/secret-scan.properties.json` | **Template** | Nothing | `jq empty` in `verify.yml` |
 | Scorecard workflow | `workflow-templates/scorecard.yml` | **Template** | Copy it, public repositories only. Not a required check | Script: `Scorecard workflow`, and `Scorecard alerts` for every open alert. **Skipped** for private repositories |
@@ -427,7 +424,7 @@ One row per file or group of files. **Delivery** is one of:
 | Design re-sync | `.github/workflows/design-resync.yml`, `bin/design-resync-pr.sh` | **Not delivered**. Runs here on `m3l-design`'s `release-published` dispatch and opens a pull request in each repository listed under `consumers` | Review and merge each pull request | shellcheck and actionlint in `verify.yml`, zizmor in `workflow-lint.yml` |
 | Descriptions and topics | `blueprint/projects.json` | **Checked** | Set them with `gh repo edit`; the script prints the command | Script: `repository description`, `repository topics` |
 | Organization details | `blueprint/org.json` | **Not delivered**. An Owner sets them in the organization settings | Nothing | Not checked by a script. `gh api orgs/monte3l` shows the live values |
-| Repository standard files | `blueprint/files/` (`betterleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository. `gitleaks.toml` is still there and is not checked, because Gitleaks is being removed | Commit its own copy of each | Script: `Secret scan config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
+| Repository standard files | `blueprint/files/` (`betterleaks.toml`, `gitattributes`, `editorconfig`, `REUSE.toml`, `dependabot.yml`, `dependency-review-config.yml`, `CODEOWNERS`, `SECURITY.md`, `labeler.yml`, `policies.yml`, `scancode-config.yml`, `release-please/`) | **Checked**. Starting points only. `bin/new-repo.sh` copies them into a new repository. | Commit its own copy of each | Script: `Secret scan config`, `line endings`, `editor config`, `REUSE`, `Dependabot`, `dependency review config`, `CODEOWNERS`, `security policy`, `PR labeler`, `ScanCode check` |
 | Environment cleanup policy | `blueprint/files/environments.json` | **Not delivered**. A starting point | Copy it to `.github/environments.json` with the environments workflow, see [Environment cleanup](blueprint/README.md#environment-cleanup) | Script: the `env-janitor:` items |
 | `CODEOWNERS` | `.github/CODEOWNERS` | **Checked** | Keep its own (never inherited) | Script: `CODEOWNERS` |
 | README skeleton | `blueprint/files/README.md` | **Not delivered**. A starting point, copied by `bin/new-repo.sh` or by hand | Copy it and fill it in | Not checked by a script |
@@ -469,15 +466,15 @@ One row per file or group of files. **Delivery** is one of:
 > repository is public, as the weekly audit does. Run the script for the current
 > result.
 
-| Repository | Visibility | Last baseline run | Result | CodeQL default setup | `GITLEAKS_LICENSE` shared | Inherited community files |
-| --- | --- | --- | --- | --- | --- | --- |
-| `monte3l/.github` | Public | 2026-11-19 | 50 OK, 1 drift, 2 skipped | Configured | Yes | None. It is the source |
-| `monte3l/m3l-design` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | Yes | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the pull request template, the issue forms |
-| `monte3l/m3l-groundwork` | Public | 2026-11-19 | 56 OK, 0 drift, 1 skipped | Configured | Yes | `SUPPORT.md` |
-| `monte3l/m3l-prompt-optimizer` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | Yes | `SUPPORT.md` |
-| `monte3l/m3l-output-governor` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | Yes | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the issue forms |
-| `monte3l/m3l-mentor` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | Yes | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the pull request template, the issue forms |
-| `monte3l/m3l-plugins` | Public | 2026-11-19 | 52 OK, 0 drift, 1 skipped | Configured | Yes | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the pull request template, the issue forms |
+| Repository | Visibility | Last baseline run | Result | CodeQL default setup | Inherited community files |
+| --- | --- | --- | --- | --- | --- |
+| `monte3l/.github` | Public | 2026-11-19 | 50 OK, 1 drift, 2 skipped | Configured | None. It is the source |
+| `monte3l/m3l-design` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the pull request template, the issue forms |
+| `monte3l/m3l-groundwork` | Public | 2026-11-19 | 56 OK, 0 drift, 1 skipped | Configured | `SUPPORT.md` |
+| `monte3l/m3l-prompt-optimizer` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | `SUPPORT.md` |
+| `monte3l/m3l-output-governor` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the issue forms |
+| `monte3l/m3l-mentor` | Public | 2026-11-19 | 57 OK, 0 drift | Configured | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the pull request template, the issue forms |
+| `monte3l/m3l-plugins` | Public | 2026-11-19 | 52 OK, 0 drift, 1 skipped | Configured | `CODE_OF_CONDUCT.md`, `SUPPORT.md`, the pull request template, the issue forms |
 
 Every repository has its own `LICENSE` and `.github/CODEOWNERS`, and the script
 checks the second. No repository has copied `claude.yml`, and

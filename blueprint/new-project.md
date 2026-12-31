@@ -35,7 +35,7 @@ Commands that name a path start from the folder the step says.
 | 2. Register the project | A new worktree of `.github` | `projects.json`, `profile/README.md` | You write and merge, checks run themselves |
 | 3. Prepare the folder | A worktree of `.github` on fresh `origin/main` | The project folder, locally | The script, no confirmation needed |
 | 4. Write the documents | The project folder | README, ROADMAP, SECURITY, `docs/design.md`, `.claude/CLAUDE.md` | You |
-| 5. Create the repository | The same worktree of `.github` | A repository, App installations, shared secrets, its settings | The script, after one confirmation |
+| 5. Create the repository | The same worktree of `.github` | A repository, App installations, its settings | The script, after one confirmation |
 | 6. Add the sync entry | A second new worktree of `.github` | `sync.json` | You write and merge |
 | 7. Set up your machine | The monorepo root | A workspace entry, a worktree | You |
 | 8. Check the result | Any worktree of `.github` | Nothing | The script, read-only |
@@ -197,8 +197,7 @@ scaffolding): the baseline reports `plugin: validate` and `plugin: metadata chec
 
 > [!WARNING]
 > `--apply` creates a repository and changes **organization** settings: it adds
-> the repository to four Apps and shares organization secrets with it. It cannot
-> be undone by re-running it.
+> the repository to four Apps. It cannot be undone by re-running it.
 
 ```sh
 bin/new-repo.sh m3l-NAME --kind plugin --apply               # same options as step 3; asks once on a terminal
@@ -214,8 +213,8 @@ With `--apply`, in this order, the script:
 3. Makes the folder a git repository, makes one signed-off commit and creates the repository.
 4. Adds the repository to the `monte3l-release`, `monte3l-env-janitor`,
    `monte3l-audit` and `monte3l-sync` Apps.
-5. Shares the organization secret with it, creates the `release` environment
-   (limited to `main`) and turns on immutable releases when there is a kind. The
+5. Creates the `release` environment (limited to `main`) and turns on immutable
+   releases when there is a kind. The
    release App's two keys are then yours to set in that environment.
 6. Pushes `main`. The ruleset does not exist yet, so this is the one direct push
    the repository ever gets, and it carries your documents.

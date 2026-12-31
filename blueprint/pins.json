@@ -1,13 +1,5 @@
 [
   {
-    "name": "gitleaks",
-    "version": "8.30.1",
-    "upstream": "gitleaks/gitleaks",
-    "tagPrefix": "v",
-    "pattern": "GITLEAKS_VERSION: \"{version}\"",
-    "files": ["workflow-templates/gitleaks.yml"]
-  },
-  {
     "name": "betterleaks",
     "version": "2.0.3",
     "upstream": "betterleaks/betterleaks",

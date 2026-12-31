@@ -39,12 +39,12 @@
 #
 # With --apply, in this order: check the folder, ask once, make the folder a
 # repository with one signed-off commit, create the repository, add it to the
-# organization's Apps (installed on selected repositories only), share the
-# organization secrets with it (the baseline reports a missing one but does not
-# share it) and turn on immutable releases when it has a release kind, then
+# organization's Apps (installed on selected repositories only), share with it
+# the organization secrets blueprint/bootstrap.json lists (none today) and turn
+# on immutable releases when it has a release kind, then
 # push `main` (the ruleset does not exist yet, so this is the only direct push
 # the repository ever gets, and the Apps and secrets come first because the push
-# starts Gitleaks and Release), set the topics, run `apply-repo-baseline.sh
+# starts its workflows, Release included), set the topics, run `apply-repo-baseline.sh
 # --apply` (settings, rulesets, labels) and run the baseline check.
 #
 # Needs gh (an organization owner; the repo, workflow and admin:org scopes), git,
@@ -108,7 +108,7 @@ recovery() {
   if ((stage < 4)); then
     printf '  %s %s/%s --apply\n' "$baseline" "$owner" "$name" >&2
   fi
-  if ((stage < 2)); then
+  if ((stage < 2 && ${#org_secrets[@]})); then
     printf '  share the organization secrets (%s) with it, as the Secrets step does, before the push\n' "${org_secrets[*]}" >&2
   fi
   printf '  %s %s/%s --check\n' "$baseline" "$owner" "$name" >&2
@@ -321,10 +321,10 @@ if [[ "$mode" == plan ]]; then
   printf '  - make one signed-off commit and create %s/%s (%s: "%s")\n' "$owner" "$name" "$visibility" "$description"
   ((${#new_envs[@]})) && printf '  - create the %s environments, each limited to main\n' "${new_envs[*]}"
   printf '  - add the repository to the Apps: %s\n' "${apps[*]}"
-  printf '  - share the organization secrets with it: %s (organization-level writes)\n' "$(printf '%s ' "${org_secrets[@]}")"
+  ((${#org_secrets[@]})) && printf '  - share the organization secrets with it: %s (organization-level writes)\n' "$(printf '%s ' "${org_secrets[@]}")"
   ((${#new_envs[@]})) && printf '  - set the environment secrets (bin/env-secrets.sh: a hidden prompt on a terminal, otherwise listed for you): %s\n' "$(jq -r --argjson d "$new_env_json" '[.environments | to_entries[] | select(.key as $k | $d | index($k)) | .value[]] | join(", ")' "$here/../blueprint/env-secrets.json")"
   [[ -z "$kind" ]] || printf '  - turn on immutable releases for it, which the release workflow needs\n'
-  printf '  - push main, which starts Gitleaks and Release: the Apps and secrets come first for that reason\n'
+  printf '  - push main, which starts the workflows, Release included: the steps above come first for that reason\n'
   printf '  - set the topics: %s\n' "$(jq -r '.topics | join(", ")' <<<"$project")"
   printf '  - run apply-repo-baseline.sh --apply (settings, ruleset, labels)\n'
   printf '  - run the baseline check and print what is left\n'
@@ -418,11 +418,12 @@ else
   printf 'MANUAL could not list the organization'"'"'s installations: %s\n' "${installations%%$'\n'*}"
 fi
 
-# What a new repository is not given by itself: the organization secrets, and immutable releases, which
-# the release workflow needs. All of it is in place before the push, because the push starts Gitleaks and
-# Release, and a secret shared afterwards does not save those first runs.
-printf '\n== Secrets and releases ==\n'
-for secret in "${org_secrets[@]}"; do
+# What a new repository is not given by itself: the organization secrets, if bootstrap.json lists any, and
+# immutable releases, which the release workflow needs. All of it is in place before the push, because the push
+# starts the workflows, Release included, and a secret shared afterwards does not save those first runs.
+[[ ${#org_secrets[@]} == 0 && -z "$kind" ]] || printf '\n== Secrets and releases ==\n'
+# The list may be empty, and bash 3.2 (macOS) calls "${empty[@]}" an unbound variable under `set -u`.
+for secret in ${org_secrets[@]+"${org_secrets[@]}"}; do
   if gh api -X PUT "orgs/$owner/actions/secrets/$secret/repositories/$repo_id" >/dev/null 2>&1; then
     printf 'OK     %s shared\n' "$secret"
   else
