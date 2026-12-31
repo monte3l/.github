@@ -132,7 +132,7 @@ describe("merge queue: required checks", () => {
   });
 
   it("is clean for this repository's own workflows", () => {
-    const names = ["verify", "dco", "commit-lint", "gitleaks", "secret-scan", "dependency-review", "labeler"];
+    const names = ["verify", "dco", "commit-lint", "secret-scan", "dependency-review", "labeler"];
     const files = Object.fromEntries(names.map((n) => [`${n}.yml`, read(`.github/workflows/${n}.yml`)]));
     assert.match(triggers(files).out, /OK {5}merge queue: required checks\n/);
   });

@@ -77,7 +77,6 @@ and their private secrets register holds the expiry and the next rotation.
 
 | Secret | Scope | Read by | Reaches |
 | ------ | ----- | ------- | ------- |
-| `GITLEAKS_LICENSE` | Organization Actions secret | `gitleaks.yml` | A license for the Gitleaks action. It authenticates to nothing else |
 | `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets | `dependabot-automerge.yml`, which passes them to `dependabot-merge.yml` | A GitHub App that approves a patch or minor Dependabot update and turns on auto-merge: contents, pull requests and workflows write in every organization repository |
 | `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | `release` environment | `design-resync.yml`. The shared `release-*.yml` workflows read the calling repository's copy | The release App: contents, pull requests and workflows write in every repository it is installed on |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | `env-janitor` environment | `environments.yml` | The environment cleanup App: administration and deployments write in every repository it is installed on |
@@ -111,15 +110,18 @@ it is forgotten.
 > This section describes the `monte3l/.github` repository itself.
 
 `GITLEAKS_LICENSE` is the one organization Actions secret, shared with every
-repository of the organization. An organization Actions secret reaches every
-workflow in those repositories, on any branch a collaborator pushes. The risk is
-accepted because the license authenticates to nothing else. For what reaches
-`main`, the control is review: `.github/CODEOWNERS` asks both owners to review
-every path, and the `main` ruleset requires one approval from someone with write
-access other than the author, so one owner cannot merge a workflow change alone.
-The exception is a patch or minor Dependabot update, which can move the commit
-an action is pinned to: the auto-merge App approves it, and it merges once the
-required checks pass.
+repository of the organization. No workflow of this repository uses it any more,
+but it exists until an owner deletes it. Until then, anyone with write access can
+read it from a workflow on a branch they push, before any approval, so review does
+not protect it. The risk is accepted because it is a license for the Gitleaks
+action and authenticates to nothing else.
+
+What review controls is what reaches `main`, where the environment secrets above
+can be read: `.github/CODEOWNERS` asks both owners to review every path, and the
+`main` ruleset requires one approval from someone with write access other than the
+author, so one owner cannot merge a workflow change alone. The exception is a
+patch or minor Dependabot update, which can move the commit an action is pinned
+to: the auto-merge App approves it, and it merges once the required checks pass.
 
 The auto-merge App's own keys, `DEPENDABOT_APP_CLIENT_ID` and
 `DEPENDABOT_APP_PRIVATE_KEY`, are organization Dependabot secrets, available to

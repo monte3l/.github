@@ -347,7 +347,7 @@ describe("secret guard: a hyphenated name is a name, and a token shaped like one
   });
 
   it("blocks a token that starts with a digit or has a part that does, and a key- token with a digit", () => {
-    // The long key- value is repeated at run time, so the file does not hold a literal that Gitleaks reads as a key.
+    // The long key- value is repeated at run time, so the file does not hold a literal that the secret scan reads as a key.
     for (const run of ["abc-9f8e7d6c5b4a3f2e1d0c", "3f2504e0-4f89-11d3-9a0c-0305e82c3301", "key-ab12-cd34-ef56-gh78", `key-${"9f8e7d6c".repeat(4)}`]) {
       blocked(run);
     }
@@ -366,7 +366,7 @@ describe("secret guard: a hyphenated name is a name, and a token shaped like one
 
 describe("secret guard: a template literal's interpolation of names and calls is a reference, not a value", () => {
   // Every key, token and interpolation is built here, so this file passes the guard it tests and holds no
-  // key-like literal for Gitleaks to read.
+  // key-like literal for the secret scan to read.
   const GH = "GH_" + "TOKEN";
   const NPM = "NPM_" + "TOKEN";
   const GITHUB = "GITHUB_" + "TOKEN";
