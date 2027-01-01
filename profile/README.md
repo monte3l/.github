@@ -60,8 +60,8 @@ organization.
 
 ## For agents
 
-Each docs site publishes `llms.txt`, `llms-full.txt`, a sitemap and a Markdown
-copy of every page.
+Each project's documentation is the Markdown in its repository, so an agent can
+read it there. The `CLAUDE.md` in each repository says how to work on it.
 
 ## Design system
 
