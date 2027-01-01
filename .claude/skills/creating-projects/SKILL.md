@@ -37,8 +37,7 @@ it by refusing while a gated document still has a placeholder.
 - **Confirm each mutating step on its own.** Registering, preparing the folder,
   each document write, `--apply`, the sync pull request and the workspace file each
   get their own yes. An answer to one never covers the next: the steps change
-  different things and some cannot be undone (a created repository, organization
-  secrets shared).
+  different things and some cannot be undone (creating the repository, its first push).
 - **Show the plan before `--prepare` and before `--apply`.** `new-repo.sh` with no mode
   renders everything and creates nothing. The user decides from that output, not from
   your summary of it.
@@ -140,7 +139,9 @@ From the same worktree of this repository:
    the order of steps. It also says whether `--apply` would refuse (a placeholder, a file
    missing because the options differ, a folder that is already a git repository).
 2. Ask for explicit confirmation. The script changes organization settings (it adds the
-   repository to four Apps and shares organization secrets), not only the new repository.
+   repository to four Apps), not only the new repository. It shares no organization
+   secret, because `orgSecrets` in `blueprint/bootstrap.json` is empty; the plan names
+   any that is added there.
 3. On a yes, run `bin/new-repo.sh NAME [flags] --apply --yes`. `--yes` is needed because
    there is no terminal to ask on; the user's answer here stands in for the prompt, and
    `.claude/settings.json` asks once more.
