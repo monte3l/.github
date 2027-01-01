@@ -304,6 +304,19 @@ describe("dependabot-merge.yml: sensitive tools wait for a person", () => {
     for (const folder of expectedFolders) assert.ok(row.includes(`\`${folder}\``), folder);
   });
 
+  it("lists the tools in lower case, because the names are lower-cased before they are compared", () => {
+    for (const tool of sensitiveTools()) assert.equal(tool, tool.toLowerCase());
+  });
+
+  it("SECURITY.md names the same tools and folders", () => {
+    const security = readFileSync(path.join(root, "SECURITY.md"), "utf8");
+    const start = security.indexOf("An update to a tool that publishes extensions");
+    assert.notEqual(start, -1, "SECURITY.md describes the updates that wait for a person");
+    const paragraph = security.slice(start, security.indexOf("\n\n", start));
+    const named = [...paragraph.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    assert.deepEqual(named, [...sensitiveTools(), ...sensitiveFolders()]);
+  });
+
   for (const folder of expectedFolders) {
     for (const updateType of [patch, minor]) {
       it(`holds any package in ${folder} for ${updateType}`, () => {

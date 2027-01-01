@@ -54,6 +54,13 @@ compare them as semver:
   level for it -- always propose _hold_ for a human look, and say why
   parsing failed.
 
+Also check whether the PR is **sensitive**: it updates a tool listed in
+`SENSITIVE_TOOLS`, or changes a file in a folder listed in
+`SENSITIVE_FOLDERS`, both in `.github/workflows/dependabot-merge.yml` in
+`monte3l/.github`. Read its files with `gh pr view <number> --json files`. The
+auto-merge workflow leaves these open on purpose, whatever the bump level,
+because a hijacked release could publish a package or reach a token.
+
 ### 3 — Classify each PR's check status and mergeability
 
 `statusCheckRollup` mixes two entry shapes: a GitHub Actions **check run**
@@ -78,8 +85,12 @@ true`) is never proposed for merge either.
 
 ### 4 — Propose an action per PR
 
+The sensitive row wins over every merge row: a green patch to a sensitive tool
+or folder is still a hold until a person has read its release notes and diff.
+
 | Bump level          | Checks    | Mergeable        | Draft | Proposal                                              |
 | ------------------- | --------- | ---------------- | ----- | ----------------------------------------------------- |
+| any, **sensitive**  | any       | any              | no    | **hold** -- sensitive tool or folder, name which one  |
 | patch/minor         | green     | yes              | no    | **merge**                                             |
 | patch/minor         | red       | any              | no    | **hold** -- name the failing check                    |
 | patch/minor         | pending   | any              | no    | **hold** -- checks still running, re-check later      |
