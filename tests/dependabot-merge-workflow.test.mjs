@@ -35,12 +35,14 @@ function decisionScript() {
   return body.join("\n");
 }
 
-/** The tools whose updates always wait for a person, as the decision step receives them. */
-function sensitiveTools() {
-  const block = /^ {10}SENSITIVE_TOOLS: \|\n((?: {12}\S.*\n)+)/m.exec(workflow);
-  assert.ok(block, "the decision step lists the sensitive tools");
+/** A list the decision step receives as a block of lines: the tools or the folders that wait for a person. */
+function listed(name) {
+  const block = new RegExp(`^ {10}${name}: \\|\\n((?: {12}\\S.*\\n)+)`, "m").exec(workflow);
+  assert.ok(block, `the decision step lists ${name}`);
   return block[1].split("\n").map((line) => line.trim()).filter(Boolean);
 }
+const sensitiveTools = () => listed("SENSITIVE_TOOLS");
+const sensitiveFolders = () => listed("SENSITIVE_FOLDERS");
 
 const dependabotCommit = {
   sha: "abc123",
@@ -54,7 +56,16 @@ const older = (fields) => ({ ...dependabotCommit, sha: "old456", ...fields });
  * Runs the decision step. The stub gh prints COMMITS for the commits call, APPROVED for the reviews call,
  * fails the commits call when FAIL_COMMITS is set, and records every call.
  */
-function run({ updateType, names = "actions/checkout", commits = [dependabotCommit], approved = 0, failCommits = false, failLabel = false }) {
+function run({
+  updateType,
+  names = "actions/checkout",
+  files = [{ filename: ".github/workflows/verify.yml" }],
+  commits = [dependabotCommit],
+  approved = 0,
+  failCommits = false,
+  failFiles = false,
+  failLabel = false,
+}) {
   const dir = mkdtempSync(path.join(tmpdir(), "dependabot-automerge-"));
   const log = path.join(dir, "gh.log");
   writeFileSync(log, "");
@@ -65,6 +76,7 @@ function run({ updateType, names = "actions/checkout", commits = [dependabotComm
       `printf '%s\\n' "$*" >>"${log}"`,
       'case "$*" in',
       '  api*/commits*) [ -n "${FAIL_COMMITS:-}" ] && exit 1; printf "%s" "$COMMITS" ;;',
+      '  api*/files*) [ -n "${FAIL_FILES:-}" ] && exit 1; printf "%s" "$FILES" ;;',
       '  api*/reviews*) printf "%s" "$APPROVED" ;;',
       '  "pr edit"*) [ -n "${FAIL_LABEL:-}" ] && exit 1 ;;',
       "esac",
@@ -83,6 +95,9 @@ function run({ updateType, names = "actions/checkout", commits = [dependabotComm
       UPDATE_TYPE: updateType,
       DEPENDENCY_NAMES: names,
       SENSITIVE_TOOLS: `${sensitiveTools().join("\n")}\n`,
+      SENSITIVE_FOLDERS: `${sensitiveFolders().join("\n")}\n`,
+      FILES: typeof files === "string" ? files : JSON.stringify(files),
+      ...(failFiles ? { FAIL_FILES: "1" } : {}),
       COMMITS: JSON.stringify(commits),
       APPROVED: String(approved),
       APP_SLUG: "monte3l-dependabot",
@@ -276,6 +291,54 @@ describe("dependabot-merge.yml: sensitive tools wait for a person", () => {
       assertHeld(run({ updateType: patch, names }), "could not be read");
     });
   }
+
+  const expectedFolders = ["tools/release", "tools/publish-vscode", "tools/sign-in"];
+  const inFolder = (folder) => [{ filename: `${folder}/package.json` }, { filename: `${folder}/package-lock.json` }];
+  const elsewhere = { filename: "tools/lint/package-lock.json" };
+
+  it("lists the three folders, and the blueprint README names the same ones", () => {
+    assert.deepEqual(sensitiveFolders(), expectedFolders);
+    const readme = readFileSync(path.join(root, "blueprint", "README.md"), "utf8");
+    const row = readme.split("\n").find((line) => line.startsWith("| Sensitive folders |"));
+    assert.ok(row, "the README has a Sensitive folders row");
+    for (const folder of expectedFolders) assert.ok(row.includes(`\`${folder}\``), folder);
+  });
+
+  for (const folder of expectedFolders) {
+    for (const updateType of [patch, minor]) {
+      it(`holds any package in ${folder} for ${updateType}`, () => {
+        assertHeld(run({ updateType, names: "any-package", files: inFolder(folder) }), folder);
+      });
+    }
+
+    it(`holds an update that touches ${folder} together with other folders, wherever it is in the list`, () => {
+      assertHeld(run({ updateType: patch, names: "a, b", files: [...inFolder(folder), elsewhere] }), folder);
+      assertHeld(run({ updateType: patch, names: "a, b", files: [elsewhere, ...inFolder(folder)] }), folder);
+    });
+  }
+
+  it("holds a copy of a sensitive folder inside a template, and a file moved out of one", () => {
+    assertHeld(run({ updateType: patch, names: "a", files: inFolder("templates/packs/publishing/files/tools/release") }), "tools/release");
+    const moved = [{ filename: "tools/other/package.json", previous_filename: "tools/sign-in/package.json" }];
+    assertHeld(run({ updateType: patch, names: "a", files: moved }), "tools/sign-in");
+  });
+
+  it("holds when the changed files cannot be read in full", () => {
+    const many = Array.from({ length: 100 }, () => elsewhere);
+    for (const files of [[], {}, "", "not json", [{}], [{ filename: "" }], many]) {
+      assertHeld(run({ updateType: patch, files }), "could not be read in full");
+    }
+    assertHeld(run({ updateType: patch, failFiles: true }), "could not be read in full");
+  });
+
+  it("still approves a folder whose name only looks like a sensitive one", () => {
+    for (const filename of ["tools/release-notes/package.json", "mytools/release/package.json", "tools/release", "docs/tools-sign-in.md"]) {
+      const { status, calls } = run({ updateType: patch, names: "a", files: [{ filename }, elsewhere] });
+      assert.equal(status, 0);
+      assert.ok(approvedIt(calls), filename);
+      assert.ok(autoOn(calls), filename);
+    }
+  });
 
   it("still labels a major update to a sensitive tool as major", () => {
     const { calls } = run({ updateType: "version-update:semver-major", names: "ovsx" });

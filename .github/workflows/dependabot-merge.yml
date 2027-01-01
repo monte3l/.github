@@ -2,8 +2,8 @@ name: Dependabot merge
 
 # Reusable workflow: approves a Dependabot pull request and turns on native
 # auto-merge, so a patch or minor update lands without a person once every
-# required check passes, unless it updates a sensitive tool. Called from each
-# repository's dependabot-automerge.yml (see
+# required check passes, unless it updates a sensitive tool or folder. Called from
+# each repository's dependabot-automerge.yml (see
 # workflow-templates/dependabot-automerge.yml).
 #
 # What it never does:
@@ -11,11 +11,13 @@ name: Dependabot merge
 #     `main` ruleset is satisfied, so a failing update stays open.
 #   - approve a major update. A semver-major or unknown update type gets the
 #     `major-update` label and waits for a person, and auto-merge is turned off.
-#   - approve an update to a sensitive tool, whatever its size. SENSITIVE_TOOLS
-#     below lists them: they publish extensions or can receive an access token,
+#   - approve an update to a sensitive tool, or to any package in a sensitive
+#     folder, whatever its size. SENSITIVE_TOOLS and SENSITIVE_FOLDERS below list
+#     them: they publish packages and extensions or can receive an access token,
 #     so a hijacked release could do real harm. A grouped pull request that
-#     includes one waits as a whole, and so does one whose names cannot be read.
-#     It gets no label, because `major-update` would be wrong for a patch.
+#     includes one waits as a whole, and so does one whose dependency names or
+#     changed files cannot be read. It gets no label, because `major-update`
+#     would be wrong for a patch.
 #   - check out or run code from the pull request. It reads metadata through the
 #     API only, so the `pull_request` trigger with a read-only GITHUB_TOKEN is
 #     enough and `pull_request_target` is never needed.
@@ -114,6 +116,12 @@ jobs:
             @anthropic-ai/claude-code
             @vscode/vsce
             ovsx
+          # One folder per line: every package in it waits. A folder matches at the
+          # root of the repository and below it, so a template's copy counts too.
+          SENSITIVE_FOLDERS: |
+            tools/release
+            tools/publish-vscode
+            tools/sign-in
         run: |
           set -euo pipefail
 
@@ -172,6 +180,28 @@ jobs:
           if [ -n "$sensitive" ]; then
             hold
             echo "::notice title=Held for review::this pull request updates $sensitive, which is never auto-merged; a person reviews it"
+            exit 0
+          fi
+
+          # A sensitive folder waits whatever the package. The folders come from the
+          # files GitHub says the pull request changes, not from its title, text or
+          # branch name. A list that cannot be read, or that may be cut off at one
+          # page, waits too.
+          if ! files="$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100")" \
+            || ! jq -e 'type == "array" and length > 0 and length < 100
+              and all(.[]; (.filename | type) == "string" and .filename != "")' <<<"$files" >/dev/null 2>&1; then
+            hold
+            echo "::notice title=Held for review::the changed files could not be read in full; a person reviews this pull request"
+            exit 0
+          fi
+          folders="$(jq -r --arg folders "$SENSITIVE_FOLDERS" '
+            [.[] | .filename, (.previous_filename // empty) | "/" + .] as $paths
+            | [$folders | split("\n")[] | select(. != "") | . as $folder
+              | select(any($paths[]; contains("/" + $folder + "/")))]
+            | join(", ")' <<<"$files")"
+          if [ -n "$folders" ]; then
+            hold
+            echo "::notice title=Held for review::this pull request changes $folders, which is never auto-merged; a person reviews it"
             exit 0
           fi
 

@@ -77,7 +77,7 @@ and their private secrets register holds the expiry and the next rotation.
 
 | Secret | Scope | Read by | Reaches |
 | ------ | ----- | ------- | ------- |
-| `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets | `dependabot-automerge.yml`, which passes them to `dependabot-merge.yml` | A GitHub App that approves a patch or minor Dependabot update, except one to a sensitive tool, and turns on auto-merge: contents, pull requests and workflows write in every organization repository |
+| `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets | `dependabot-automerge.yml`, which passes them to `dependabot-merge.yml` | A GitHub App that approves a patch or minor Dependabot update, except one to a sensitive tool or folder, and turns on auto-merge: contents, pull requests and workflows write in every organization repository |
 | `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | `release` environment | `design-resync.yml`. The shared `release-*.yml` workflows read the calling repository's copy | The release App: contents, pull requests and workflows write in every repository it is installed on |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | `env-janitor` environment | `environments.yml` | The environment cleanup App: administration and deployments write in every repository it is installed on |
 | `SYNC_APP_CLIENT_ID`, `SYNC_APP_PRIVATE_KEY` | `template-sync` and `bestpractices-sync` environments | `template-sync.yml`, `bestpractices-sync.yml` | The sync App: contents, pull requests, workflows and issues write in every repository it is installed on |
@@ -121,8 +121,9 @@ patch or minor Dependabot update, which can move the commit an action is pinned
 to: the auto-merge App approves it, and it merges once the required checks pass.
 An update to a tool that publishes extensions or can receive an access token
 (`anthropics/claude-code-action`, `@anthropic-ai/claude-code`, `@vscode/vsce`,
-`ovsx`) is not approved by the App. It waits for a person, along with any group
-it is part of.
+`ovsx`), or to any package in a folder that publishes or handles a token
+(`tools/release`, `tools/publish-vscode`, `tools/sign-in`), is not approved by
+the App. It waits for a person, along with any group it is part of.
 
 The auto-merge App's own keys, `DEPENDABOT_APP_CLIENT_ID` and
 `DEPENDABOT_APP_PRIVATE_KEY`, are organization Dependabot secrets, available to
