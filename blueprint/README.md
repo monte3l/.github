@@ -1206,7 +1206,8 @@ Rules the script cannot check, so a reviewer does:
 > The `main` ruleset asks for one approval from someone with write access and
 > an approval of the last push, and merges through a merge queue. With two
 > owners, every person's pull request needs the other one; a patch or minor
-> Dependabot update is approved by the auto-merge App.
+> Dependabot update is approved by the auto-merge App, unless it updates a
+> [sensitive tool](#dependabot-auto-merge).
 > Applying it changes the repository the moment `--apply` runs.
 
 ## Secret scan
@@ -1270,8 +1271,8 @@ no filter for the conclusion: a subscription posts every run.
 
 `.github/workflows/dependabot-merge.yml` is a shared workflow that approves
 a Dependabot pull request and turns on native auto-merge, so patch and minor
-updates land without a person. GitHub still merges only once the `main`
-ruleset is satisfied, so an update whose checks fail stays open. Each
+updates land without a person, except those to a few sensitive tools. GitHub
+still merges only once the `main` ruleset is satisfied, so an update whose checks fail stays open. Each
 repository calls it from a small workflow of its own.
 
 | Part | Rule |
@@ -1279,6 +1280,8 @@ repository calls it from a small workflow of its own.
 | Volume | Each `dependabot.yml` entry groups patch and minor updates (`groups.minor-and-patch`, see `files/dependabot.yml`), so a repository gets about one pull request per entry each week. A major update stays a pull request of its own |
 | Who counts as Dependabot | The account that opened the pull request (`pull_request.user.login`) and the one whose open or push started the run (`sender.login`) are both `dependabot[bot]`, never `github.actor`, which a re-run changes. The branch is in the same repository (no fork) and targets the default branch. Every commit is authored by `dependabot[bot]`, committed by GitHub (`web-flow`) and carries a signature GitHub verified, because an author field alone can be set by anyone. The approval and the auto-merge are tied to the head commit the run checked, so a push in between makes both fail. A person who pushes to the branch turns it back into a person's pull request |
 | Update type | `dependabot/fetch-metadata` reads the metadata block of Dependabot's commit message. Patch and minor are approved. Major, or a type it cannot read, gets the `major-update` label (`labels.json`) and auto-merge turned off |
+| Sensitive tools | An update to `anthropics/claude-code-action`, `@anthropic-ai/claude-code`, `@vscode/vsce` or `ovsx` waits for a person, even a patch or minor one (tracker: M3L-444, M3L-449). These tools publish extensions or can receive an access token, so a hijacked release could do real harm. The names come from the `dependency-names` output of `fetch-metadata`. A grouped pull request that includes one waits as a whole, and so does one whose names cannot be read. Auto-merge is turned off and a notice on the run says why. There is no label, because `major-update` would be wrong for a patch. The list is `SENSITIVE_TOOLS` in the workflow |
+| Pin | Each caller pins the shared workflow by commit SHA, so a changed rule reaches a repository only when its pin moves. The template sync ignores a difference in pins or comments only, so it does not deliver one: after a change here merges, move the pin in the template and in this repository's own caller, then in each repository by pull request |
 | Trigger | `pull_request` only, with a read-only `GITHUB_TOKEN`. No step checks out or runs code from the pull request, so `pull_request_target` is never needed |
 | Concurrency | One run per pull request; a newer push cancels the older run, so two runs never race to turn auto-merge on and off |
 | Identity | A GitHub App, because a Dependabot run's `GITHUB_TOKEN` is read-only, an approval by `GITHUB_TOKEN` needs the org setting `actions.json` keeps off, and a merge by `GITHUB_TOKEN` starts no `push` workflow. Its token is scoped to the one repository and to contents (merge), pull requests (approve) and workflows (a `github-actions` update changes workflow files) |

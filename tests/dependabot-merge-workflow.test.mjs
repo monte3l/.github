@@ -4,8 +4,8 @@
 // dependabot-merge.yml, the shared workflow that approves a Dependabot pull request and turns on auto-merge.
 // Two kinds of check: the rules that keep it safe to run for every repository (who counts as Dependabot, no
 // checkout, no pull_request_target, a read-only GITHUB_TOKEN, an App token scoped to one repository), and its
-// decision step run for real under bash against a stub `gh`, so a major update, a foreign commit or a failed
-// call never reaches an approval.
+// decision step run for real under bash against a stub `gh`, so a major update, a sensitive tool, a foreign
+// commit or a failed call never reaches an approval.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -35,6 +35,13 @@ function decisionScript() {
   return body.join("\n");
 }
 
+/** The tools whose updates always wait for a person, as the decision step receives them. */
+function sensitiveTools() {
+  const block = /^ {10}SENSITIVE_TOOLS: \|\n((?: {12}\S.*\n)+)/m.exec(workflow);
+  assert.ok(block, "the decision step lists the sensitive tools");
+  return block[1].split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
 const dependabotCommit = {
   sha: "abc123",
   author: { login: "dependabot[bot]" },
@@ -47,7 +54,7 @@ const older = (fields) => ({ ...dependabotCommit, sha: "old456", ...fields });
  * Runs the decision step. The stub gh prints COMMITS for the commits call, APPROVED for the reviews call,
  * fails the commits call when FAIL_COMMITS is set, and records every call.
  */
-function run({ updateType, commits = [dependabotCommit], approved = 0, failCommits = false, failLabel = false }) {
+function run({ updateType, names = "actions/checkout", commits = [dependabotCommit], approved = 0, failCommits = false, failLabel = false }) {
   const dir = mkdtempSync(path.join(tmpdir(), "dependabot-automerge-"));
   const log = path.join(dir, "gh.log");
   writeFileSync(log, "");
@@ -74,6 +81,8 @@ function run({ updateType, commits = [dependabotCommit], approved = 0, failCommi
       PR_NUMBER: "7",
       HEAD_SHA: "abc123",
       UPDATE_TYPE: updateType,
+      DEPENDENCY_NAMES: names,
+      SENSITIVE_TOOLS: `${sensitiveTools().join("\n")}\n`,
       COMMITS: JSON.stringify(commits),
       APPROVED: String(approved),
       APP_SLUG: "monte3l-dependabot",
@@ -214,4 +223,75 @@ describe("dependabot-merge.yml: the decision step", () => {
     assert.ok(!approvedIt(calls));
     assert.ok(!autoOn(calls));
   });
+});
+
+describe("dependabot-merge.yml: sensitive tools wait for a person", () => {
+  const patch = "version-update:semver-patch";
+  const minor = "version-update:semver-minor";
+  const expected = ["anthropics/claude-code-action", "@anthropic-ai/claude-code", "@vscode/vsce", "ovsx"];
+
+  /** Held: auto-merge off, no approval, no auto-merge, and no label, because `major-update` would be wrong. */
+  function assertHeld({ status, stdout, calls }, reason) {
+    assert.equal(status, 0);
+    assert.ok(autoOff(calls), calls.join("\n"));
+    assert.ok(!approvedIt(calls), calls.join("\n"));
+    assert.ok(!autoOn(calls), calls.join("\n"));
+    assert.ok(!calls.some((call) => call.startsWith("pr edit")), calls.join("\n"));
+    assert.match(stdout, /^::notice title=Held for review::/m);
+    assert.ok(stdout.includes(reason), stdout);
+  }
+
+  it("lists the four tools, and the blueprint README names the same ones", () => {
+    assert.deepEqual(sensitiveTools(), expected);
+    const readme = readFileSync(path.join(root, "blueprint", "README.md"), "utf8");
+    const row = readme.split("\n").find((line) => line.startsWith("| Sensitive tools |"));
+    assert.ok(row, "the README has a Sensitive tools row");
+    for (const tool of expected) assert.ok(row.includes(`\`${tool}\``), tool);
+  });
+
+  it("reads the names of every dependency in the pull request from fetch-metadata", () => {
+    assert.match(code, /DEPENDENCY_NAMES: \$\{\{ steps\.meta\.outputs\.dependency-names \}\}/);
+  });
+
+  for (const tool of expected) {
+    for (const updateType of [patch, minor]) {
+      it(`holds ${tool} alone for ${updateType}`, () => assertHeld(run({ updateType, names: tool }), tool));
+    }
+
+    it(`holds a whole group that includes ${tool}, wherever it is in the list`, () => {
+      assertHeld(run({ updateType: patch, names: `${tool}, eslint, typescript` }), tool);
+      assertHeld(run({ updateType: patch, names: `eslint, ${tool}, typescript` }), tool);
+      assertHeld(run({ updateType: minor, names: `eslint, typescript, ${tool}` }), tool);
+    });
+  }
+
+  it("holds an action written in another case or used from a subfolder", () => {
+    for (const names of ["Anthropics/Claude-Code-Action", "anthropics/claude-code-action/base-action"]) {
+      assertHeld(run({ updateType: patch, names }), "anthropics/claude-code-action");
+    }
+  });
+
+  for (const names of ["", "  ", "eslint, , typescript", "eslint,", "two words"]) {
+    it(`holds when the names cannot be read: ${JSON.stringify(names)}`, () => {
+      assertHeld(run({ updateType: patch, names }), "could not be read");
+    });
+  }
+
+  it("still labels a major update to a sensitive tool as major", () => {
+    const { calls } = run({ updateType: "version-update:semver-major", names: "ovsx" });
+    assert.ok(calls.includes("pr edit 7 --add-label major-update"));
+    assert.ok(autoOff(calls));
+    assert.ok(!approvedIt(calls));
+  });
+
+  for (const names of ["eslint", "eslint, typescript", "@vscode/vsce-sign", "ovsx-helper", "@types/ovsx"]) {
+    it(`still approves ${names}`, () => {
+      for (const updateType of [patch, minor]) {
+        const { status, calls } = run({ updateType, names });
+        assert.equal(status, 0);
+        assert.ok(approvedIt(calls), calls.join("\n"));
+        assert.ok(autoOn(calls), calls.join("\n"));
+      }
+    });
+  }
 });

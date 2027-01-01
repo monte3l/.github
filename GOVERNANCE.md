@@ -10,7 +10,7 @@ This is the organization-wide document. GitHub does not give a repository this f
 | ---- | ------- | ---------------- |
 | **Owner** | [Enrico Lionello](https://github.com/enri3l) (`enri3l`) and [Giulia Montevecchi](https://github.com/giulmonte) (`giulmonte`) | Hold admin on every repository and ownership of the organization. Decide changes to shared defaults together. Are the security contacts |
 | **Repository maintainer** | One owner per repository, named in that repository's `GOVERNANCE.md` | Triages issues, makes repository-local decisions and records them |
-| **Code owner** | Both owners, for every path (`.github/CODEOWNERS`) | Are asked to review every pull request. The `main` ruleset requires one approval from someone with write access who is not the author, so an owner's pull request needs the other owner. A patch or minor Dependabot update is approved by the auto-merge App instead |
+| **Code owner** | Both owners, for every path (`.github/CODEOWNERS`) | Are asked to review every pull request. The `main` ruleset requires one approval from someone with write access who is not the author, so an owner's pull request needs the other owner. A patch or minor Dependabot update is approved by the auto-merge App instead, unless it updates a [sensitive tool](blueprint/README.md#dependabot-auto-merge) |
 | **Contributor** | Anyone | Follows [`CONTRIBUTING.md`](CONTRIBUTING.md). Issues and Discussions are the way in, and some repositories accept pull requests from collaborators only |
 
 ## Decisions
