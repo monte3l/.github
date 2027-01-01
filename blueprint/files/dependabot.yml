@@ -17,7 +17,9 @@ updates:
       - dependencies
     # Patch and minor updates arrive as one pull request per entry each week,
     # which the dependabot-automerge workflow approves and merges. A major update
-    # stays a pull request of its own and waits for a person.
+    # stays a pull request of its own and waits for a person. A group that
+    # includes a sensitive tool or folder waits too, as a whole (the lists are under
+    # "Dependabot auto-merge" in monte3l/.github blueprint/README.md).
     groups:
       minor-and-patch:
         update-types: [minor, patch]

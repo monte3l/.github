@@ -20,7 +20,8 @@ updates:
     # `group-by: dependency-name` makes one pull request per action across both
     # directories. The dependabot-automerge workflow approves and merges a patch
     # or minor one; a major one gets the `major-update` label and waits for a
-    # person.
+    # person. An update to a sensitive tool (here anthropics/claude-code-action)
+    # also waits for a person, whatever its size.
     groups:
       by-dependency:
         group-by: dependency-name

@@ -2,14 +2,22 @@ name: Dependabot merge
 
 # Reusable workflow: approves a Dependabot pull request and turns on native
 # auto-merge, so a patch or minor update lands without a person once every
-# required check passes. Called from each repository's dependabot-automerge.yml
-# (see workflow-templates/dependabot-automerge.yml).
+# required check passes, unless it updates a sensitive tool or folder. Called from
+# each repository's dependabot-automerge.yml (see
+# workflow-templates/dependabot-automerge.yml).
 #
 # What it never does:
 #   - merge by itself. It turns on auto-merge and GitHub merges only when the
 #     `main` ruleset is satisfied, so a failing update stays open.
 #   - approve a major update. A semver-major or unknown update type gets the
 #     `major-update` label and waits for a person, and auto-merge is turned off.
+#   - approve an update to a sensitive tool, or to any package in a sensitive
+#     folder, whatever its size. SENSITIVE_TOOLS and SENSITIVE_FOLDERS below list
+#     them: they publish packages and extensions or can receive an access token,
+#     so a hijacked release could do real harm. A grouped pull request that
+#     includes one waits as a whole, and so does one whose dependency names or
+#     changed files cannot be read. It gets no label, because `major-update`
+#     would be wrong for a patch.
 #   - check out or run code from the pull request. It reads metadata through the
 #     API only, so the `pull_request` trigger with a read-only GITHUB_TOKEN is
 #     enough and `pull_request_target` is never needed.
@@ -91,7 +99,7 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
-      - name: Approve and turn on auto-merge, or hold a major update
+      - name: Approve and turn on auto-merge, or hold for a person
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
@@ -99,6 +107,21 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          # Every dependency in the pull request, separated by commas.
+          DEPENDENCY_NAMES: ${{ steps.meta.outputs.dependency-names }}
+          # One name per line, in lower case. blueprint/README.md ("Dependabot
+          # auto-merge") names the same tools; a test compares the two.
+          SENSITIVE_TOOLS: |
+            anthropics/claude-code-action
+            @anthropic-ai/claude-code
+            @vscode/vsce
+            ovsx
+          # One folder per line: every package in it waits. A folder matches at the
+          # root of the repository and below it, so a template's copy counts too.
+          SENSITIVE_FOLDERS: |
+            tools/release
+            tools/publish-vscode
+            tools/sign-in
         run: |
           set -euo pipefail
 
@@ -134,6 +157,53 @@ jobs:
               exit 0
               ;;
           esac
+
+          # A sensitive tool waits for a person, alone or inside a group. An empty
+          # or malformed name means the list cannot be trusted, so that waits too.
+          # GitHub ignores case in an action's name, and an action in a subfolder
+          # (owner/repo/path) is the same tool.
+          names="$(tr '[:upper:],' '[:lower:]\n' <<<"$DEPENDENCY_NAMES" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g' | sort -u)"
+          sensitive=""
+          while IFS= read -r name; do
+            if [[ ! "$name" =~ ^[^[:space:]]+$ ]]; then
+              hold
+              echo "::notice title=Held for review::the names of the updated dependencies could not be read; a person reviews this pull request"
+              exit 0
+            fi
+            while IFS= read -r tool; do
+              [ -n "$tool" ] || continue
+              if [[ "$name" == "$tool" || "$name" == "$tool"/* ]]; then
+                sensitive="${sensitive:+$sensitive, }$tool"
+              fi
+            done <<<"$SENSITIVE_TOOLS"
+          done <<<"$names"
+          if [ -n "$sensitive" ]; then
+            hold
+            echo "::notice title=Held for review::this pull request updates $sensitive, which is never auto-merged; a person reviews it"
+            exit 0
+          fi
+
+          # A sensitive folder waits whatever the package. The folders come from the
+          # files GitHub says the pull request changes, not from its title, text or
+          # branch name. A list that cannot be read, or that may be cut off at one
+          # page, waits too.
+          if ! files="$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/files?per_page=100")" \
+            || ! jq -e 'type == "array" and length > 0 and length < 100
+              and all(.[]; (.filename | type) == "string" and .filename != "")' <<<"$files" >/dev/null 2>&1; then
+            hold
+            echo "::notice title=Held for review::the changed files could not be read in full; a person reviews this pull request"
+            exit 0
+          fi
+          folders="$(jq -r --arg folders "$SENSITIVE_FOLDERS" '
+            [.[] | .filename, (.previous_filename // empty) | "/" + .] as $paths
+            | [$folders | split("\n")[] | select(. != "") | . as $folder
+              | select(any($paths[]; contains("/" + $folder + "/")))]
+            | join(", ")' <<<"$files")"
+          if [ -n "$folders" ]; then
+            hold
+            echo "::notice title=Held for review::this pull request changes $folders, which is never auto-merged; a person reviews it"
+            exit 0
+          fi
 
           # One approval per head commit, by this App. A push dismisses the old
           # approval (the ruleset's dismiss_stale_reviews_on_push), and the new
