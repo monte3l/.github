@@ -321,7 +321,7 @@ repository is public. See [Org audit](blueprint/README.md#org-audit).
 | Claim | How to check | Result if it fails |
 | --- | --- | --- |
 | Required check names match the templates | Compare `blueprint/rulesets/main-branch.json` with each copied workflow's job `name:` | Merges block with a check that never reports |
-| CodeQL default setup is on | `gh api repos/monte3l/<repo>/code-scanning/default-setup` shows `"state": "configured"` | Merge protection blocks every pull request: the required tool is not configured |
+| CodeQL default setup is on | `gh api repos/monte3l/<repo>/code-scanning/default-setup` shows `"state": "configured"`. Only `--apply` reads it, before it writes the `main` ruleset | Merge protection blocks every pull request where the ruleset is already in place: the required tool is not configured. Where it is not, `--apply` leaves it out |
 | Every `uses:` is pinned to a SHA | The Actions setting is enforced by the script. Whether a given workflow complies is only found when it runs | The run fails |
 | Repository files and workflow controls are correct, not just present | The script only checks that the file exists or the control appears. `.gitattributes` in `m3l-design` must stay `* -text` | A copied default can break checksums |
 | Community files and issue forms match the defaults | **No check exists.** Compare by eye | Silent divergence |
