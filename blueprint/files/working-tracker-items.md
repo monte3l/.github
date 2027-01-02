@@ -84,8 +84,8 @@ its own Bash call). Build on what exists, or say why not.
 Several outcomes can apply to one item: say which result falls where.
 
 Tell the user the outcome and the plan before writing anything, and move the
-item to **In Progress** when work starts (use `getTransitionsForJiraIssue`
-for the exact transition name, and skip it if the item is already there).
+item to **In Progress** when work starts (list the item's available
+transitions for the exact name, and skip it if the item is already there).
 
 ### 4. Do the change
 
