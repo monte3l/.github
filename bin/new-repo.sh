@@ -494,6 +494,9 @@ fi
 jq -r '.todo[]? | "  - " + .' "$work/result.json"
 printf '  - add to blueprint/sync.json "repos": %s\n' "$(jq -r .syncEntry "$work/result.json")"
 printf '  - register the repository at https://api.reuse.software/register, and on bestpractices.dev\n'
+if grep -q '^DRIFT  ruleset: main' "$work/check.txt"; then
+  printf '  - the main ruleset is not in place, so main is not protected yet. If CodeQL default setup is off, turn it on (Settings, Code security), wait until it is configured, then run bin/apply-repo-baseline.sh %s/%s --apply\n' "$owner" "$name"
+fi
 ((private)) || printf '  - Scorecard opens alerts on its first run (Maintained, Fuzzing and others a new repository cannot satisfy yet): fix them, or dismiss them citing the accepted findings in SECURITY.md\n'
 printf '  - scaffolding is done. Next is the groundwork bootstrap, which sees this as an existing project (adopt mode): verify stays red until it replaces the placeholder step\n'
 for item in "${manual[@]+"${manual[@]}"}"; do

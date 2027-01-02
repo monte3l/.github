@@ -210,8 +210,24 @@ check_merge_queue_triggers() {
     ok=$((ok + 1))
   fi
 }
+# A 404 means the repository has no workflows. Any other failure, here or on one
+# file below, stops the script: an unread workflow would count as one that
+# listens to merge_group, and the ruleset would be written on that guess.
+if ! workflow_list="$(gh api "repos/$repo/contents/.github/workflows" --jq '.[] | select(.type == "file") | .name' 2>&1)"; then
+  if grep -q 'HTTP 404' <<<"$workflow_list"; then
+    workflow_list=""
+  else
+    printf 'error: could not list the workflows: %s\n' "$workflow_list" >&2
+    exit 3
+  fi
+fi
 while IFS= read -r wf; do
-  wf_text="$(file_content ".github/workflows/$wf" || true)"
+  [[ -n "$wf" ]] || continue
+  if ! wf_content="$(gh api "repos/$repo/contents/.github/workflows/$wf" --jq .content)"; then
+    printf 'error: could not read the workflow %s\n' "$wf" >&2
+    exit 3
+  fi
+  wf_text="$(base64 -d <<<"$wf_content")"
   workflows_text+="$wf_text"$'\n'
   workflow_names+="$wf"$'\n'
   note_merge_group "$wf" "$wf_text"
@@ -219,7 +235,7 @@ while IFS= read -r wf; do
   if [[ -z "$scancode_wf" ]] && grep -q 'aboutcode-org/scancode-action' <<<"$wf_text"; then
     scancode_wf="$wf"
   fi
-done < <(gh api "repos/$repo/contents/.github/workflows" --jq '.[] | select(.type == "file") | .name' 2>/dev/null || true)
+done <<<"$workflow_list"
 
 # --- rulesets ----------------------------------------------------------------
 normalize_ruleset() {
@@ -236,23 +252,48 @@ if ! existing="$(gh api "repos/$repo/rulesets" 2>&1)"; then
     exit 3
   fi
 fi
+# codeql_on: whether CodeQL default setup is configured. A 403 or 404
+# means the plan has no code scanning or the token may not read it: it counts as
+# off, because then the ruleset is left alone. Any other failure stops the script.
+codeql_on() {
+  local state
+  if state="$(gh api "repos/$repo/code-scanning/default-setup" --jq .state 2>&1)"; then
+    [[ "$state" == "configured" ]]
+  elif grep -Eq 'HTTP 40[34]' <<<"$state"; then
+    return 1
+  else
+    printf 'error: could not read the CodeQL default setup: %s\n' "$state" >&2
+    exit 3
+  fi
+}
 for file in "$here"/rulesets/*.json; do
   [[ -n "$existing" ]] || break
   desired="$(normalize_ruleset <"$file" | jq -S --argjson extra "$extra_checks" \
     '.rules |= map(if .type == "required_status_checks" then .parameters.required_status_checks += $extra else . end)')"
   name="$(jq -r .name <<<"$desired")"
+  # A private repository may be on a plan without a merge queue; its ruleset
+  # leaves the rule out rather than fail the whole run. The queue tests each pull
+  # request on top of the latest main, so without it the branch itself must be up
+  # to date.
+  if [[ "$private" == "true" ]] && jq -e 'any(.rules[]; .type == "merge_queue")' <<<"$desired" >/dev/null; then
+    desired="$(jq -S '.rules |= map(select(.type != "merge_queue")
+      | if .type == "required_status_checks" then .parameters.strict_required_status_checks_policy = true else . end)' <<<"$desired")"
+    skip "ruleset: $name: merge queue" "private repository: a merge queue needs a public repository or Enterprise Cloud"
+  fi
   # A merge queue in a repository whose required checks do not listen to
   # merge_group stops every merge, so --apply leaves the ruleset alone until
   # `merge queue: required checks` is clean.
-  # A private repository may be on a plan without a merge queue; its ruleset
-  # leaves the rule out rather than fail the whole run.
-  if [[ "$private" == "true" ]] && jq -e 'any(.rules[]; .type == "merge_queue")' <<<"$desired" >/dev/null; then
-    desired="$(jq -S '.rules |= map(select(.type != "merge_queue"))' <<<"$desired")"
-    skip "ruleset: $name: merge queue" "private repository: a merge queue needs a public repository or Enterprise Cloud"
-  fi
   if [[ "$mode" == "apply" && -n "$merge_group_missing" ]] && jq -e 'any(.rules[]; .type == "merge_queue")' <<<"$desired" >/dev/null; then
     drift=$((drift + 1))
     printf 'DRIFT  ruleset: %s: not applied: its merge queue would stop every merge until %s listen to merge_group\n' "$name" "${merge_group_missing%, }"
+    continue
+  fi
+  # The code_scanning rule waits for CodeQL results, so with CodeQL off it blocks
+  # every pull request: --apply leaves the ruleset alone until it is on.
+  if [[ "$mode" == "apply" ]] && jq -e 'any(.rules[]; .type == "code_scanning")' <<<"$desired" >/dev/null && ! codeql_on; then
+    drift=$((drift + 1))
+    printf 'DRIFT  ruleset: %s: not applied: its code_scanning rule would block every pull request while CodeQL default setup is off (or this token or plan cannot read it)\n' "$name"
+    printf '         turn it on (Settings, Code security, or gh api -X PATCH repos/%s/code-scanning/default-setup -f state=configured), wait until it is configured, then run --apply again\n' "$repo"
     continue
   fi
   id="$(jq -r --arg n "$name" '.[] | select(.name == $n) | .id' <<<"$existing")"

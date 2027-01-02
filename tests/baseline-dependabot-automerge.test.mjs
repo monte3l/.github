@@ -143,7 +143,7 @@ function rulesets({ mode, missing = "", isPrivate = false }) {
   const section = script.slice(script.indexOf("# --- rulesets"), script.indexOf("# --- labels"));
   return bash(`mode=${mode} private=${isPrivate} merge_group_missing=${JSON.stringify(missing)}
 ${assignment("extra_checks")}
-gh() { echo '[]'; }
+gh() { [[ "$*" == *code-scanning/default-setup* ]] && echo configured || echo '[]'; }
 settle() { printf 'SETTLE %s %s\\n' "$1" "$(jq -c '[.rules[]? | .type]' <<<"\${6:-{\"rules\":[]}}")"; }
 ${section}`);
 }

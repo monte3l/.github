@@ -219,7 +219,9 @@ With `--apply`, in this order, the script:
 6. Pushes `main`. The ruleset does not exist yet, so this is the one direct push
    the repository ever gets, and it carries your documents.
 7. Sets the topics from `projects.json`.
-8. Applies the baseline (settings, ruleset, labels).
+8. Applies the baseline (settings, ruleset, labels). If CodeQL default setup is not configured yet, it leaves the
+   `main` ruleset out and the last step says so: turn CodeQL on, wait until it is configured, then run
+   `bin/apply-repo-baseline.sh monte3l/m3l-NAME --apply`. Until then `main` is not protected.
 9. Runs the baseline check and prints what is left for a person.
 
 The folder is now the repository's main checkout, with `origin` and an upstream. There is no clone to make.

@@ -78,6 +78,15 @@ does not count them as drift.
 > uses unpinned actions, blocks merges and fails workflows until that is
 > fixed. Run `--check` first.
 
+`--apply` does not write a ruleset that would block every merge. It leaves the
+`main` ruleset alone and reports it as drift while a required check lacks a
+`merge_group` trigger, or while CodeQL default setup is off. Turn CodeQL on,
+wait until it is configured, then run `--apply` again. A private repository
+whose plan has no code scanning cannot do that, so it never gets the `main`
+ruleset. A failed read of the workflows stops the script with exit `3` in every
+mode, and a failed read of the CodeQL state does in `--apply`, because a guess
+could block the repository (tracker: M3L-443, M3L-445).
+
 ## New repository
 
 The whole path, from the registration pull request to the local checkout, is in
@@ -154,7 +163,7 @@ With `--apply`, in this order:
 | Create the `release` environment and turn on immutable releases, when there is a kind | A new repository is shared no organization secret, because `orgSecrets` in `bootstrap.json` is empty: a name added there is shared in this step. The release App's two keys are not organization secrets: they are secrets of the repository's own `release` environment, limited to `main`, which the script creates and whose keys it leaves for a person (a hidden prompt on a terminal, otherwise listed with the command). The baseline reports a missing key but does not set it. This comes **before the push**, because the push starts the workflows at once, Release included, and a secret set afterwards does not rescue those first runs. These are organization or repository writes, covered by the confirmation |
 | Push `main` | The ruleset does not exist yet, so this is the one direct push the repository ever gets |
 | Set the topics | They come from `projects.json` |
-| `apply-repo-baseline.sh --apply` | Settings, ruleset and labels |
+| `apply-repo-baseline.sh --apply` | Settings, ruleset and labels. The `main` ruleset waits while CodeQL default setup is off, because it would block every pull request: the list of what is left then names the step, and `main` is not protected until it is done |
 | `apply-repo-baseline.sh --check`, then the list of what is left | Placeholders in the starters, the `sync.json` entry to add, the reuse.software and bestpractices.dev registrations, and for a public repository the Scorecard alerts of its first run |
 
 Exit `0` means done, the check is clean and nothing needs a person, `1` done but
@@ -1322,7 +1331,8 @@ workflow of its own.
    `merge_group` stops every merge, so `--apply` leaves the `main` ruleset
    alone (and reports it) while `merge queue: required checks` is drift. A
    private repository's ruleset leaves the merge queue out, because its plan
-   may not have one.
+   may not have one, and requires an up-to-date branch instead, because nothing
+   else tests the change on top of the latest `main` (tracker: M3L-448).
 
 ## Why ScanCode and not the other scanners
 

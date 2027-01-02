@@ -79,7 +79,7 @@ cat > "$T/stubs/baseline" <<'STUB'
 echo "baseline $*" >> "$LOG"
 case "$2" in
   --apply) exit "${STUB_APPLY_RC:-0}" ;;
-  --check) printf 'OK     a thing\n'; [[ -z "${STUB_DRIFT:-}" ]] || printf 'DRIFT  release: config\n'; exit "${STUB_CHECK_RC:-$([[ -n "${STUB_DRIFT:-}" ]] && echo 1 || echo 0)}" ;;
+  --check) printf 'OK     a thing\n'; [[ -z "${STUB_DRIFT:-}" ]] || printf 'DRIFT  %s\n' "${STUB_DRIFT_ITEM:-release: config}"; exit "${STUB_CHECK_RC:-$([[ -n "${STUB_DRIFT:-}" ]] && echo 1 || echo 0)}" ;;
 esac
 STUB
 chmod +x "$T/stubs/"*
@@ -287,6 +287,10 @@ check "a refused App call is MANUAL, not a crash" 'grep -q "MANUAL monte3l-relea
 prep --kind simple
 STUB_DRIFT=1 run zz-test-repo --kind simple --apply --yes
 check "drift in the final check shows and is exit 1" 'grep -q "DRIFT  release: config" <<<"$OUT" && [[ $RC == 1 ]]'
+check "other drift does not name the CodeQL step" '! grep -q "the main ruleset is not in place" <<<"$OUT"'
+prep --kind simple
+STUB_DRIFT=1 STUB_DRIFT_ITEM="ruleset: main" run zz-test-repo --kind simple --apply --yes
+check "a main ruleset that was not applied names the CodeQL step and the command" 'grep -q "the main ruleset is not in place.*CodeQL default setup.*bin/apply-repo-baseline.sh monte3l/zz-test-repo --apply" <<<"$OUT" && [[ $RC == 1 ]]'
 prep --kind simple
 STUB_CREATE_FAIL=1 run zz-test-repo --kind simple --apply --yes
 check "create failure is 3 with no recovery text" '[[ $RC == 3 ]] && ! grep -q "was created before that" <<<"$OUT"'
