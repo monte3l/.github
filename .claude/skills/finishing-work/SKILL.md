@@ -210,28 +210,44 @@ list:
 
 - each linked worktree (`git worktree list --porcelain`) with its branch,
   `git status --porcelain` and whether it is locked;
-- each local branch other than `main`, with `git log <branch> ^origin/main
-  --oneline` (commits not on `main`) and its pull request state from
-  `gh pr list --head <branch> --state all --json number,state,mergedAt`
-  (run `gh` as its own Bash call);
-- each remote branch already merged, the same way.
+- each local branch other than `main`, with its tip (`git rev-parse
+  refs/heads/<branch>`), `git log <branch> ^origin/main --oneline` (commits
+  not on `main`) and its pull requests from `gh pr list --head <branch>
+  --state all --json number,state,mergedAt,headRefOid` (run `gh` as its own
+  Bash call);
+- each remote branch, the same way, with the tip and the log of
+  `refs/remotes/origin/<branch>`. Judge it on its own tip, because the local
+  branch of the same name can be at another commit.
 
-**2. Classify.** A worktree or branch is **removable** only when its pull
-request is merged (or every commit is already on `origin/main`) and the
-worktree has no uncommitted or untracked changes. Everything else is
-**kept**, with the reason: open pull request, commits not on `main`,
-uncommitted changes, locked, or no pull request at all. A squash merge leaves
-commits that look unmerged by ancestry: the merged pull request is the
-evidence, so say when that is the case.
+**2. Classify.** A worktree or branch is **removable** only when it has no
+open pull request, the worktree has no uncommitted or untracked changes and is
+not locked, and one of these holds:
+
+- every commit is already on `origin/main` (the log above is empty);
+- its tip is exactly the `headRefOid` of a merged pull request. A squash merge
+  leaves commits that look unmerged by ancestry, so this match is the
+  evidence: say when that is the case.
+
+A merged pull request alone is not enough. GitHub finds it by branch name, so
+it says nothing about commits added after the merge, or about new work on a
+reused name, and `git branch -D` would lose both. When the tip matches no
+merged `headRefOid`, keep the branch and its worktree, and report the pull
+request number and the commits from the log.
+
+Everything else is **kept** too, with the reason: open pull request, commits
+not on `main`, commits that are not in the merged pull request, uncommitted
+changes, locked, or no pull request at all.
 
 **3. Show one table and ask.** Repository, item (worktree path or branch),
 removable or kept, and why. Delete nothing until the user approves the list;
 they may approve part of it. Deleting a remote branch is a separate yes,
 because it cannot be undone from this machine and other people may use it.
 
-**4. Remove what was approved,** per item with the single-repository steps
-above (`git worktree remove`, then `git branch -d`, `-D` only for a merged
-squash branch), never `--force` on a worktree with changes. Each `git
+**4. Remove what was approved,** per item. First read the branch's tip again:
+another session may have committed since the table, so keep and report a branch
+whose tip moved. Then use the single-repository steps above (`git worktree
+remove`, then `git branch -d`, `-D` only for a squash-merged branch whose tip
+is the merged `headRefOid`), never `--force` on a worktree with changes. Each `git
 worktree` command is its own call, outside the sandbox, as described there.
 Then `git worktree prune` and `git fetch --prune` in each repository touched,
 from inside that repository (a `cd` in its own call first, never `git -C`).
